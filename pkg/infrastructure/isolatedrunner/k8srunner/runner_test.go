@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -176,26 +177,30 @@ func TestRunner_SecretIsNotWrittenInPodSpec(t *testing.T) {
 		},
 	}
 
-	var checked atomic.Bool
+	var checked, leaked atomic.Bool
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go func() {
+	var wg sync.WaitGroup
+	wg.Go(func() {
 		for ctx.Err() == nil {
 			pods, err := client.CoreV1().Pods(buildNamespace).List(ctx, metav1.ListOptions{LabelSelector: jobLabel + "=" + job.ID})
 			if err == nil && len(pods.Items) > 0 {
 				b, _ := json.Marshal(pods.Items)
 				if bytes.Contains(b, []byte(secret)) {
-					panic("secret found in pod spec")
+					leaked.Store(true)
 				}
 				checked.Store(true)
 			}
 			time.Sleep(200 * time.Millisecond)
 		}
-	}()
+	})
 
 	var log bytes.Buffer
-	require.NoError(t, r.Run(context.Background(), job, &log), log.String())
+	err := r.Run(context.Background(), job, &log)
+	cancel()
+	wg.Wait()
+	require.NoError(t, err, log.String())
 	require.True(t, checked.Load())
+	require.False(t, leaked.Load(), "secret found in pod spec")
 }
 
 func TestRunner_ImagePullFailureFailsFast(t *testing.T) {
