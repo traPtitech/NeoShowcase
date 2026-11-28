@@ -19,6 +19,7 @@ type IsolatedRunner interface {
 	// or an error wrapping ctx.Err() as soon as ctx is done.
 	// It also fails with the error of job.Input when reading it fails, instead of running the steps on a partial input.
 	// By the time Run returns, deletion of every resource created for the job has been requested.
+	// Run writes to logWriter from one goroutine at a time, so logWriter need not be safe for concurrent use.
 	Run(ctx context.Context, job IsolatedJob, logWriter io.Writer) error
 	// ReclaimOrphans deletes resources left behind by jobs of a previous process of this builder,
 	// such as when the builder crashed in the middle of a job.

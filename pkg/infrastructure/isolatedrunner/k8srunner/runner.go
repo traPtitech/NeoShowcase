@@ -314,10 +314,12 @@ func (r *Runner) receive(ctx context.Context, podName string, job builder.Isolat
 		return oops.Wrapf(err, "creating SPDY executor")
 	}
 	input := &errRecordingReader{r: job.Input}
+	// The executor copies stdout and stderr in separate goroutines.
+	out := &serialWriter{w: logWriter}
 	err = ex.StreamWithContext(ctx, remotecommand.StreamOptions{
 		Stdin:  input,
-		Stdout: logWriter,
-		Stderr: logWriter,
+		Stdout: out,
+		Stderr: out,
 	})
 	// The executor closes stdin on a read error as if the input had ended, and tar may then succeed with missing files.
 	if readErr := input.Err(); readErr != nil {
@@ -353,6 +355,18 @@ func (e *errRecordingReader) Err() error {
 }
 
 // followStep writes the log of the step until the step exits, and returns an error if it exits with a non-zero code.
+// serialWriter passes writes from several goroutines to w one at a time.
+type serialWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (s *serialWriter) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.w.Write(p)
+}
+
 func (r *Runner) followStep(ctx context.Context, podName, stepName string, logWriter io.Writer) error {
 	_, err := r.waitPod(ctx, podName, stepStarted(stepName))
 	if err != nil {
