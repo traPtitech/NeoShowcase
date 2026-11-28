@@ -215,11 +215,9 @@ func (r *Runner) podSpec(name string, job builder.IsolatedJob) *v1.Pod {
 	}
 
 	return &v1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: r.config.Namespace,
-			Labels:    r.labels(job),
-		},
+		Name:      name,
+		Namespace: r.config.Namespace,
+		Labels:    r.labels(job),
 		Spec: v1.PodSpec{
 			RestartPolicy:                 v1.RestartPolicyNever,
 			AutomountServiceAccountToken:  ptr.To(false),
@@ -243,17 +241,15 @@ func (r *Runner) secretSpec(pod *v1.Pod, job builder.IsolatedJob) *v1.Secret {
 		}
 	}
 	return &v1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      pod.Name,
-			Namespace: pod.Namespace,
-			Labels:    r.labels(job),
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion: "v1",
-				Kind:       "Pod",
-				Name:       pod.Name,
-				UID:        pod.UID,
-			}},
-		},
+		Name:      pod.Name,
+		Namespace: pod.Namespace,
+		Labels:    r.labels(job),
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion: "v1",
+			Kind:       "Pod",
+			Name:       pod.Name,
+			UID:        pod.UID,
+		}},
 		StringData: data,
 	}
 }
