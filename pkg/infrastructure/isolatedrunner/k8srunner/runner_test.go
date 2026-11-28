@@ -62,7 +62,7 @@ func prepareClient(t *testing.T) (*rest.Config, *kubernetes.Clientset) {
 
 	for _, ns := range []string{builderNamespace, buildNamespace} {
 		_, err = client.CoreV1().Namespaces().Create(context.Background(), &v1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{Name: ns},
+			Name: ns,
 		}, metav1.CreateOptions{})
 		if err != nil && !errors.IsAlreadyExists(err) {
 			t.Fatal(err)
@@ -97,18 +97,18 @@ func serviceAccountClient(t *testing.T, kubeconf *rest.Config, client *kubernete
 		}
 	}
 	ignoreExists(client.CoreV1().ServiceAccounts(builderNamespace).Create(ctx,
-		&v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: name}}, metav1.CreateOptions{}))
+		&v1.ServiceAccount{Name: name}, metav1.CreateOptions{}))
 	_, err := client.RbacV1().Roles(buildNamespace).Update(ctx,
-		&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: name}, Rules: rules}, metav1.UpdateOptions{})
+		&rbacv1.Role{Name: name, Rules: rules}, metav1.UpdateOptions{})
 	if errors.IsNotFound(err) {
 		_, err = client.RbacV1().Roles(buildNamespace).Create(ctx,
-			&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: name}, Rules: rules}, metav1.CreateOptions{})
+			&rbacv1.Role{Name: name, Rules: rules}, metav1.CreateOptions{})
 	}
 	require.NoError(t, err)
 	ignoreExists(client.RbacV1().RoleBindings(buildNamespace).Create(ctx, &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{Name: name},
-		RoleRef:    rbacv1.RoleRef{APIGroup: "rbac.authorization.k8s.io", Kind: "Role", Name: name},
-		Subjects:   []rbacv1.Subject{{Kind: "ServiceAccount", Name: name, Namespace: builderNamespace}},
+		Name:     name,
+		RoleRef:  rbacv1.RoleRef{APIGroup: "rbac.authorization.k8s.io", Kind: "Role", Name: name},
+		Subjects: []rbacv1.Subject{{Kind: "ServiceAccount", Name: name, Namespace: builderNamespace}},
 	}, metav1.CreateOptions{}))
 
 	conf := rest.CopyConfig(kubeconf)
@@ -226,7 +226,8 @@ func TestRunner_ReclaimOrphans(t *testing.T) {
 
 	create := func(host string) {
 		pod, err := client.CoreV1().Pods(buildNamespace).Create(ctx, &v1.Pod{
-			ObjectMeta: metav1.ObjectMeta{GenerateName: "orphan-", Labels: map[string]string{jobLabel: domain.NewID(), hostLabel: host}},
+			GenerateName: "orphan-",
+			Labels:       map[string]string{jobLabel: domain.NewID(), hostLabel: host},
 			Spec: v1.PodSpec{
 				Containers: []v1.Container{{Name: "c", Image: runnertest.Image, Command: []string{"sleep", "3600"}}},
 			},
@@ -250,14 +251,14 @@ func TestBuilderCannotReadSecretsOutsideBuildNamespace(t *testing.T) {
 	ctx := context.Background()
 
 	secret, err := client.CoreV1().Secrets(builderNamespace).Create(ctx, &v1.Secret{
-		ObjectMeta: metav1.ObjectMeta{GenerateName: "db-password-"},
-		StringData: map[string]string{"password": "do-not-read"},
+		GenerateName: "db-password-",
+		StringData:   map[string]string{"password": "do-not-read"},
 	}, metav1.CreateOptions{})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = client.CoreV1().Secrets(builderNamespace).Delete(ctx, secret.Name, metav1.DeleteOptions{}) })
 
 	_, err = bClient.CoreV1().Pods(builderNamespace).Create(ctx, &v1.Pod{
-		ObjectMeta: metav1.ObjectMeta{GenerateName: "steal-"},
+		GenerateName: "steal-",
 		Spec: v1.PodSpec{
 			RestartPolicy: v1.RestartPolicyNever,
 			Containers: []v1.Container{{
@@ -286,8 +287,9 @@ func TestRunner_ReclaimEnded(t *testing.T) {
 			spec.InitContainers = []v1.Container{{Name: "init", Image: runnertest.Image, Command: []string{"sh", "-c", initScript}}}
 		}
 		pod, err := client.CoreV1().Pods(buildNamespace).Create(ctx, &v1.Pod{
-			ObjectMeta: metav1.ObjectMeta{GenerateName: "ended-", Labels: map[string]string{jobLabel: domain.NewID(), hostLabel: host}},
-			Spec:       spec,
+			GenerateName: "ended-",
+			Labels:       map[string]string{jobLabel: domain.NewID(), hostLabel: host},
+			Spec:         spec,
 		}, metav1.CreateOptions{})
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = client.CoreV1().Pods(buildNamespace).Delete(ctx, pod.Name, metav1.DeleteOptions{}) })
@@ -329,8 +331,8 @@ func TestRunner_StepsGetNoServiceLinks(t *testing.T) {
 	r, client := newTestRunner(t)
 	ctx := context.Background()
 	svc, err := client.CoreV1().Services(buildNamespace).Create(ctx, &v1.Service{
-		ObjectMeta: metav1.ObjectMeta{Name: "probe-" + random.SecureGenerateHex(4)},
-		Spec:       v1.ServiceSpec{Ports: []v1.ServicePort{{Port: 80}}},
+		Name: "probe-" + random.SecureGenerateHex(4),
+		Spec: v1.ServiceSpec{Ports: []v1.ServicePort{{Port: 80}}},
 	}, metav1.CreateOptions{})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = client.CoreV1().Services(buildNamespace).Delete(ctx, svc.Name, metav1.DeleteOptions{}) })
