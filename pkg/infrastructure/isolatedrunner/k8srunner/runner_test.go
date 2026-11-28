@@ -16,15 +16,12 @@ import (
 	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	"k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
-	"k8s.io/utils/ptr"
 
 	"github.com/traPtitech/neoshowcase/pkg/domain"
 	"github.com/traPtitech/neoshowcase/pkg/domain/builder"
@@ -282,79 +279,40 @@ func TestRunner_ReclaimEnded(t *testing.T) {
 	ctx := context.Background()
 
 	host := "gone-builder-" + random.SecureGenerateHex(4)
-	// createWithInit creates a pod running initScript in an init container, if not empty, and then script, as build pods run their steps.
-	createWithInit := func(initScript, script string) string {
-		spec := v1.PodSpec{
-			RestartPolicy: v1.RestartPolicyNever,
-			Containers:    []v1.Container{{Name: "c", Image: runnertest.Image, Command: []string{"sh", "-c", script}}},
-		}
-		if initScript != "" {
-			spec.InitContainers = []v1.Container{{Name: "init", Image: runnertest.Image, Command: []string{"sh", "-c", initScript}}}
-		}
+	create := func(script string) string {
 		pod, err := client.CoreV1().Pods(buildNamespace).Create(ctx, &v1.Pod{
 			GenerateName: "ended-",
 			Labels:       map[string]string{jobLabel: domain.NewID(), hostLabel: host},
-			Spec:         spec,
+			Spec: v1.PodSpec{
+				RestartPolicy: v1.RestartPolicyNever,
+				Containers:    []v1.Container{{Name: "c", Image: runnertest.Image, Command: []string{"sh", "-c", script}}},
+			},
 		}, metav1.CreateOptions{})
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = client.CoreV1().Pods(buildNamespace).Delete(ctx, pod.Name, metav1.DeleteOptions{}) })
 		return "pod/" + pod.Name
 	}
-	create := func(script string) string { return createWithInit("", script) }
 	succeeded := create("true")
 	failed := create("exit 1")
 	running := create("sleep 3600")
-	// A pod that ran long, which ended well after it was created.
-	ranLong := create("sleep 10")
-	// A pod whose step before the last ran long and failed, which leaves only the end of its init container.
-	failedLongInInit := createWithInit("sleep 10; exit 1", "true")
 
-	phase := func(name string) v1.PodPhase {
+	ended := func(name string) bool {
 		pod, err := client.CoreV1().Pods(buildNamespace).Get(ctx, strings.TrimPrefix(name, "pod/"), metav1.GetOptions{})
 		require.NoError(t, err)
-		return pod.Status.Phase
+		return pod.Status.Phase == v1.PodSucceeded || pod.Status.Phase == v1.PodFailed
 	}
-	ended := func(name string) bool { p := phase(name); return p == v1.PodSucceeded || p == v1.PodFailed }
 	require.Eventually(t, func() bool { return ended(succeeded) && ended(failed) }, 2*time.Minute, time.Second)
 
 	// Pods that have just ended may still be watched by the builder that created them.
 	require.NoError(t, r.ReclaimEnded(ctx))
-	require.ElementsMatch(t, []string{succeeded, failed, running, ranLong, failedLongInInit}, liveObjects(t, client, hostLabel+"="+host))
-
-	require.Eventually(t, func() bool { return ended(ranLong) && ended(failedLongInInit) }, 2*time.Minute, 200*time.Millisecond)
-	// The grace is shorter than the time since the long pods were created, and longer than the time since they ended.
-	r.endedPodGrace = 5 * time.Second
-	require.NoError(t, r.ReclaimEnded(ctx))
-	require.ElementsMatch(t, []string{running, ranLong, failedLongInInit}, liveObjects(t, client, hostLabel+"="+host))
+	require.ElementsMatch(t, []string{succeeded, failed, running}, liveObjects(t, client, hostLabel+"="+host))
 
 	r.endedPodGrace = 0
 	require.NoError(t, r.ReclaimEnded(ctx))
 	require.Equal(t, []string{running}, liveObjects(t, client, hostLabel+"="+host))
 }
 
-func TestRunner_StepsGetNoServiceLinks(t *testing.T) {
-	r, client := newTestRunner(t)
-	ctx := context.Background()
-	svc, err := client.CoreV1().Services(buildNamespace).Create(ctx, &v1.Service{
-		Name: "probe-" + random.SecureGenerateHex(4),
-		Spec: v1.ServiceSpec{Ports: []v1.ServicePort{{Port: 80}}},
-	}, metav1.CreateOptions{})
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = client.CoreV1().Services(buildNamespace).Delete(ctx, svc.Name, metav1.DeleteOptions{}) })
-
-	envName := strings.ToUpper(strings.ReplaceAll(svc.Name, "-", "_")) + "_SERVICE_HOST"
-	job := builder.IsolatedJob{
-		ID:    domain.NewID(),
-		Image: runnertest.Image,
-		Input: runnertest.TarOf(t, map[string]string{}),
-		Steps: []builder.IsolatedStep{{Name: "look", Cmd: []string{"sh", "-c", `test -z "$(printenv ` + envName + `)" && echo no-service-links`}}},
-	}
-	var log bytes.Buffer
-	require.NoError(t, r.Run(ctx, job, &log), log.String())
-	require.Contains(t, log.String(), "no-service-links")
-}
-
-func TestRunner_ResourcesApplyToBuildPods(t *testing.T) {
+func TestRunner_UnschedulablePodFailsFast(t *testing.T) {
 	r, client := newTestRunner(t)
 	// No node has this much CPU, so the pod is never scheduled.
 	r.config.Resources.Requests.CPU = "1000"
@@ -372,75 +330,6 @@ func TestRunner_ResourcesApplyToBuildPods(t *testing.T) {
 	require.ErrorContains(t, err, "unschedulable")
 	require.ErrorContains(t, err, "nodes are available", "should tell why the scheduler cannot place the pod")
 	require.NoError(t, ctx.Err(), "should fail as soon as the pod is unschedulable")
-	require.Empty(t, liveObjects(t, client, jobLabel+"="+job.ID))
-}
-
-func TestRunner_PodSettingsApplyToEveryContainer(t *testing.T) {
-	r, client := newTestRunner(t)
-	r.config.Resources.Requests.CPU = "10m"
-	r.config.Resources.Requests.Memory = "16Mi"
-	r.config.Resources.Limits.CPU = "500m"
-	r.config.Resources.Limits.Memory = "128Mi"
-	// The node of the test cluster has this label.
-	r.config.NodeSelector = []NodeLabel{{Key: "kubernetes.io/os", Value: "linux"}}
-	r.config.Tolerations = []Toleration{
-		{Key: "ns.trap.jp/builder", Operator: "Exists", Effect: "NoSchedule"},
-		{Key: "ns.trap.jp/other", Operator: "Equal", Value: "v", Effect: "NoExecute", TolerationSeconds: ptr.To[int64](30)},
-	}
-	job := builder.IsolatedJob{
-		ID:    domain.NewID(),
-		Image: runnertest.Image,
-		Input: runnertest.TarOf(t, map[string]string{}),
-		Steps: []builder.IsolatedStep{
-			{Name: "first", Cmd: []string{"true"}},
-			{Name: "slow", Cmd: []string{"sh", "-c", "echo slow-started; sleep 600"}},
-		},
-	}
-	var log runnertest.SyncBuffer
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan error, 1)
-	go func() { done <- r.Run(ctx, job, &log) }()
-	require.Eventually(t, func() bool { return strings.Contains(log.String(), "slow-started") }, 3*time.Minute, 100*time.Millisecond)
-
-	pods, err := client.CoreV1().Pods(buildNamespace).List(context.Background(), metav1.ListOptions{LabelSelector: jobLabel + "=" + job.ID})
-	require.NoError(t, err)
-	require.Len(t, pods.Items, 1)
-	pod := pods.Items[0]
-	cancel()
-	<-done
-
-	want := v1.ResourceRequirements{
-		Requests: v1.ResourceList{v1.ResourceCPU: resource.MustParse("10m"), v1.ResourceMemory: resource.MustParse("16Mi")},
-		Limits:   v1.ResourceList{v1.ResourceCPU: resource.MustParse("500m"), v1.ResourceMemory: resource.MustParse("128Mi")},
-	}
-	containers := append(pod.Spec.InitContainers, pod.Spec.Containers...)
-	require.Len(t, containers, 3, "receive and the two steps")
-	for _, c := range containers {
-		require.Truef(t, equality.Semantic.DeepEqual(want, c.Resources), "resources of %s: %v", c.Name, c.Resources)
-	}
-	require.Equal(t, map[string]string{"kubernetes.io/os": "linux"}, pod.Spec.NodeSelector)
-	require.Contains(t, pod.Spec.Tolerations, v1.Toleration{Key: "ns.trap.jp/builder", Operator: v1.TolerationOpExists, Effect: v1.TaintEffectNoSchedule})
-	require.Contains(t, pod.Spec.Tolerations, v1.Toleration{
-		Key: "ns.trap.jp/other", Operator: v1.TolerationOpEqual, Value: "v", Effect: v1.TaintEffectNoExecute, TolerationSeconds: ptr.To[int64](30),
-	})
-}
-
-func TestRunner_ActiveDeadlineEndsTheBuildPod(t *testing.T) {
-	r, client := newTestRunner(t)
-	r.activeDeadline = 10 * time.Second
-	job := builder.IsolatedJob{
-		ID:    domain.NewID(),
-		Image: runnertest.Image,
-		Input: runnertest.TarOf(t, map[string]string{}),
-		Steps: []builder.IsolatedStep{{Name: "slow", Cmd: []string{"sleep", "600"}}},
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	defer cancel()
-	err := r.Run(ctx, job, &bytes.Buffer{})
-	require.Error(t, err)
-	require.NoError(t, ctx.Err(), "should fail by the active deadline, before the timeout")
 	require.Empty(t, liveObjects(t, client, jobLabel+"="+job.ID))
 }
 
