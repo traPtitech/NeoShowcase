@@ -54,7 +54,7 @@ func ValidateJob(job builder.IsolatedJob) error {
 // ReceiveScript returns a shell script, run as root, that extracts the input tar from stdin at /
 // and makes the shared directories owned by RunAs.
 func ReceiveScript(job builder.IsolatedJob) string {
-	script := "tar x -C /"
+	script := "tar xf - -C /"
 	if len(job.Shared) == 0 {
 		return script
 	}
