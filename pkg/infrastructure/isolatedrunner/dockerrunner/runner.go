@@ -299,7 +299,7 @@ func (r *Runner) ReclaimOrphans(ctx context.Context) error {
 		return oops.Wrapf(err, "listing orphaned build containers")
 	}
 	for _, ctr := range containers.Items {
-		if _, err := r.c.ContainerRemove(ctx, ctr.ID, client.ContainerRemoveOptions{Force: true}); err != nil && !cerrdefs.IsNotFound(err) {
+		if _, err := r.c.ContainerRemove(ctx, ctr.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true}); err != nil && !cerrdefs.IsNotFound(err) {
 			return oops.Wrapf(err, "removing orphaned build container %s", ctr.ID)
 		}
 	}
