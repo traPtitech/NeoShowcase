@@ -248,8 +248,14 @@ func (run *jobRun) runContainer(ctx context.Context, spec containerSpec, logWrit
 	if ctx.Err() != nil {
 		return oops.Wrapf(ctx.Err(), "step %s", spec.stepName)
 	}
-	if err := <-stdinErr; err != nil {
-		return oops.Wrapf(err, "writing input of step %s", spec.stepName)
+	// Closing the connection on ctx being done does not interrupt reading the input.
+	select {
+	case err := <-stdinErr:
+		if err != nil {
+			return oops.Wrapf(err, "writing input of step %s", spec.stepName)
+		}
+	case <-ctx.Done():
+		return oops.Wrapf(ctx.Err(), "step %s", spec.stepName)
 	}
 	if outErr != nil {
 		return oops.Wrapf(outErr, "reading output of step %s", spec.stepName)
