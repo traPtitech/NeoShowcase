@@ -204,7 +204,7 @@ func Run(t *testing.T, target Target) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go func() {
-			waitForLog(&log, "slow-started")
+			waitForLog(&log, "slow-started", ctx.Done())
 			cancel()
 		}()
 
@@ -222,7 +222,7 @@ func Run(t *testing.T, target Target) {
 		var log SyncBuffer
 		ctx := newExpirableContext()
 		go func() {
-			waitForLog(&log, "slow-started")
+			waitForLog(&log, "slow-started", ctx.Done())
 			ctx.expire()
 		}()
 
@@ -241,25 +241,36 @@ func Run(t *testing.T, target Target) {
 		var log SyncBuffer
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		defer cancel()
+		runDone := make(chan struct{})
 		reclaimErr := make(chan error, 1)
 		go func() {
-			waitForLog(&log, "slow-started")
+			if !waitForLog(&log, "slow-started", runDone) {
+				reclaimErr <- errors.New("the job ended before the step started")
+				return
+			}
 			reclaimErr <- target.Restarted.ReclaimOrphans(context.Background())
 		}()
 
 		err := target.Runner.Run(ctx, job, &log)
+		close(runDone)
+		require.NoError(t, <-reclaimErr)
 		require.Error(t, err)
 		require.NoError(t, ctx.Err(), "should fail as soon as the resources are reclaimed")
-		require.NoError(t, <-reclaimErr)
 		require.NotContains(t, log.String(), "never-ran")
 		require.Empty(t, target.Leftovers(t, job.ID))
 	})
 }
 
-func waitForLog(log *SyncBuffer, s string) {
+// waitForLog reports whether log contains s before done is closed.
+func waitForLog(log *SyncBuffer, s string, done <-chan struct{}) bool {
 	for !strings.Contains(log.String(), s) {
-		time.Sleep(100 * time.Millisecond)
+		select {
+		case <-done:
+			return strings.Contains(log.String(), s)
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
+	return true
 }
 
 // expirableContext is a context whose deadline is reached when expire is called,
