@@ -25,7 +25,7 @@ func TestRunComponent_ExitsWhenStartFails(t *testing.T) {
 	c := &failingComponent{}
 	// A context that is never done stands in for a signal that never comes.
 	done := make(chan error, 1)
-	go func() { done <- runComponent(context.Background(), "test", c) }()
+	go func() { done <- runComponent(context.Background(), "test", c, func() {}) }()
 
 	select {
 	case err := <-done:
@@ -63,7 +63,7 @@ func TestRunComponent_ShutsDownWhenContextIsDone(t *testing.T) {
 	c := newBlockingComponent()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- runComponent(ctx, "test", c) }()
+	go func() { done <- runComponent(ctx, "test", c, func() {}) }()
 	<-c.started
 
 	cancel()
