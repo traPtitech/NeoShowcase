@@ -67,6 +67,10 @@ func TestRunner_ReclaimOrphans(t *testing.T) {
 	ctx := context.Background()
 	mine := "reclaim-test-mine-" + strconv.Itoa(os.Getpid())
 	other := "reclaim-test-other-" + strconv.Itoa(os.Getpid())
+	// ContainerCreate does not pull the image.
+	res, err := c.ImagePull(ctx, runnertest.Image, client.ImagePullOptions{})
+	require.NoError(t, err)
+	require.NoError(t, res.Wait(ctx))
 
 	for _, host := range []string{mine, other} {
 		labels := map[string]string{hostLabel: host}
