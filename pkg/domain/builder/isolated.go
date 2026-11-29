@@ -9,8 +9,9 @@ import (
 //
 // Every implementation guarantees the following:
 //   - Steps run one at a time in the given order. A step starts only after every process of the previous step has exited.
-//   - The SecretEnv of a step appears only in the environment of the processes of that step.
-//     It never appears in other steps, in the Shared directories, or in the log.
+//   - The SecretEnv of a step is put only in the environment of the processes of that step.
+//     The runner never puts it in other steps, in the Shared directories, or in the log.
+//     The step itself can still write it to them, so a step given SecretEnv must be trusted.
 //   - Only the contents of the Shared directories are passed between steps. Each step runs in a new container.
 //   - Step processes run as RunAs. The Shared directories and the contents of Input are owned by RunAs when the first step starts.
 //   - Step containers are given no credentials of the orchestrator (ServiceAccount tokens, the Docker socket).
