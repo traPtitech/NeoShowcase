@@ -301,27 +301,8 @@ func (r *Runner) receive(ctx context.Context, podName string, job builder.Isolat
 		return oops.Wrapf(err, "waiting for step %s to start", isolatedrunner.ReceiveStepName)
 	}
 
-	req := r.client.CoreV1().RESTClient().Post().
-		Resource("pods").Name(podName).Namespace(r.config.Namespace).SubResource("exec").
-		VersionedParams(&v1.PodExecOptions{
-			Container: isolatedrunner.ReceiveStepName,
-			Command:   []string{"sh", "-c", isolatedrunner.ReceiveScript(job) + " && touch " + receiveDoneMarker},
-			Stdin:     true,
-			Stdout:    true,
-			Stderr:    true,
-		}, scheme.ParameterCodec)
-	ex, err := remotecommand.NewSPDYExecutor(r.restConfig, "POST", req.URL())
-	if err != nil {
-		return oops.Wrapf(err, "creating SPDY executor")
-	}
 	input := &errRecordingReader{r: job.Input}
-	// The executor copies stdout and stderr in separate goroutines.
-	out := &serialWriter{w: logWriter}
-	err = ex.StreamWithContext(ctx, remotecommand.StreamOptions{
-		Stdin:  input,
-		Stdout: out,
-		Stderr: out,
-	})
+	err = r.exec(ctx, podName, []string{"sh", "-c", isolatedrunner.ReceiveScript(job)}, input, logWriter)
 	// The executor closes stdin on a read error as if the input had ended, and tar may then succeed with missing files.
 	if readErr := input.Err(); readErr != nil {
 		return oops.Wrapf(readErr, "step %s: reading input", isolatedrunner.ReceiveStepName)
@@ -329,7 +310,35 @@ func (r *Runner) receive(ctx context.Context, podName string, job builder.Isolat
 	if err != nil {
 		return oops.Wrapf(err, "step %s", isolatedrunner.ReceiveStepName)
 	}
+	// The marker lets the next step start, so it is created only after the whole input is known to be in place.
+	if err := r.exec(ctx, podName, []string{"touch", receiveDoneMarker}, nil, logWriter); err != nil {
+		return oops.Wrapf(err, "step %s: marking the input as received", isolatedrunner.ReceiveStepName)
+	}
 	return nil
+}
+
+// exec runs cmd in the receive container of the pod, passing stdin if not nil.
+func (r *Runner) exec(ctx context.Context, podName string, cmd []string, stdin io.Reader, logWriter io.Writer) error {
+	req := r.client.CoreV1().RESTClient().Post().
+		Resource("pods").Name(podName).Namespace(r.config.Namespace).SubResource("exec").
+		VersionedParams(&v1.PodExecOptions{
+			Container: isolatedrunner.ReceiveStepName,
+			Command:   cmd,
+			Stdin:     stdin != nil,
+			Stdout:    true,
+			Stderr:    true,
+		}, scheme.ParameterCodec)
+	ex, err := remotecommand.NewSPDYExecutor(r.restConfig, "POST", req.URL())
+	if err != nil {
+		return oops.Wrapf(err, "creating SPDY executor")
+	}
+	// The executor copies stdout and stderr in separate goroutines.
+	out := &serialWriter{w: logWriter}
+	return ex.StreamWithContext(ctx, remotecommand.StreamOptions{
+		Stdin:  stdin,
+		Stdout: out,
+		Stderr: out,
+	})
 }
 
 type errRecordingReader struct {
