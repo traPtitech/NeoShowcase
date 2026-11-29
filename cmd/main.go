@@ -70,12 +70,13 @@ func componentCommand(name string, gen componentGenF, longDesc string) *cobra.Co
 func runComponentUntilSignal(ctx context.Context, name string, service component) error {
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	context.AfterFunc(ctx, stop)
-	return runComponent(ctx, name, service)
+	// Stopping the notification restores the default action of the signals, which terminates the process.
+	return runComponent(ctx, name, service, stop)
 }
 
 // runComponent starts the service and shuts it down when ctx is done or the service fails to start.
-func runComponent(ctx context.Context, name string, service component) error {
+// It calls beforeShutdown right before shutting the service down.
+func runComponent(ctx context.Context, name string, service component, beforeShutdown func()) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	startErr := make(chan error, 1)
@@ -94,6 +95,7 @@ func runComponent(ctx context.Context, name string, service component) error {
 		slog.ErrorContext(ctx, "failed to start service", "error", failed)
 	}
 	cancel()
+	beforeShutdown()
 
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelShutdown()
