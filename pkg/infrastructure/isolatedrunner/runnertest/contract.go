@@ -120,6 +120,17 @@ func Run(t *testing.T, target Target) {
 		require.Empty(t, target.Leftovers(t, job.ID))
 	})
 
+	t.Run("env and command reach the step as given", func(t *testing.T) {
+		job := newJob(t, builder.IsolatedStep{
+			Name: "verbatim",
+			Cmd:  sh(`printf 'got:%s|%s\n' "$B" '$(A)$$'`),
+			Env:  map[string]string{"A": "value", "B": "$(A) cost$$"},
+		})
+		var log bytes.Buffer
+		require.NoError(t, target.Runner.Run(context.Background(), job, &log), log.String())
+		require.Contains(t, log.String(), "got:$(A) cost$$|$(A)$$")
+	})
+
 	t.Run("a failing step stops the job and is named in the error", func(t *testing.T) {
 		job := newJob(t,
 			builder.IsolatedStep{Name: "broken", Cmd: sh(`exit 3`)},

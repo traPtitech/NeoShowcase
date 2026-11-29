@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -190,7 +191,7 @@ func (r *Runner) podSpec(name string, job builder.IsolatedJob) *v1.Pod {
 	for _, step := range job.Steps {
 		var env []v1.EnvVar
 		for _, k := range slices.Sorted(maps.Keys(step.Env)) {
-			env = append(env, v1.EnvVar{Name: k, Value: step.Env[k]})
+			env = append(env, v1.EnvVar{Name: k, Value: escapeExpansion(step.Env[k])})
 		}
 		for _, k := range slices.Sorted(maps.Keys(step.SecretEnv)) {
 			env = append(env, v1.EnvVar{Name: k, ValueFrom: &v1.EnvVarSource{SecretKeyRef: &v1.SecretKeySelector{
@@ -202,7 +203,7 @@ func (r *Runner) podSpec(name string, job builder.IsolatedJob) *v1.Pod {
 			Name:            step.Name,
 			Image:           job.Image,
 			ImagePullPolicy: v1.PullPolicy(r.pullPolicy),
-			Command:         step.Cmd,
+			Command:         escapeExpansions(step.Cmd),
 			WorkingDir:      step.WorkDir,
 			Env:             env,
 			VolumeMounts:    mounts,
@@ -355,6 +356,20 @@ func (e *errRecordingReader) Err() error {
 }
 
 // followStep writes the log of the step until the step exits, and returns an error if it exits with a non-zero code.
+// escapeExpansion escapes s so that Kubernetes passes it to the container as is,
+// instead of expanding $(NAME) to the value of an environment variable and $$ to $.
+func escapeExpansion(s string) string {
+	return strings.ReplaceAll(s, "$", "$$")
+}
+
+func escapeExpansions(ss []string) []string {
+	escaped := make([]string, len(ss))
+	for i, s := range ss {
+		escaped[i] = escapeExpansion(s)
+	}
+	return escaped
+}
+
 // serialWriter passes writes from several goroutines to w one at a time.
 type serialWriter struct {
 	mu sync.Mutex
