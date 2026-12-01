@@ -286,7 +286,7 @@ services:
       - default
 
   registry:
-    image: registry:3@sha256:d4032d4cc323c1731c707931ecada07a53076eac38e3b61ae57533f170f2c6c3
+    image: registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
     restart: always
     environment:
       REGISTRY_STORAGE_DELETE_ENABLED: "true"
