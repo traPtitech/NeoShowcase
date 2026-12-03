@@ -201,6 +201,10 @@ func traefikName(website *domain.Website) string {
 	return fmt.Sprintf("nsapp-%s", website.ID)
 }
 
+func callbackRouterName(website *domain.Website) string {
+	return traefikName(website) + "-oauth"
+}
+
 func stripMiddlewareName(website *domain.Website) string {
 	return traefikName(website) + "-strip"
 }

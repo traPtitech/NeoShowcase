@@ -49,7 +49,9 @@ func (b *Backend) ssResources(next *resources, sites []*domain.StaticSite) {
 		ingressRoute, mw := b.ingressRoute(site.Application, site.Website, b.ssServiceRef())
 
 		ssHeaderMW := b.ssHeaderMiddleware(site)
-		ingressRoute.Spec.Routes[0].Middlewares = append(ingressRoute.Spec.Routes[0].Middlewares, traefikv1alpha1.MiddlewareRef{Name: ssHeaderMW.Name})
+		for i := range ingressRoute.Spec.Routes {
+			ingressRoute.Spec.Routes[i].Middlewares = append(ingressRoute.Spec.Routes[i].Middlewares, traefikv1alpha1.MiddlewareRef{Name: ssHeaderMW.Name})
+		}
 		mw = append(mw, ssHeaderMW)
 
 		next.middlewares = append(next.middlewares, mw...)
