@@ -428,7 +428,7 @@ services:
       - ./.local-dev/victoria-metrics:/data
 
   cadvisor:
-    image: ghcr.io/google/cadvisor:0.60
+    image: ghcr.io/google/cadvisor:0.61
     privileged: true
     devices:
       - /dev/kmsg
