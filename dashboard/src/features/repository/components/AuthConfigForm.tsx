@@ -1,91 +1,76 @@
-import { Field, Form, reset, type SubmitHandler, setValues } from '@modular-forms/solid'
-import { type Component, createEffect, onMount, untrack } from 'solid-js'
-import toast from 'solid-toast'
+import { createForm, Field, Form, isDirty } from '@formisch/solid/v2'
+import { type Component, untrack } from 'solid-js'
 import type { Repository } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import FormBox from '/@/components/layouts/FormBox'
 import { Button } from '/@/components/UI/Button'
 import { TextField } from '/@/components/UI/TextField'
-import { useRepositoryForm } from '/@/features/repository/provider/repositoryFormProvider'
-import {
-  type CreateOrUpdateRepositoryInput,
-  getInitialValueOfUpdateRepoForm,
-  handleSubmitUpdateRepositoryForm,
-} from '/@/features/repository/schema/repositorySchema'
 import { client, handleAPIError } from '/@/libs/api'
+import { syncFormWithServer } from '/@/libs/serverForm'
+import { toast } from '/@/libs/toast'
+import {
+  createOrUpdateRepositorySchema,
+  getInitialValueOfUpdateRepoForm,
+  toUpdateRepositoryRequest,
+} from '../schema/repositorySchema'
 import AuthMethodField from './AuthMethodField'
 
 type Props = {
   repo: Repository
-  refetchRepo: () => Promise<void>
   hasPermission: boolean
+  refetch: () => void
 }
 
 const AuthConfigForm: Component<Props> = (props) => {
-  const { formStore } = useRepositoryForm()
-
-  // `reset` doesn't work on first render when the Field not rendered
-  // see: https://github.com/fabian-hiller/modular-forms/issues/157#issuecomment-1848567069
-  onMount(() => {
-    setValues(formStore, getInitialValueOfUpdateRepoForm(props.repo))
+  // このパネルが編集するフィールドだけを持たせ、他のパネルの設定を検証・送信しない
+  const toInput = (repo: Repository) => getInitialValueOfUpdateRepoForm(repo, ['url', 'auth'] as const)
+  const form = createForm({
+    schema: createOrUpdateRepositorySchema,
+    initialInput: untrack(() => toInput(props.repo)),
   })
-
-  // reset forms when props.repo changed
-  createEffect(() => {
-    reset(
-      untrack(() => formStore),
-      {
-        initialValues: getInitialValueOfUpdateRepoForm(props.repo),
-      },
-    )
-  })
-
-  const handleSubmit: SubmitHandler<CreateOrUpdateRepositoryInput> = (values) =>
-    handleSubmitUpdateRepositoryForm(values, async (output) => {
-      try {
-        await client.updateRepository(output)
-        toast.success('リポジトリの設定を更新しました')
-        await props.refetchRepo()
-      } catch (e) {
-        handleAPIError(e, 'リポジトリの設定の更新に失敗しました')
-      }
-    })
+  const sync = syncFormWithServer(form, { key: () => props.repo.id, input: () => toInput(props.repo), root: ['form'] })
 
   return (
-    <Form of={formStore} onSubmit={handleSubmit}>
-      <Field of={formStore} name="type">
-        {() => null}
-      </Field>
-      <Field of={formStore} name="form.id">
-        {() => null}
-      </Field>
+    <Form
+      of={form}
+      onSubmit={async (output) => {
+        const submitted = sync.snapshot()
+        const request = toUpdateRepositoryRequest(output)
+        // 認証設定に触れていなければ送らない (SSH の場合、送ると専用鍵が共通鍵に置き換わってしまう)
+        if (!isDirty(form, { path: ['form', 'auth'] })) request.auth = undefined
+        try {
+          await client.updateRepository(request)
+          sync.markSaved(submitted)
+          toast.success('リポジトリの設定を更新しました')
+          props.refetch()
+        } catch (e) {
+          handleAPIError(e, 'リポジトリの設定の更新に失敗しました')
+        }
+      }}
+    >
       <FormBox.Container>
         <FormBox.Forms>
-          <Field of={formStore} name="form.url">
-            {(field, fieldProps) => (
+          <Field of={form} path={['form', 'url']}>
+            {(field) => (
               <TextField
                 label="Repository URL"
                 required
-                {...fieldProps}
-                value={field.value ?? ''}
-                error={field.error}
+                {...field.props}
+                value={field.input ?? ''}
+                error={field.errors?.[0]}
               />
             )}
           </Field>
-          <AuthMethodField />
+          <AuthMethodField form={form} repositoryID={props.repo.id} />
         </FormBox.Forms>
         <FormBox.Actions>
           <Button
             variants="primary"
             size="small"
             type="submit"
-            disabled={formStore.invalid || !formStore.dirty || formStore.submitting || !props.hasPermission}
-            loading={formStore.submitting}
+            disabled={!form.isDirty || form.isSubmitting || !props.hasPermission}
+            loading={form.isSubmitting}
             tooltip={{
-              props: {
-                content: !props.hasPermission
-                  ? '設定を変更するにはリポジトリのオーナーになる必要があります'
-                  : undefined,
-              },
+              content: !props.hasPermission ? '設定を変更するにはリポジトリのオーナーになる必要があります' : undefined,
             }}
           >
             Save

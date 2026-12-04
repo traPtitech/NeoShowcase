@@ -7,7 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"connectrpc.com/otelconnect"
 	buildkit "github.com/moby/buildkit/client"
 	"github.com/samber/oops"
@@ -87,7 +88,9 @@ func provideBuildpackHelperServer(
 	wc := web.H2CConfig{
 		Port: c.Components.Builder.Buildpack.Helper.ListenPort,
 		SetupRoute: func(mux *http.ServeMux) {
-			mux.Handle(pbconnect.NewBuildpackHelperServiceHandler(helperServiceHandler))
+			server := connect.NewServer()
+			pbconnect.RegisterBuildpackHelperServiceHandler(server, helperServiceHandler)
+			connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(0))
 		},
 	}
 	return &buildpackhelper.APIServer{H2CServer: web.NewH2CServer(wc)}
@@ -96,7 +99,7 @@ func provideBuildpackHelperServer(
 func provideDiscoverer(c Config) (discovery.Discoverer, error) {
 	switch c.Components.Controller.Mode {
 	case "docker":
-		return discovery.NewSingleDiscoverer("127.0.0.1"), nil
+		return discovery.NewSingleDiscoverer(c.Components.Controller.Docker.ServiceName), nil
 	case "k8s", "kubernetes":
 		return discovery.NewK8sDiscoverer(c.Components.Controller.K8s.ServiceName)
 	}
@@ -142,23 +145,30 @@ func provideControllerServer(
 	logInterceptor *grpc.LogInterceptor,
 	tokenAuth *grpc.TokenAuthInterceptor,
 ) (*controller.APIServer, error) {
-	otelInterceptor, err := otelconnect.NewInterceptor(otelconnect.WithTrustRemote())
+	otelInterceptor, err := otelconnect.NewServerInterceptor(otelconnect.WithTrustRemote())
 	if err != nil {
 		return nil, err
 	}
 	wc := web.H2CConfig{
 		Port: int(c.Components.Controller.Port),
 		SetupRoute: func(mux *http.ServeMux) {
-			mux.Handle(pbconnect.NewControllerServiceHandler(controllerHandler,
-				connect.WithInterceptors(otelInterceptor, logInterceptor)))
-			mux.Handle(pbconnect.NewControllerSSGenServiceHandler(ssgenHandler))
+			// v2 interceptors apply to every service on a server, so services with
+			// different interceptors get their own servers.
+			controllerServer := connect.NewServer(otelInterceptor, logInterceptor.Server())
+			pbconnect.RegisterControllerServiceHandler(controllerServer, controllerHandler)
+			connecthttp.Mount(mux, controllerServer, connecthttp.WithReadMaxBytes(0))
+
+			ssgenServer := connect.NewServer()
+			pbconnect.RegisterControllerSSGenServiceHandler(ssgenServer, ssgenHandler)
+			connecthttp.Mount(mux, ssgenServer, connecthttp.WithReadMaxBytes(0))
 		},
 	}
 	builderWC := web.H2CConfig{
 		Port: int(c.Components.Controller.BuilderPort),
 		SetupRoute: func(mux *http.ServeMux) {
-			mux.Handle(pbconnect.NewControllerBuilderServiceHandler(builderHandler,
-				connect.WithInterceptors(tokenAuth)))
+			builderServer := connect.NewServer(tokenAuth.Server())
+			pbconnect.RegisterControllerBuilderServiceHandler(builderServer, builderHandler)
+			connecthttp.Mount(mux, builderServer, connecthttp.WithReadMaxBytes(0))
 		},
 	}
 	return &controller.APIServer{Api: web.NewH2CServer(wc), BuilderAPI: web.NewH2CServer(builderWC)}, nil
@@ -193,22 +203,21 @@ func provideGatewayServer(
 	logInterceptor *grpc.LogInterceptor,
 	cacheInterceptor *grpc.CacheInterceptor,
 ) (*gateway.APIServer, error) {
-	otelInterceptor, err := otelconnect.NewInterceptor()
+	otelInterceptor, err := otelconnect.NewServerInterceptor()
 	if err != nil {
 		return nil, err
 	}
 	wc := web.H2CConfig{
 		Port: c.Components.Gateway.Port,
 		SetupRoute: func(mux *http.ServeMux) {
-			mux.Handle(pbconnect.NewAPIServiceHandler(
-				appService,
-				connect.WithInterceptors(
-					authInterceptor, // Make sure auth is the outermost interceptor
-					otelInterceptor,
-					logInterceptor,
-					cacheInterceptor,
-				),
-			))
+			server := connect.NewServer(
+				authInterceptor.Server(), // Make sure auth is the outermost interceptor
+				otelInterceptor,
+				logInterceptor.Server(),
+				cacheInterceptor.Server(),
+			)
+			pbconnect.RegisterAPIServiceHandler(server, appService)
+			connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(0))
 		},
 	}
 	return &gateway.APIServer{H2CServer: web.NewH2CServer(wc)}, nil
@@ -238,7 +247,9 @@ func provideGiteaIntegrationAPIServer(
 	wc := web.H2CConfig{
 		Port: c.Components.GiteaIntegration.Port,
 		SetupRoute: func(mux *http.ServeMux) {
-			mux.Handle(pbconnect.NewGiteaIntegrationServiceHandler(giteaIntegrationHandler))
+			server := connect.NewServer()
+			pbconnect.RegisterGiteaIntegrationServiceHandler(server, giteaIntegrationHandler)
+			connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(0))
 		},
 	}
 	return &cmdgiteaintegration.APIServer{H2CServer: web.NewH2CServer(wc)}
