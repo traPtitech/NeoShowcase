@@ -162,7 +162,7 @@ func init() {
 	viper.SetDefault("components.builder.buildpack.remoteDir", "/workspace")
 	viper.SetDefault("components.builder.buildpack.platformAPI", "0.11")
 
-	viper.SetDefault("components.builder.controller.url", "http://ns-controller:10000")
+	viper.SetDefault("components.builder.controller.url", "http://ns-controller:10001")
 
 	viper.SetDefault("components.builder.priority", 0)
 	viper.SetDefault("components.builder.stepTimeout", "1h")
