@@ -25,7 +25,7 @@ spec:
 
       containers:
         - name: ns-auth
-          image: ghcr.io/traptitech/traefik-forward-auth:3.2.1
+          image: ghcr.io/traptitech/traefik-forward-auth:4.0.1@sha256:820992ca191a1ff5792f5ba9f50c8e0ed0de498830225a096a11b6cc7830b46d
           args:
             - --config=/config.yaml
           ports:
