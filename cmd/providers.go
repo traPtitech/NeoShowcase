@@ -158,16 +158,20 @@ func provideControllerServer(
 			pbconnect.RegisterControllerServiceHandler(controllerServer, controllerHandler)
 			connecthttp.Mount(mux, controllerServer, connecthttp.WithReadMaxBytes(0))
 
-			builderServer := connect.NewServer(tokenAuth.Server())
-			pbconnect.RegisterControllerBuilderServiceHandler(builderServer, builderHandler)
-			connecthttp.Mount(mux, builderServer, connecthttp.WithReadMaxBytes(0))
-
 			ssgenServer := connect.NewServer()
 			pbconnect.RegisterControllerSSGenServiceHandler(ssgenServer, ssgenHandler)
 			connecthttp.Mount(mux, ssgenServer, connecthttp.WithReadMaxBytes(0))
 		},
 	}
-	return &controller.APIServer{H2CServer: web.NewH2CServer(wc)}, nil
+	builderWC := web.H2CConfig{
+		Port: int(c.Components.Controller.BuilderPort),
+		SetupRoute: func(mux *http.ServeMux) {
+			builderServer := connect.NewServer(tokenAuth.Server())
+			pbconnect.RegisterControllerBuilderServiceHandler(builderServer, builderHandler)
+			connecthttp.Mount(mux, builderServer, connecthttp.WithReadMaxBytes(0))
+		},
+	}
+	return &controller.APIServer{Api: web.NewH2CServer(wc), BuilderAPI: web.NewH2CServer(builderWC)}, nil
 }
 
 func provideContainerLogger(c Config) (domain.ContainerLogger, error) {
