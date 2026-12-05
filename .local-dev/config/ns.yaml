@@ -37,12 +37,13 @@ components:
       remoteDir: /workspace
       platformAPI: '0.11'
     controller:
-      url: http://ns-controller:10000
+      url: http://ns-controller:10001
     priority: 0
     stepTimeout: '1h'
 
   controller:
     port: 10000
+    builderPort: 10001
     token: 'my-super-secret-token'
     mode: docker
     docker:
