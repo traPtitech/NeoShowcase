@@ -72,6 +72,7 @@ services:
     ports:
       # for debug
       - 10000:10000
+      - 10001:10001
     depends_on:
       mysql:
         condition: service_healthy
