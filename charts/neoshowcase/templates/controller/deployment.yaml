@@ -64,6 +64,8 @@ spec:
               containerPort: 8080
             - name: grpc
               containerPort: 10000
+            - name: builder-grpc
+              containerPort: 10001
             - name: metrics
               containerPort: 9100
           env:

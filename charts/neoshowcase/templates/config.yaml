@@ -33,10 +33,11 @@ data:
           remoteDir: /workspace
           platformAPI: "0.11"
         controller:
-          url: http://{{ $.Release.Name }}-controller.{{ $.Release.Namespace }}.svc.cluster.local:10000
+          url: http://{{ $.Release.Name }}-controller.{{ $.Release.Namespace }}.svc.cluster.local:10001
 
       controller:
         port: 10000
+        builderPort: 10001
         # token: <env secret>
         mode: k8s
         k8s:
