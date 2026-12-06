@@ -23,6 +23,37 @@ import {
 /** User flows against the in-memory backend, where Solid 2 / Kobalte 2 / Formisch integration is most fragile. */
 
 describe('interactions', () => {
+  /** Fills the create-app form from the repository step up to the URL step, choosing github-repo. */
+  const fillCreateAppForm = async (ctx: Ctx, query: string) => {
+    await waitForText(ctx, 'github-repo')
+    click(ctx, buttonContaining(ctx, 'github-repo'))
+    await settle(ctx, () => expect(window.location.search).toBe(`?${query}repositoryID=repo-github`))
+    await waitForText(ctx, 'Create Application from')
+
+    type(ctx, field(ctx, 'Application Name'), 'new-app')
+    // branch: type to open the combobox, then pick the option
+    const branch = await settle(ctx, () => expect(ctx.screen.querySelector('[role=combobox]')).not.toBeNull()).then(
+      () => ctx.screen.querySelector<HTMLInputElement>('[role=combobox]') as HTMLInputElement,
+    )
+    type(ctx, branch, 'mai')
+    await settle(ctx, () => expect(ctx.screen.querySelector('[role=option]')?.textContent).toBe('main'))
+    const option = ctx.screen.querySelector<HTMLElement>('[role=option]') as HTMLElement
+    for (const e of ['pointerdown', 'pointerup', 'click']) {
+      option.dispatchEvent(new MouseEvent(e, { bubbles: true, button: 0 }))
+    }
+    await settle(ctx, () => expect(branch.value).toBe('main'))
+
+    const radio = (name: string, value: string) =>
+      ctx.screen.querySelector<HTMLInputElement>(`input[type=radio][name='${name}'][value='${value}']`) as HTMLElement
+    click(ctx, radio('["form","config","deployConfig","type"]', 'runtime'))
+    await settle(ctx, () => expect(ctx.screen.textContent).toContain('Build Type'))
+    click(ctx, radio('["form","config","buildConfig","type"]', 'buildpack'))
+
+    // step 2 -> 3
+    click(ctx, button(ctx, 'Next'))
+    await settle(ctx, () => expect(button(ctx, 'Create Application')).toBeTruthy())
+  }
+
   /** Opens the select on the page and returns it once its options are shown. */
   const openSelect = async (ctx: Ctx): Promise<HTMLButtonElement> => {
     const trigger = ctx.screen.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')
@@ -48,33 +79,7 @@ describe('interactions', () => {
 
   it('create app: walks the three steps and calls createApplication', async () => {
     await scenario('create app', '/apps/new', async (ctx) => {
-      await waitForText(ctx, 'github-repo')
-      click(ctx, buttonContaining(ctx, 'github-repo'))
-      await settle(ctx, () => expect(window.location.search).toBe('?repositoryID=repo-github'))
-      await waitForText(ctx, 'Create Application from')
-
-      type(ctx, field(ctx, 'Application Name'), 'new-app')
-      // branch: type to open the combobox, then pick the option
-      const branch = await settle(ctx, () => expect(ctx.screen.querySelector('[role=combobox]')).not.toBeNull()).then(
-        () => ctx.screen.querySelector<HTMLInputElement>('[role=combobox]') as HTMLInputElement,
-      )
-      type(ctx, branch, 'mai')
-      await settle(ctx, () => expect(ctx.screen.querySelector('[role=option]')?.textContent).toBe('main'))
-      const option = ctx.screen.querySelector<HTMLElement>('[role=option]') as HTMLElement
-      for (const e of ['pointerdown', 'pointerup', 'click']) {
-        option.dispatchEvent(new MouseEvent(e, { bubbles: true, button: 0 }))
-      }
-      await settle(ctx, () => expect(branch.value).toBe('main'))
-
-      const radio = (name: string, value: string) =>
-        ctx.screen.querySelector<HTMLInputElement>(`input[type=radio][name='${name}'][value='${value}']`) as HTMLElement
-      click(ctx, radio('["form","config","deployConfig","type"]', 'runtime'))
-      await settle(ctx, () => expect(ctx.screen.textContent).toContain('Build Type'))
-      click(ctx, radio('["form","config","buildConfig","type"]', 'buildpack'))
-
-      // step 2 -> 3
-      click(ctx, button(ctx, 'Next'))
-      await settle(ctx, () => expect(button(ctx, 'Create Application')).toBeTruthy())
+      await fillCreateAppForm(ctx, '')
       // the form was already submitted by "Next", yet a freshly added URL row must not start out with errors
       click(ctx, button(ctx, 'Add URL'))
       const subdomain = await settle(ctx, () =>
@@ -86,13 +91,53 @@ describe('interactions', () => {
       click(ctx, button(ctx, 'Create Application'))
       await settle(ctx, () =>
         expect(ctx.backend.requestsTo('createApplication')).toEqual([
-          expect.objectContaining({ name: 'new-app', refName: 'main', repositoryId: 'repo-github' }),
+          expect.objectContaining({
+            name: 'new-app',
+            refName: 'main',
+            repositoryId: 'repo-github',
+          }),
         ]),
       )
+      // a standalone app is sent without a group, since an empty group ID names no group
+      expect(ctx.backend.requestsTo('createApplication')[0].groupId).toBeUndefined()
       // navigates to the created app
       await settle(ctx, () => expect(window.location.pathname).toBe('/apps/app-new'))
       await waitForText(ctx, 'new-app')
     })
+  })
+
+  it('create app: "Add New App" of a group creates the app in that group', async () => {
+    await scenario('create app in group', '/groups/group-web', async (ctx) => {
+      await waitForText(ctx, 'static-app')
+      click(ctx, button(ctx, 'Add New App'))
+      await settle(ctx, () => expect(window.location.pathname).toBe('/apps/new'))
+      await fillCreateAppForm(ctx, 'groupID=group-web&')
+      click(ctx, button(ctx, 'Create Application'))
+      await settle(ctx, () =>
+        expect(ctx.backend.requestsTo('createApplication')).toEqual([
+          expect.objectContaining({ name: 'new-app', groupId: 'group-web' }),
+        ]),
+      )
+    })
+  })
+
+  it('create app: "Add New App" of a group the admin does not own shows that group as selected', async () => {
+    await scenario(
+      'create app in a group of others',
+      '/apps/new?groupID=group-other&repositoryID=repo-github',
+      async (ctx) => {
+        await waitForText(ctx, 'Create Application from')
+        const select = () => ctx.screen.querySelector<HTMLSelectElement>(`select[name='["form","groupId"]']`)
+        await settle(ctx, () => expect(select()?.value).toBe('group-other'))
+        expect(select()?.selectedOptions[0]?.textContent).toBe('other-service')
+      },
+      {
+        setup: (b) =>
+          b.fixtures.groups.push(
+            create(ApplicationGroupSchema, { id: 'group-other', name: 'other-service', ownerIds: [b.ids.other] }),
+          ),
+      },
+    )
   })
 
   it('groups: creating a group opens its page', async () => {
