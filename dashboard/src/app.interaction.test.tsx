@@ -251,6 +251,14 @@ describe('interactions', () => {
     )
   })
 
+  it('app owners: a grouped app shows its owners without buttons to delete them', async () => {
+    await scenario('grouped app owners read only', '/apps/app-static/settings/owners', async (ctx) => {
+      await waitForText(ctx, 'admin-user', 'グループのオーナー設定から編集してください')
+      await idle(ctx)
+      expect(() => button(ctx, 'Delete')).toThrow()
+    })
+  })
+
   it('group settings: renaming the group calls updateApplicationGroup and shows the new name', async () => {
     await scenario('rename group', '/groups/group-web/settings', async (ctx) => {
       await waitForText(ctx, 'Delete Group')
@@ -391,6 +399,15 @@ describe('interactions', () => {
     })
   })
 
+  it('app owners: an app in a group sends its owner to the group settings instead of saying they are not an owner', async () => {
+    await scenario('grouped app owners', '/apps/app-static/settings/owners', async (ctx) => {
+      await waitForText(ctx, 'admin-user', 'web-service', 'グループのオーナー設定から編集してください')
+      expect(link(ctx, '/groups/group-web/settings/owners').textContent).toContain('グループのオーナー設定')
+      expect(ctx.screen.textContent).not.toContain('設定を変更するにはオーナーになる必要があります')
+      expect(() => button(ctx, 'Add Owners')).toThrow()
+    })
+  })
+
   it('settings: add an SSH key through the modal', async () => {
     await scenario('add ssh key', '/settings', async (ctx) => {
       await waitForText(ctx, 'laptop')
@@ -453,6 +470,52 @@ describe('interactions', () => {
           if (group) group.ownerIds = [b.ids.other]
           // an empty group could be deleted by its owners, so only ownership keeps Delete Group disabled
           for (const app of b.fixtures.applications) if (app.groupId === b.ids.groupWeb) app.groupId = undefined
+        },
+      },
+    )
+  })
+
+  it('app owners: adding an owner to a standalone app updates the app', async () => {
+    await scenario('standalone app owners', '/apps/app-runtime/settings/owners', async (ctx) => {
+      await settle(ctx, () => expect(button(ctx, 'Add Owners').disabled).toBe(false))
+      click(ctx, button(ctx, 'Add Owners'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+      await waitForText(ctx, 'other-user')
+      click(ctx, button(ctx, 'Add'))
+      await settle(ctx, () =>
+        expect(ctx.backend.requestsTo('updateApplication')).toEqual([
+          expect.objectContaining({
+            id: 'app-runtime',
+            ownerIds: expect.objectContaining({ ownerIds: ['user-admin', 'user-other'] }),
+          }),
+        ]),
+      )
+    })
+  })
+
+  it('app owners: deleting an owner of a standalone app updates the app', async () => {
+    await scenario(
+      'delete standalone app owner',
+      '/apps/app-runtime/settings/owners',
+      async (ctx) => {
+        await waitForText(ctx, 'admin-user', 'other-user')
+        const otherRow = find(ctx, 'div', 'other-user').parentElement
+        click(ctx, otherRow?.querySelector('button') as HTMLElement)
+        await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+        click(ctx, button(ctx, 'Yes, Delete'))
+        await settle(ctx, () =>
+          expect(ctx.backend.requestsTo('updateApplication')).toEqual([
+            expect.objectContaining({
+              id: 'app-runtime',
+              ownerIds: expect.objectContaining({ ownerIds: ['user-admin'] }),
+            }),
+          ]),
+        )
+      },
+      {
+        setup: (b) => {
+          const app = b.fixtures.applications.find((a) => a.id === b.ids.appRuntime)
+          app?.ownerIds.push(b.ids.other)
         },
       },
     )

@@ -32,6 +32,7 @@ const routes: { url: string; texts: string[] }[] = [
   { url: '/groups/group-web/settings', texts: ['web-service', 'Delete Group'] },
   { url: '/groups/group-web/settings/owners', texts: ['admin-user'] },
   { url: '/apps/app-static/settings/group', texts: ['web-service'] },
+  { url: '/apps/app-static/settings/owners', texts: ['web-service', 'admin-user'] },
   { url: '/builds', texts: ['feat: add feature A'] },
   { url: '/settings', texts: ['laptop'] },
   { url: '/does/not/exist', texts: ['Not Found'] },
