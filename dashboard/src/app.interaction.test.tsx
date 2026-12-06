@@ -5,6 +5,7 @@ import { ApplicationGroupSchema, Repository_AuthMethod } from '/@/api/neoshowcas
 import {
   button,
   buttonContaining,
+  type Ctx,
   click,
   dialog,
   field,
@@ -22,6 +23,29 @@ import {
 /** User flows against the in-memory backend, where Solid 2 / Kobalte 2 / Formisch integration is most fragile. */
 
 describe('interactions', () => {
+  /** Opens the select on the page and returns it once its options are shown. */
+  const openSelect = async (ctx: Ctx): Promise<HTMLButtonElement> => {
+    const trigger = ctx.screen.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')
+    if (!trigger) throw new Error('no select')
+    for (const e of ['pointerdown', 'pointerup', 'click']) {
+      trigger.dispatchEvent(new MouseEvent(e, { bubbles: true, button: 0 }))
+    }
+    await settle(ctx, () => expect(document.querySelector('[role=option]')).not.toBeNull())
+    return trigger
+  }
+
+  /** Chooses the option of the open select whose text contains `text`. */
+  const chooseOption = (ctx: Ctx, text: string) => {
+    const option = [...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) =>
+      o.textContent?.includes(text),
+    )
+    if (!option) throw new Error(`no option containing "${text}"`)
+    for (const e of ['pointerdown', 'pointerup', 'click']) {
+      option.dispatchEvent(new MouseEvent(e, { bubbles: true, button: 0 }))
+    }
+    ctx.flush()
+  }
+
   it('create app: walks the three steps and calls createApplication', async () => {
     await scenario('create app', '/apps/new', async (ctx) => {
       await waitForText(ctx, 'github-repo')
@@ -239,6 +263,87 @@ describe('interactions', () => {
           ),
       },
     )
+  })
+
+  it('app group settings: moving an app out of its group makes it standalone', async () => {
+    await scenario('move app', '/apps/app-static/settings/group', async (ctx) => {
+      await waitForText(ctx, 'web-service')
+      await idle(ctx)
+      const trigger = await openSelect(ctx)
+      chooseOption(ctx, 'なし')
+      await settle(ctx, () => expect(button(ctx, 'Save').disabled).toBe(false))
+      expect(trigger.textContent).toContain('なし (単体のアプリ)')
+      click(ctx, button(ctx, 'Save'))
+      await settle(ctx, () => expect(ctx.backend.requestsTo('moveApplication')).toHaveLength(1))
+      const [req] = ctx.backend.requestsTo('moveApplication')
+      expect(req.applicationId).toBe('app-static')
+      expect(req.groupId).toBeUndefined()
+      // the page shows the app as moved: the link to the group it left is gone and nothing is left to save
+      await settle(ctx, () => expect(ctx.screen.querySelector('a[href="/groups/group-web"]')).toBeNull())
+      await settle(ctx, () => expect(button(ctx, 'Save').disabled).toBe(true))
+      expect(trigger.textContent).toContain('なし (単体のアプリ)')
+    })
+  })
+
+  it('app group settings: the group an app left no longer lists it', async () => {
+    await scenario('move app from group page', '/groups/group-web', async (ctx) => {
+      await waitForText(ctx, 'static-app')
+      click(ctx, link(ctx, '/apps/app-static'))
+      await settle(ctx, () => link(ctx, '/apps/app-static/settings'))
+      click(ctx, link(ctx, '/apps/app-static/settings'))
+      await settle(ctx, () => link(ctx, '/apps/app-static/settings/group'))
+      click(ctx, link(ctx, '/apps/app-static/settings/group'))
+      await settle(ctx, () => link(ctx, '/groups/group-web'))
+      await idle(ctx)
+      await openSelect(ctx)
+      chooseOption(ctx, 'なし')
+      await settle(ctx, () => expect(button(ctx, 'Save').disabled).toBe(false))
+      click(ctx, button(ctx, 'Save'))
+      await settle(ctx, () => expect(ctx.backend.requestsTo('moveApplication')).toHaveLength(1))
+
+      click(ctx, link(ctx, '/groups'))
+      await settle(ctx, () => link(ctx, '/groups/group-web'))
+      click(ctx, link(ctx, '/groups/group-web'))
+      await waitForText(ctx, 'No Apps')
+      expect(ctx.screen.textContent).not.toContain('static-app')
+    })
+  })
+
+  it('app group settings: the options of a long group name are cut to the width of the select', async () => {
+    await scenario(
+      'long group name',
+      '/apps/app-static/settings/group',
+      async (ctx) => {
+        await waitForText(ctx, 'あ'.repeat(100))
+        await idle(ctx)
+        await openSelect(ctx)
+        // jsdom does not lay out the page, so the classes that bound the width stand in for measuring it
+        const maxWidth = (el: Element | null | undefined) => el?.className.match(/\bmax-w-\S+/)?.[0]
+        const triggerWidth = maxWidth(ctx.screen.querySelector('button[aria-haspopup=listbox]'))
+        expect(triggerWidth).toMatch(/^max-w-\d+$/)
+        expect(maxWidth(document.querySelector('[role=listbox]')?.parentElement)).toBe(triggerWidth)
+        const long = [...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) =>
+          o.textContent?.includes('あ'.repeat(100)),
+        )
+        expect(long?.firstElementChild?.className).toMatch(/\btruncate\b/)
+        expect(long?.firstElementChild?.getAttribute('title')).toBe('あ'.repeat(100))
+      },
+      {
+        setup: (b) => {
+          const group = b.fixtures.groups.find((g) => g.id === b.ids.groupWeb)
+          if (group) group.name = 'あ'.repeat(100)
+        },
+      },
+    )
+  })
+
+  // Kobalte treats the empty string as no selection, so "no group" once showed an empty select.
+  it('app group settings: a standalone app shows that it is in no group', async () => {
+    await scenario('standalone app group', '/apps/app-runtime/settings/group', async (ctx) => {
+      await settle(ctx, () =>
+        expect(ctx.screen.querySelector('button[aria-haspopup=listbox]')?.textContent).toContain('なし (単体のアプリ)'),
+      )
+    })
   })
 
   it('settings: add an SSH key through the modal', async () => {

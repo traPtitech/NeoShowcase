@@ -65,6 +65,7 @@ export const Router = createRouter({
             { path: '/urls', component: lazy(() => import('/@/pages/apps/[id]/settings/urls')) },
             { path: '/portForwarding', component: lazy(() => import('/@/pages/apps/[id]/settings/portForwarding')) },
             { path: '/envVars', component: lazy(() => import('/@/pages/apps/[id]/settings/envVars')) },
+            { path: '/group', component: lazy(() => import('/@/pages/apps/[id]/settings/group')) },
             { path: '/owners', component: lazy(() => import('/@/pages/apps/[id]/settings/owners')) },
           ],
         },
