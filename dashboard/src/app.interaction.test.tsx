@@ -1,12 +1,14 @@
+import { create } from '@bufbuild/protobuf'
 import { Code } from '@connectrpc/connect'
 import { describe, expect, it, vi } from 'vitest'
-import { Repository_AuthMethod } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { ApplicationGroupSchema, Repository_AuthMethod } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import {
   button,
   buttonContaining,
   click,
   dialog,
   field,
+  find,
   go,
   idle,
   link,
@@ -69,6 +71,176 @@ describe('interactions', () => {
     })
   })
 
+  it('groups: creating a group opens its page', async () => {
+    await scenario('create group', '/groups', async (ctx) => {
+      await waitForText(ctx, 'web-service')
+      click(ctx, link(ctx, '/groups/new'))
+      await waitForText(ctx, 'Create Group')
+      type(ctx, field(ctx, 'Group Name'), 'new-service')
+      click(ctx, button(ctx, 'Create'))
+      await settle(ctx, () =>
+        expect(ctx.backend.requestsTo('createApplicationGroup')).toEqual([
+          expect.objectContaining({ name: 'new-service' }),
+        ]),
+      )
+      await settle(ctx, () => expect(window.location.pathname).toBe('/groups/group-new'))
+      await waitForText(ctx, 'new-service', 'No Apps')
+    })
+  })
+
+  it('groups: a failed creation shows the error and stays on the form', async () => {
+    await scenario(
+      'create group fails',
+      '/groups/new',
+      async (ctx) => {
+        await waitForText(ctx, 'Create Group')
+        type(ctx, field(ctx, 'Group Name'), 'new-service')
+        click(ctx, button(ctx, 'Create'))
+        await waitForText(ctx, 'グループの作成に失敗しました', 'name is taken')
+        await idle(ctx)
+        expect(window.location.pathname).toBe('/groups/new')
+      },
+      { setup: (b) => b.failMethod('createApplicationGroup', 'name is taken') },
+    )
+  })
+
+  it('groups list: clicking anywhere in the row of a group opens the group', async () => {
+    await scenario(
+      'groups row',
+      '/groups',
+      async (ctx) => {
+        await waitForText(ctx, 'web-service', 'api-service')
+        const name = [...ctx.screen.querySelectorAll<HTMLElement>('div')].findLast(
+          (el) => el.textContent?.trim() === 'web-service',
+        )
+        if (!name) throw new Error('no name of web-service')
+        // the outermost element that holds only the name of the group, i.e. the whole row
+        let row = name
+        while (row.parentElement && row.parentElement.textContent?.trim() === 'web-service') row = row.parentElement
+        // this page does not tell the number of apps of each group
+        expect(link(ctx, '/groups/group-web').textContent?.trim()).toBe('web-service')
+        click(ctx, row)
+        await settle(ctx, () => expect(window.location.pathname).toBe('/groups/group-web'))
+      },
+      {
+        setup: (b) =>
+          b.fixtures.groups.push(
+            create(ApplicationGroupSchema, { id: 'group-api', name: 'api-service', ownerIds: [b.ids.me] }),
+          ),
+      },
+    )
+  })
+
+  it('groups: adding an owner updates the group', async () => {
+    await scenario('group owners', '/groups/group-web/settings/owners', async (ctx) => {
+      await settle(ctx, () => expect(button(ctx, 'Add Owners').disabled).toBe(false))
+      click(ctx, button(ctx, 'Add Owners'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+      await waitForText(ctx, 'other-user')
+      click(ctx, button(ctx, 'Add'))
+      await settle(ctx, () =>
+        expect(ctx.backend.requestsTo('updateApplicationGroup')).toEqual([
+          expect.objectContaining({
+            id: 'group-web',
+            ownerIds: expect.objectContaining({ ownerIds: ['user-admin', 'user-other'] }),
+          }),
+        ]),
+      )
+    })
+  })
+
+  it('groups: each owner has a button to delete it from the owners', async () => {
+    await scenario(
+      'delete group owner',
+      '/groups/group-web/settings/owners',
+      async (ctx) => {
+        await waitForText(ctx, 'admin-user', 'other-user')
+        await settle(ctx, () =>
+          expect(
+            [...ctx.screen.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Delete'),
+          ).toHaveLength(2),
+        )
+        const otherRow = find(ctx, 'div', 'other-user').parentElement
+        click(ctx, otherRow?.querySelector('button') as HTMLElement)
+        await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+        click(ctx, button(ctx, 'Yes, Delete'))
+        await settle(ctx, () =>
+          expect(ctx.backend.requestsTo('updateApplicationGroup')).toEqual([
+            expect.objectContaining({
+              id: 'group-web',
+              ownerIds: expect.objectContaining({ ownerIds: ['user-admin'] }),
+            }),
+          ]),
+        )
+      },
+      {
+        setup: (b) => {
+          const group = b.fixtures.groups.find((g) => g.id === b.ids.groupWeb)
+          group?.ownerIds.push(b.ids.other)
+        },
+      },
+    )
+  })
+
+  it('group settings: renaming the group calls updateApplicationGroup and shows the new name', async () => {
+    await scenario('rename group', '/groups/group-web/settings', async (ctx) => {
+      await waitForText(ctx, 'Delete Group')
+      await idle(ctx)
+      await settle(ctx, () => field(ctx, 'Group Name'))
+
+      type(ctx, field(ctx, 'Group Name'), 'あ'.repeat(101))
+      await settle(ctx, () => expect(button(ctx, 'Save').disabled).toBe(false))
+      click(ctx, button(ctx, 'Save'))
+      await waitForText(ctx, 'Group Name must be 100 characters or less')
+      expect(ctx.backend.requestsTo('updateApplicationGroup')).toHaveLength(0)
+
+      type(ctx, field(ctx, 'Group Name'), 'renamed-service')
+      await settle(ctx, () => expect(button(ctx, 'Save').disabled).toBe(false))
+      click(ctx, button(ctx, 'Save'))
+      await settle(ctx, () =>
+        expect(ctx.backend.requestsTo('updateApplicationGroup')).toEqual([
+          expect.objectContaining({ id: 'group-web', name: 'renamed-service' }),
+        ]),
+      )
+      await settle(ctx, () => expect(ctx.screen.querySelector('.h1-medium')?.textContent).toBe('renamed-service'))
+    })
+  })
+
+  it('group settings: a group with apps cannot be deleted', async () => {
+    await scenario('delete group with apps', '/groups/group-web/settings', async (ctx) => {
+      await waitForText(ctx, 'Delete Group')
+      await idle(ctx)
+      expect(button(ctx, 'Delete Group').disabled).toBe(true)
+    })
+  })
+
+  it('group settings: deleting an empty group calls deleteApplicationGroup and opens the group list', async () => {
+    await scenario(
+      'delete group',
+      '/groups/group-empty/settings',
+      async (ctx) => {
+        await waitForText(ctx, 'Delete Group')
+        await settle(ctx, () => expect(button(ctx, 'Delete Group').disabled).toBe(false))
+        click(ctx, button(ctx, 'Delete Group'))
+        await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+        click(ctx, button(ctx, 'Yes, Delete'))
+        await settle(ctx, () =>
+          expect(ctx.backend.requestsTo('deleteApplicationGroup')).toEqual([
+            expect.objectContaining({ groupId: 'group-empty' }),
+          ]),
+        )
+        await settle(ctx, () => expect(window.location.pathname).toBe('/groups'))
+        await waitForNoText(ctx, 'empty-service')
+      },
+      {
+        setup: (b) =>
+          b.fixtures.groups.push(
+            create(ApplicationGroupSchema, { id: 'group-empty', name: 'empty-service', ownerIds: [b.ids.me] }),
+          ),
+      },
+    )
+  })
+
   it('settings: add an SSH key through the modal', async () => {
     await scenario('add ssh key', '/settings', async (ctx) => {
       await waitForText(ctx, 'laptop')
@@ -106,6 +278,34 @@ describe('interactions', () => {
       await settle(ctx, () => expect(document.querySelector('[role=dialog]')).toBeNull())
       expect(ctx.backend.requestsTo('createUserKey')).toHaveLength(0)
     })
+  })
+
+  it('group settings: a user who does not own the group cannot change it', async () => {
+    await scenario(
+      'group of others',
+      '/groups/group-web/settings',
+      async (ctx) => {
+        await waitForText(ctx, 'Delete Group')
+        await idle(ctx)
+        expect(button(ctx, 'Save').disabled).toBe(true)
+        expect(button(ctx, 'Delete Group').disabled).toBe(true)
+        expect(field(ctx, 'Group Name').readOnly).toBe(true)
+
+        click(ctx, link(ctx, '/groups/group-web/settings/owners'))
+        await settle(ctx, () => button(ctx, 'Add Owners'))
+        await idle(ctx)
+        expect(button(ctx, 'Add Owners').disabled).toBe(true)
+      },
+      {
+        setup: (b) => {
+          b.fixtures.users[0].admin = false
+          const group = b.fixtures.groups.find((g) => g.id === b.ids.groupWeb)
+          if (group) group.ownerIds = [b.ids.other]
+          // an empty group could be deleted by its owners, so only ownership keeps Delete Group disabled
+          for (const app of b.fixtures.applications) if (app.groupId === b.ids.groupWeb) app.groupId = undefined
+        },
+      },
+    )
   })
 
   it('app general settings: rename enables Save and calls updateApplication', async () => {
