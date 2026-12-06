@@ -3,6 +3,7 @@ import { Code } from '@connectrpc/connect'
 import { describe, expect, it, vi } from 'vitest'
 import {
   ApplicationGroupSchema,
+  GetApplicationGroupsRequest_Scope,
   GetApplicationsRequest_Scope,
   GetRepositoriesRequest_Scope,
   Repository_AuthMethod,
@@ -642,6 +643,212 @@ describe('interactions', () => {
     })
   })
 
+  it('apps list and repos list: the search box ignores the case of letters', async () => {
+    await scenario(
+      'search case',
+      '/apps',
+      async (ctx) => {
+        await waitForText(ctx, 'runtime-app', 'Static-App')
+        const search = () => {
+          const el = ctx.screen.querySelector<HTMLInputElement>('input[placeholder="Search"]')
+          if (!el) throw new Error('no search box')
+          return el
+        }
+        type(ctx, search(), 'STATIC')
+        await waitForNoText(ctx, 'runtime-app')
+        await waitForText(ctx, 'Static-App')
+
+        type(ctx, search(), 'static-app')
+        await waitForNoText(ctx, 'runtime-app')
+        await waitForText(ctx, 'Static-App')
+
+        // by the name of the group, which also has capital letters
+        type(ctx, search(), 'web-service')
+        await waitForNoText(ctx, 'runtime-app')
+        await waitForText(ctx, 'Static-App')
+
+        click(ctx, link(ctx, '/repos'))
+        await settle(ctx, () => expect(window.location.pathname).toBe('/repos'))
+        await waitForText(ctx, 'github-repo', 'Gitea-Repo')
+        type(ctx, search(), 'gitea')
+        await waitForNoText(ctx, 'github-repo')
+        await waitForText(ctx, 'Gitea-Repo')
+      },
+      {
+        setup: (b) => {
+          const app = b.fixtures.applications.find((a) => a.id === b.ids.appStatic)
+          if (app) app.name = 'Static-App'
+          const group = b.fixtures.groups.find((g) => g.id === b.ids.groupWeb)
+          if (group) group.name = 'Web-Service'
+          const repo = b.fixtures.repositories.find((r) => r.id === b.ids.repoGitea)
+          if (repo) repo.name = 'Gitea-Repo'
+        },
+      },
+    )
+  })
+
+  it('apps list: apps are listed under their group, and standalone apps without a heading', async () => {
+    await scenario('apps by group', '/apps', async (ctx) => {
+      await waitForText(ctx, 'runtime-app', 'static-app', 'broken-app')
+      const group = ctx.screen.querySelector<HTMLElement>('section[aria-label="web-service"]')
+      if (!group) throw new Error('no section of the group')
+      expect(group.querySelector('a[href="/groups/group-web"]')).not.toBeNull()
+      expect(group.querySelector('a[href="/apps/app-static"]')).not.toBeNull()
+      expect(group.querySelector('a[href="/apps/app-runtime"]')).toBeNull()
+      expect(group.textContent).toContain('1 apps')
+
+      for (const app of ['app-runtime', 'app-error']) {
+        expect(link(ctx, `/apps/${app}`).closest('section')).toBeNull()
+      }
+      // repositories are not headings any more; each app tells its repository
+      expect(ctx.screen.querySelector('a[href^="/repos/"]')).toBeNull()
+      expect(link(ctx, '/apps/app-runtime').textContent).toContain('github-repo')
+      expect(link(ctx, '/apps/app-static').textContent).toContain('github-repo')
+      expect(link(ctx, '/apps/app-error').textContent).toContain('gitea-repo')
+    })
+  })
+
+  it('apps list: searching by a group name lists the apps of the group', async () => {
+    await scenario('apps search by group', '/apps', async (ctx) => {
+      await waitForText(ctx, 'runtime-app', 'static-app')
+      const search = ctx.screen.querySelector<HTMLInputElement>('input[placeholder="Search"]')
+      if (!search) throw new Error('no search box')
+      type(ctx, search, 'web-serv')
+      await waitForNoText(ctx, 'runtime-app')
+      await waitForText(ctx, 'static-app')
+    })
+  })
+
+  it('apps list: searching by a repository name lists the apps of the repository', async () => {
+    await scenario('apps search by repo', '/apps', async (ctx) => {
+      await waitForText(ctx, 'runtime-app', 'broken-app')
+      const search = ctx.screen.querySelector<HTMLInputElement>('input[placeholder="Search"]')
+      if (!search) throw new Error('no search box')
+      type(ctx, search, 'gitea')
+      await waitForNoText(ctx, 'runtime-app')
+      await waitForText(ctx, 'broken-app')
+    })
+  })
+
+  it('apps list: the status and origin filters narrow the list', async () => {
+    await scenario('apps status filter', '/apps', async (ctx) => {
+      await waitForText(ctx, 'runtime-app', 'static-app', 'broken-app')
+      // broken-app is the only app that is not running
+      await toggleFilter(ctx, 'Idle')
+      await waitForNoText(ctx, 'broken-app')
+      await waitForText(ctx, 'runtime-app', 'static-app')
+
+      await toggleFilter(ctx, 'Idle')
+      await waitForText(ctx, 'broken-app')
+      await toggleFilter(ctx, 'GitHub')
+      await waitForNoText(ctx, 'runtime-app')
+      await waitForNoText(ctx, 'static-app')
+      await waitForText(ctx, 'broken-app')
+    })
+  })
+
+  it('apps list: choosing "Oldest" lists the apps in the reverse order', async () => {
+    await scenario('apps sort', '/apps', async (ctx) => {
+      await waitForText(ctx, 'runtime-app', 'static-app', 'broken-app')
+      const order = () =>
+        [...ctx.screen.querySelectorAll<HTMLAnchorElement>('a[href^="/apps/app-"]')].map((a) => a.getAttribute('href'))
+      // broken-app is the newest, then static-app, then runtime-app
+      expect(order()).toEqual(['/apps/app-error', '/apps/app-static', '/apps/app-runtime'])
+
+      await toggleFilter(ctx, 'Oldest')
+      await settle(ctx, () => expect(order()).toEqual(['/apps/app-runtime', '/apps/app-static', '/apps/app-error']))
+    })
+  })
+
+  it('apps list: the filter menu counts the apps left by the other filter', async () => {
+    await scenario('apps filter counts', '/apps', async (ctx) => {
+      await waitForText(ctx, 'runtime-app', 'static-app', 'broken-app')
+      const filteredMark = () => filterTrigger(ctx).querySelector('.bg-primary-main')
+      expect(filteredMark()).toBeNull()
+
+      // runtime-app (Running) and static-app (Serving) come from GitHub, broken-app (Idle) from Gitea
+      await toggleFilter(ctx, 'Idle')
+      await waitForText(ctx, 'Running (1)', 'Serving (1)', 'Idle (1)', 'GitHub (2)', 'Gitea (0)')
+      await settle(ctx, () => expect(filteredMark()).not.toBeNull())
+
+      await toggleFilter(ctx, 'Idle')
+      await waitForText(ctx, 'Gitea (1)')
+      await settle(ctx, () => expect(filteredMark()).toBeNull())
+
+      // the counts by origin follow only the status filter, so GitHub keeps its count when unchecked
+      await toggleFilter(ctx, 'GitHub')
+      await waitForText(ctx, 'Running (0)', 'Serving (0)', 'Idle (1)', 'GitHub (2)', 'Gitea (1)')
+    })
+  })
+
+  it('apps list: "All Apps" leaves out apps of repositories the user cannot see', async () => {
+    await scenario(
+      'apps public scope',
+      '/apps',
+      async (ctx) => {
+        await waitForText(ctx, 'runtime-app', 'broken-app')
+        click(ctx, buttonContaining(ctx, 'All Apps'))
+        await settle(ctx, () =>
+          expect(ctx.backend.requestsTo('getRepositories').at(-1)?.scope).toBe(GetRepositoriesRequest_Scope.PUBLIC),
+        )
+        await waitForNoText(ctx, 'broken-app')
+        await waitForText(ctx, 'runtime-app', 'static-app')
+      },
+      {
+        // the mock backend ignores the scope of getRepositories: leave the repository of broken-app out of every scope
+        setup: (b) => {
+          b.fixtures.repositories = b.fixtures.repositories.filter((r) => r.id !== b.ids.repoGitea)
+        },
+      },
+    )
+  })
+
+  it('apps list: each scope tab asks for the repositories, apps and groups it lists', async () => {
+    await scenario('apps scope requests', '/apps', async (ctx) => {
+      const lastScopes = () => ({
+        repositories: ctx.backend.requestsTo('getRepositories').at(-1)?.scope,
+        applications: ctx.backend.requestsTo('getApplications').at(-1)?.scope,
+        groups: ctx.backend.requestsTo('getApplicationGroups').at(-1)?.scope,
+      })
+      await waitForText(ctx, 'runtime-app')
+      expect(lastScopes()).toEqual({
+        repositories: GetRepositoriesRequest_Scope.PUBLIC,
+        applications: GetApplicationsRequest_Scope.MINE,
+        groups: GetApplicationGroupsRequest_Scope.ALL,
+      })
+
+      click(ctx, find(ctx, 'button', 'All Apps'))
+      await settle(ctx, () =>
+        expect(lastScopes()).toEqual({
+          repositories: GetRepositoriesRequest_Scope.PUBLIC,
+          applications: GetApplicationsRequest_Scope.ALL,
+          groups: GetApplicationGroupsRequest_Scope.ALL,
+        }),
+      )
+
+      click(ctx, buttonContaining(ctx, 'All Apps (admin)'))
+      await settle(ctx, () =>
+        expect(lastScopes()).toEqual({
+          repositories: GetRepositoriesRequest_Scope.ALL,
+          applications: GetApplicationsRequest_Scope.ALL,
+          groups: GetApplicationGroupsRequest_Scope.ALL,
+        }),
+      )
+    })
+  })
+
+  it('apps list: the scope tabs choose the apps to list', async () => {
+    await scenario('apps scope', '/apps', async (ctx) => {
+      await waitForText(ctx, 'runtime-app')
+      expect(ctx.backend.requestsTo('getApplications').at(-1)?.scope).toBe(GetApplicationsRequest_Scope.MINE)
+      click(ctx, buttonContaining(ctx, 'All Apps (admin)'))
+      await settle(ctx, () =>
+        expect(ctx.backend.requestsTo('getApplications').at(-1)?.scope).toBe(GetApplicationsRequest_Scope.ALL),
+      )
+      await waitForText(ctx, 'runtime-app', 'static-app', 'broken-app')
+    })
+  })
+
   it('repos list: lists repositories, also those without apps, with the way to create an app from each', async () => {
     await scenario(
       'repos list',
@@ -696,6 +903,17 @@ describe('interactions', () => {
       await settle(ctx, () =>
         expect(`${window.location.pathname}${window.location.search}`).toBe('/apps/new?repositoryID=repo-github'),
       )
+    })
+  })
+
+  it('apps list: clicking anywhere in the heading of a group opens the group', async () => {
+    await scenario('apps group heading', '/apps', async (ctx) => {
+      await waitForText(ctx, 'static-app')
+      const group = ctx.screen.querySelector<HTMLElement>('section[aria-label="web-service"]')
+      const count = [...(group?.querySelectorAll<HTMLElement>('div') ?? [])].find((el) => el.textContent === '1 apps')
+      if (!count) throw new Error('no app count in the heading of web-service')
+      click(ctx, count)
+      await settle(ctx, () => expect(window.location.pathname).toBe('/groups/group-web'))
     })
   })
 
