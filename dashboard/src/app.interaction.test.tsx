@@ -1,7 +1,13 @@
 import { create } from '@bufbuild/protobuf'
 import { Code } from '@connectrpc/connect'
 import { describe, expect, it, vi } from 'vitest'
-import { ApplicationGroupSchema, Repository_AuthMethod } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import {
+  ApplicationGroupSchema,
+  GetApplicationsRequest_Scope,
+  GetRepositoriesRequest_Scope,
+  Repository_AuthMethod,
+  RepositorySchema,
+} from '/@/api/neoshowcase/protobuf/gateway_pb'
 import {
   button,
   buttonContaining,
@@ -54,6 +60,32 @@ describe('interactions', () => {
     await settle(ctx, () => expect(button(ctx, 'Create Application')).toBeTruthy())
   }
 
+  /** Opens the filter menu next to the search box and toggles the checkbox whose label starts with `label`. */
+  /** Returns the button that opens the filter menu next to the search box. */
+  const filterTrigger = (ctx: Ctx): HTMLElement => {
+    const search = ctx.screen.querySelector<HTMLInputElement>('input[placeholder="Search"]')
+    let trigger: HTMLElement | null | undefined
+    for (let el = search?.parentElement; el && !trigger; el = el.parentElement) {
+      trigger = el.querySelector<HTMLElement>('button[aria-haspopup="true"]')
+    }
+    if (!trigger) throw new Error('no filter menu next to the search box')
+    return trigger
+  }
+
+  const toggleFilter = async (ctx: Ctx, label: string) => {
+    const trigger = filterTrigger(ctx)
+    if (trigger.getAttribute('aria-expanded') !== 'true') {
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      ctx.flush()
+    }
+    const checkbox = await settle(ctx, () =>
+      expect(
+        [...ctx.screen.querySelectorAll('label')].find((l) => l.textContent?.trim().startsWith(label)),
+      ).toBeTruthy(),
+    ).then(() => [...ctx.screen.querySelectorAll('label')].find((l) => l.textContent?.trim().startsWith(label)))
+    click(ctx, checkbox as HTMLElement)
+  }
+
   /** Opens the select on the page and returns it once its options are shown. */
   const openSelect = async (ctx: Ctx): Promise<HTMLButtonElement> => {
     const trigger = ctx.screen.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')
@@ -76,6 +108,18 @@ describe('interactions', () => {
     }
     ctx.flush()
   }
+
+  /** Adds empty-repo, a repository of the user without apps. */
+  const addEmptyRepository = (b: Ctx['backend']) =>
+    b.fixtures.repositories.push(
+      create(RepositorySchema, {
+        id: 'repo-empty',
+        name: 'empty-repo',
+        url: 'https://github.com/traPtitech/empty.git',
+        htmlUrl: 'https://github.com/traPtitech/empty',
+        ownerIds: [b.ids.me],
+      }),
+    )
 
   it('create app: walks the three steps and calls createApplication', async () => {
     await scenario('create app', '/apps/new', async (ctx) => {
@@ -596,6 +640,140 @@ describe('interactions', () => {
       type(ctx, search, '')
       await waitForText(ctx, 'runtime-app', 'static-app')
     })
+  })
+
+  it('repos list: lists repositories, also those without apps, with the way to create an app from each', async () => {
+    await scenario(
+      'repos list',
+      '/apps',
+      async (ctx) => {
+        await waitForText(ctx, 'runtime-app')
+        click(ctx, link(ctx, '/repos'))
+        await settle(ctx, () => expect(window.location.pathname).toBe('/repos'))
+        await waitForText(ctx, 'github-repo', 'gitea-repo', 'empty-repo')
+        expect(link(ctx, '/repos/repo-empty').textContent).toContain('empty-repo')
+        expect(link(ctx, '/apps/new?repositoryID=repo-empty')).toBeTruthy()
+      },
+      { setup: addEmptyRepository },
+    )
+  })
+
+  it('repos list: each repository tells the number of its apps', async () => {
+    await scenario(
+      'repos app counts',
+      '/repos',
+      async (ctx) => {
+        await waitForText(ctx, 'github-repo', 'gitea-repo', 'empty-repo')
+        const row = (id: string) => link(ctx, `/repos/${id}`).parentElement?.textContent
+        await settle(ctx, () => expect(row('repo-github')).toContain('2 apps'))
+        expect(row('repo-gitea')).toContain('1 apps')
+        expect(row('repo-empty')).toContain('0 apps')
+        // apps of other users count too, not only the apps of the user
+        expect(ctx.backend.requestsTo('getApplications').map((r) => r.scope)).toEqual([
+          GetApplicationsRequest_Scope.ALL,
+        ])
+      },
+      { setup: addEmptyRepository },
+    )
+  })
+
+  // jsdom has no layout, so this test cannot see that the link of the repository covers the empty parts of the row
+  // or that "Add New App" sits above that link. Both are checked by hand in a browser.
+  it('repos list: clicking anywhere in the row of a repository opens it, and "Add New App" opens the create form', async () => {
+    await scenario('repos row', '/repos', async (ctx) => {
+      await waitForText(ctx, 'github-repo')
+      const count = await settle(ctx, () => find(ctx, 'div', '2 apps')).then(() => find(ctx, 'div', '2 apps'))
+      click(ctx, count)
+      await settle(ctx, () => expect(window.location.pathname).toBe('/repos/repo-github'))
+
+      window.history.back()
+      await settle(ctx, () => expect(window.location.pathname).toBe('/repos'))
+      await waitForText(ctx, 'github-repo')
+      const addApp = await settle(ctx, () => link(ctx, '/apps/new?repositoryID=repo-github')).then(() =>
+        link(ctx, '/apps/new?repositoryID=repo-github'),
+      )
+      click(ctx, addApp.querySelector('button') as HTMLElement)
+      await settle(ctx, () =>
+        expect(`${window.location.pathname}${window.location.search}`).toBe('/apps/new?repositoryID=repo-github'),
+      )
+    })
+  })
+
+  it('repos list: the search box and the origin filter narrow the list', async () => {
+    await scenario('repos filter', '/repos', async (ctx) => {
+      await waitForText(ctx, 'github-repo', 'gitea-repo')
+      const search = ctx.screen.querySelector<HTMLInputElement>('input[placeholder="Search"]')
+      if (!search) throw new Error('no search box')
+      type(ctx, search, 'gitea')
+      await waitForNoText(ctx, 'github-repo')
+      await waitForText(ctx, 'gitea-repo')
+
+      type(ctx, search, '')
+      await waitForText(ctx, 'github-repo', 'gitea-repo')
+      await toggleFilter(ctx, 'GitHub')
+      await waitForNoText(ctx, 'github-repo')
+      await waitForText(ctx, 'gitea-repo')
+    })
+  })
+
+  it('repos list: repositories are listed in name order', async () => {
+    await scenario(
+      'repos order',
+      '/repos',
+      async (ctx) => {
+        await waitForText(ctx, 'github-repo', 'gitea-repo', 'empty-repo')
+        const hrefs = [...ctx.screen.querySelectorAll<HTMLAnchorElement>('a[href^="/repos/repo-"]')].map((a) =>
+          a.getAttribute('href'),
+        )
+        // the fixtures hold github-repo, gitea-repo and then empty-repo
+        expect([...new Set(hrefs)]).toEqual(['/repos/repo-empty', '/repos/repo-gitea', '/repos/repo-github'])
+      },
+      { setup: addEmptyRepository },
+    )
+  })
+
+  it('repos list: the scope tabs choose the scope of getRepositories', async () => {
+    await scenario('repos scope', '/repos', async (ctx) => {
+      await waitForText(ctx, 'github-repo')
+      expect(ctx.backend.requestsTo('getRepositories').at(-1)?.scope).toBe(GetRepositoriesRequest_Scope.MINE)
+      click(ctx, buttonContaining(ctx, 'All Repositories'))
+      await settle(ctx, () =>
+        expect(ctx.backend.requestsTo('getRepositories').at(-1)?.scope).toBe(GetRepositoriesRequest_Scope.PUBLIC),
+      )
+    })
+  })
+
+  it('repo page: links back to the repository list', async () => {
+    await scenario('repo back link', '/repos/repo-github', async (ctx) => {
+      await waitForText(ctx, 'github-repo')
+      // the header also links to /repos: look at the back link of the Nav
+      await settle(ctx, () =>
+        expect(ctx.screen.querySelector('a:has(.i-material-symbols\\:arrow-back)')?.getAttribute('href')).toBe(
+          '/repos',
+        ),
+      )
+    })
+  })
+
+  it('repo settings: deleting a repository without apps calls deleteRepository and opens the repository list', async () => {
+    await scenario(
+      'delete repo',
+      '/repos/repo-empty/settings',
+      async (ctx) => {
+        await waitForText(ctx, 'Delete Repository')
+        await settle(ctx, () => expect(button(ctx, 'Delete Repository').disabled).toBe(false))
+        click(ctx, button(ctx, 'Delete Repository'))
+        await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+        click(ctx, button(ctx, 'Yes, Delete'))
+        await settle(ctx, () =>
+          expect(ctx.backend.requestsTo('deleteRepository')).toEqual([
+            expect.objectContaining({ repositoryId: 'repo-empty' }),
+          ]),
+        )
+        await settle(ctx, () => expect(window.location.pathname).toBe('/repos'))
+      },
+      { setup: addEmptyRepository },
+    )
   })
 
   it('tooltip: shows its content on focus of a disabled button', async () => {

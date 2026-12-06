@@ -20,6 +20,7 @@ const routes: { url: string; texts: string[] }[] = [
   { url: '/apps/app-static', texts: ['static-app'] },
   { url: '/apps/app-static/settings/build', texts: ['static-app'] },
   { url: '/apps/app-error', texts: ['broken-app'] },
+  { url: '/repos', texts: ['github-repo', 'gitea-repo'] },
   { url: '/repos/repo-github', texts: ['github-repo', 'runtime-app'] },
   { url: '/repos/repo-gitea', texts: ['gitea-repo', 'broken-app'] },
   { url: '/repos/repo-github/settings', texts: ['github-repo'] },
