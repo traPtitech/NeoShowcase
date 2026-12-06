@@ -69,17 +69,22 @@ type SelectProps<T extends string | number> = {
   onBlur?: JSX.EventHandler<HTMLSelectElement, FocusEvent>
 }
 
-export type SingleSelectProps<T extends string | number> = SelectProps<T> & {
+type SingleValueProps<T extends string | number> = SelectProps<T> & {
   value: T | undefined
   setValue?: (v: T | undefined) => void
+}
+
+export type ComboBoxProps<T extends string | number> = SingleValueProps<T>
+
+export type SingleSelectProps<T extends string | number> = SingleValueProps<T> & {
+  /** Shown right next to the box, or on the next line when both do not fit. */
+  action?: JSX.Element
 }
 
 export type MultiSelectProps<T extends string | number> = SelectProps<T> & {
   value: T[] | undefined
   setValue?: (v: T[]) => void
 }
-
-export type ComboBoxProps<T extends string | number> = SingleSelectProps<T>
 
 /** Label row (label + required mark + info tooltip) shared by the three controls. */
 const FieldTitle = (props: {
@@ -141,14 +146,22 @@ export const SingleSelect = <T extends string | number>(props: SingleSelectProps
     >
       <FieldTitle label={props.label} required={props.required} info={props.info} Label={KSelect.Label} />
       <KSelect.HiddenSelect ref={props.ref} onInput={props.onInput} onChange={props.onChange} onBlur={props.onBlur} />
-      <ToolTip {...props.tooltip} class="w-full">
-        <KSelect.Trigger class={triggerStyle}>
-          <KSelect.Value<SelectOption<T>> class={valueStyle}>{(state) => state.selectedOption()?.label}</KSelect.Value>
-          <KSelect.Icon class={iconStyle}>
-            <ExpandIcon />
-          </KSelect.Icon>
-        </KSelect.Trigger>
-      </ToolTip>
+      <div class="flex w-full flex-wrap items-center gap-2">
+        {/* At least wide enough to read a name before the action goes to the next line */}
+        <div class={[boxWidthStyle, 'grow basis-48']}>
+          <ToolTip {...props.tooltip} class="w-full">
+            <KSelect.Trigger class={triggerStyle}>
+              <KSelect.Value<SelectOption<T>> class={valueStyle}>
+                {(state) => state.selectedOption()?.label}
+              </KSelect.Value>
+              <KSelect.Icon class={iconStyle}>
+                <ExpandIcon />
+              </KSelect.Icon>
+            </KSelect.Trigger>
+          </ToolTip>
+        </div>
+        {props.action}
+      </div>
       <KSelect.Portal>
         <KSelect.Content class={selectContentStyle}>
           <KSelect.Listbox class={listBoxStyle} />

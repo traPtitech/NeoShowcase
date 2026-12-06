@@ -75,3 +75,18 @@ describe.each([
     expect(label?.getAttribute('title')).toBe(longLabel)
   })
 })
+
+describe('action', () => {
+  it('SingleSelect shows its action next to the box', () => {
+    const root = mount(() => (
+      <SingleSelect options={options} value={undefined} action={<button type="button">New</button>} />
+    ))
+    expect([...root.querySelectorAll('button')].map((b) => b.textContent)).toContain('New')
+  })
+
+  it('ComboBox takes no action, as it has nowhere to show one', () => {
+    // @ts-expect-error ComboBox has no `action`
+    const root = mount(() => <ComboBox options={options} value={undefined} action={<span>New</span>} />)
+    expect(root.textContent).not.toContain('New')
+  })
+})
