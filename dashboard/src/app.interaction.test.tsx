@@ -166,6 +166,39 @@ describe('interactions', () => {
     })
   })
 
+  it('create app: a group created from "New Group" is selected and the app is created in it', async () => {
+    await scenario('create app in new group', '/apps/new', async (ctx) => {
+      await fillCreateAppForm(ctx, '')
+      click(ctx, button(ctx, 'Back'))
+      await settle(ctx, () => button(ctx, 'New Group'))
+      click(ctx, button(ctx, 'New Group'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+      type(ctx, field(ctx, 'Group Name'), 'new-service')
+      click(ctx, button(ctx, 'Create'))
+      await settle(ctx, () =>
+        expect(ctx.backend.requestsTo('createApplicationGroup')).toEqual([
+          expect.objectContaining({ name: 'new-service' }),
+        ]),
+      )
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).toBeNull())
+      const select = () => ctx.screen.querySelector<HTMLSelectElement>(`select[name='["form","groupId"]']`)
+      await settle(ctx, () => expect(select()?.value).toBe('group-new'))
+      expect(select()?.selectedOptions[0]?.textContent).toBe('new-service')
+      // the page stays on the form, with what was filled in
+      expect(window.location.pathname).toBe('/apps/new')
+      expect(field(ctx, 'Application Name').value).toBe('new-app')
+
+      click(ctx, button(ctx, 'Next'))
+      await settle(ctx, () => button(ctx, 'Create Application'))
+      click(ctx, button(ctx, 'Create Application'))
+      await settle(ctx, () =>
+        expect(ctx.backend.requestsTo('createApplication')).toEqual([
+          expect.objectContaining({ name: 'new-app', groupId: 'group-new' }),
+        ]),
+      )
+    })
+  })
+
   it('create app: "Add New App" of a group the admin does not own shows that group as selected', async () => {
     await scenario(
       'create app in a group of others',
@@ -381,6 +414,161 @@ describe('interactions', () => {
       await settle(ctx, () => expect(button(ctx, 'Save').disabled).toBe(true))
       expect(trigger.textContent).toContain('なし (単体のアプリ)')
     })
+  })
+
+  it('app group settings: a group created from "New Group" is selected without saving the move', async () => {
+    await scenario('move app to new group', '/apps/app-static/settings/group', async (ctx) => {
+      await waitForText(ctx, 'web-service')
+      await idle(ctx)
+      click(ctx, button(ctx, 'New Group'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+      type(ctx, field(ctx, 'Group Name'), 'new-service')
+      click(ctx, button(ctx, 'Create'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).toBeNull())
+      const trigger = () => ctx.screen.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')
+      await settle(ctx, () => expect(trigger()?.textContent).toContain('new-service'))
+      // the move waits for Save
+      await settle(ctx, () => expect(button(ctx, 'Save').disabled).toBe(false))
+      expect(ctx.backend.requestsTo('moveApplication')).toHaveLength(0)
+      // the new group is one of the options
+      await openSelect(ctx)
+      expect([...document.querySelectorAll('[role=option]')].map((o) => o.textContent)).toContain('new-service')
+      // the next "New Group" starts from an empty name, so the same group is not sent again by mistake
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await settle(ctx, () => expect(document.querySelector('[role=listbox]')).toBeNull())
+      click(ctx, button(ctx, 'New Group'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+      expect(field(ctx, 'Group Name').value).toBe('')
+    })
+  })
+
+  it('app group settings: refetching the groups while "New Group" is open keeps the modal and its input', async () => {
+    await scenario('refetch keeps new group modal', '/apps/app-static/settings/group', async (ctx) => {
+      await waitForText(ctx, 'web-service')
+      await idle(ctx)
+      click(ctx, button(ctx, 'New Group'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+      type(ctx, field(ctx, 'Group Name'), 'half-typed')
+      const before = ctx.backend.requestsTo('getApplicationGroups').length
+      // the harness reloads modules for each scenario, so the api module of this scenario is imported here
+      const { revalidateMyApplicationGroups } = await import('/@/libs/api')
+      revalidateMyApplicationGroups()
+      await settle(ctx, () => expect(ctx.backend.requestsTo('getApplicationGroups').length).toBeGreaterThan(before))
+      await idle(ctx)
+      expect(document.querySelector('[role=dialog]')).not.toBeNull()
+      expect(field(ctx, 'Group Name').value).toBe('half-typed')
+    })
+  })
+
+  it('app group settings: cancelling "New Group" closes the modal, and the next one starts empty', async () => {
+    await scenario('cancel new group', '/apps/app-static/settings/group', async (ctx) => {
+      await waitForText(ctx, 'web-service')
+      await idle(ctx)
+      click(ctx, button(ctx, 'New Group'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+      // an empty name shows an error
+      click(ctx, button(ctx, 'Create'))
+      await waitForText(ctx, 'Enter Group Name')
+      click(ctx, button(ctx, 'Cancel'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).toBeNull())
+
+      click(ctx, button(ctx, 'New Group'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+      expect(ctx.screen.textContent).not.toContain('Enter Group Name')
+      type(ctx, field(ctx, 'Group Name'), 'abandoned')
+      click(ctx, button(ctx, 'Cancel'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).toBeNull())
+
+      click(ctx, button(ctx, 'New Group'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+      expect(field(ctx, 'Group Name').value).toBe('')
+      expect(ctx.backend.requestsTo('createApplicationGroup')).toHaveLength(0)
+    })
+  })
+
+  it('app group settings: a failed "New Group" shows the error and keeps the modal open', async () => {
+    await scenario(
+      'new group fails',
+      '/apps/app-static/settings/group',
+      async (ctx) => {
+        await waitForText(ctx, 'web-service')
+        await idle(ctx)
+        click(ctx, button(ctx, 'New Group'))
+        await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+        type(ctx, field(ctx, 'Group Name'), 'new-service')
+        click(ctx, button(ctx, 'Create'))
+        await waitForText(ctx, 'グループの作成に失敗しました', 'name is taken')
+        expect(document.querySelector('[role=dialog]')).not.toBeNull()
+        expect(field(ctx, 'Group Name').value).toBe('new-service')
+      },
+      { setup: (b) => b.failMethod('createApplicationGroup', 'name is taken') },
+    )
+  })
+
+  it('app group settings: pressing Create again while "New Group" is being created sends it once', async () => {
+    await scenario('new group double submit', '/apps/app-static/settings/group', async (ctx) => {
+      await waitForText(ctx, 'web-service')
+      await idle(ctx)
+      const release = ctx.backend.holdMethod('createApplicationGroup')
+      click(ctx, button(ctx, 'New Group'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+      type(ctx, field(ctx, 'Group Name'), 'new-service')
+      click(ctx, button(ctx, 'Create'))
+      await settle(ctx, () => expect(ctx.backend.requestsTo('createApplicationGroup')).toHaveLength(1))
+      click(ctx, button(ctx, 'Create'))
+      release()
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).toBeNull())
+      await idle(ctx)
+      expect(ctx.backend.requestsTo('createApplicationGroup')).toHaveLength(1)
+    })
+  })
+
+  it('app group settings: "New Group" cannot be closed while the group is being created', async () => {
+    // a creation that finished after the modal was closed used to select its group over the user's later choice
+    await scenario('new group close while creating', '/apps/app-static/settings/group', async (ctx) => {
+      await waitForText(ctx, 'web-service')
+      await idle(ctx)
+      const release = ctx.backend.holdMethod('createApplicationGroup')
+      click(ctx, button(ctx, 'New Group'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+      type(ctx, field(ctx, 'Group Name'), 'new-service')
+      click(ctx, button(ctx, 'Create'))
+      await settle(ctx, () => expect(ctx.backend.requestsTo('createApplicationGroup')).toHaveLength(1))
+
+      expect(button(ctx, 'Cancel').disabled).toBe(true)
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+      document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+      document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
+      await idle(ctx)
+      expect(document.querySelector('[role=dialog]')).not.toBeNull()
+
+      release()
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).toBeNull())
+      const trigger = () => ctx.screen.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')
+      await settle(ctx, () => expect(trigger()?.textContent).toContain('new-service'))
+    })
+  })
+
+  it('app group settings: a user who cannot move the app has no "New Group" button', async () => {
+    await scenario(
+      'new group read only',
+      '/apps/app-static/settings/group',
+      async (ctx) => {
+        await waitForText(ctx, 'web-service')
+        await idle(ctx)
+        expect(button(ctx, 'Save').disabled).toBe(true)
+        expect(() => button(ctx, 'New Group')).toThrow()
+      },
+      {
+        setup: (b) => {
+          b.fixtures.users[0].admin = false
+          const group = b.fixtures.groups.find((g) => g.id === b.ids.groupWeb)
+          if (group) group.ownerIds = [b.ids.other]
+          for (const app of b.fixtures.applications) if (app.groupId === b.ids.groupWeb) app.ownerIds = [b.ids.other]
+        },
+      },
+    )
   })
 
   it('app group settings: the group an app left no longer lists it', async () => {

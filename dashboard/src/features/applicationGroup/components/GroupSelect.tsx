@@ -3,6 +3,7 @@ import type { ApplicationGroup } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { type SelectOption, SingleSelect } from '/@/components/templates/Select'
 import type { TooltipProps } from '/@/components/UI/ToolTip'
 import { getMyApplicationGroups } from '/@/libs/api'
+import NewGroupButton from './NewGroupButton'
 
 // The option value of "no group". Kobalte's Select treats the empty string as no selection and shows nothing.
 const noGroup = '__none__'
@@ -19,7 +20,10 @@ type Props = {
   readOnly?: boolean
 }
 
-/** Selects one of the groups the user owns, or no group. Read it under `<Loading>`. */
+/**
+ * Selects one of the groups the user owns, or no group. Read it under `<Loading>`.
+ * Unless `readOnly`, a group created from its "New Group" button is selected through `setValue`.
+ */
 const GroupSelect: Component<Props> = (props) => {
   const options = createMemo(async (): Promise<SelectOption<string>[]> => {
     const current = props.current
@@ -27,6 +31,13 @@ const GroupSelect: Component<Props> = (props) => {
     const listed = current && !mine.some((g) => g.id === current.id) ? [current, ...mine] : mine
     return [{ value: noGroup, label: 'なし (単体のアプリ)' }, ...listed.map((g) => ({ value: g.id, label: g.name }))]
   })
+
+  // Created once outside the re-created select, so that an open modal and its input outlive a refetch of the options.
+  const newGroup = (
+    <Show when={!props.readOnly}>
+      <NewGroupButton onCreated={(group) => props.setValue(group.id)} />
+    </Show>
+  )
 
   // Resolve the options in a tracked scope first, and re-create the select when they change:
   // Kobalte reads its root props untracked, on construction and in its own effects.
@@ -41,6 +52,7 @@ const GroupSelect: Component<Props> = (props) => {
           value={props.value || noGroup}
           setValue={(v) => props.setValue(v === noGroup ? undefined : v)}
           readOnly={props.readOnly}
+          action={newGroup}
         />
       )}
     </Show>
