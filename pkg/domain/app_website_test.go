@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/traPtitech/neoshowcase/pkg/util/ds"
 	"github.com/traPtitech/neoshowcase/pkg/util/optional"
 )
 
@@ -394,6 +395,59 @@ func TestApplication_WebsiteConflicts(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, tt.target.WebsiteConflicts([]*Application{tt.existing}))
+		})
+	}
+}
+
+func TestGroupByNestedWebsites(t *testing.T) {
+	t.Parallel()
+	app := func(id string, websites ...*Website) *Application {
+		return &Application{ID: id, Websites: websites}
+	}
+	website := func(id, fqdn, path string) *Website {
+		return &Website{ID: id, FQDN: fqdn, PathPrefix: path}
+	}
+	ids := func(sets [][]*Application) [][]string {
+		return ds.Map(sets, func(set []*Application) []string {
+			return ds.Map(set, func(a *Application) string { return a.ID })
+		})
+	}
+	tests := []struct {
+		name string
+		apps []*Application
+		want [][]string
+	}{
+		{
+			name: "apps joined only through a later app form one set",
+			apps: []*Application{
+				app("a", website("a-w", "x.com", "/a")),
+				app("c", website("c-w", "x.com", "/c")),
+				app("b", website("b-w", "x.com", "/")),
+			},
+			want: [][]string{{"a", "c", "b"}},
+		},
+		{
+			name: "apps that do not overlap form separate sets in input order",
+			apps: []*Application{
+				app("p", website("p-w", "p.com", "/")),
+				app("q", website("q-w", "q.com", "/")),
+				app("p2", website("p2-w", "p.com", "/v2")),
+			},
+			want: [][]string{{"p", "p2"}, {"q"}},
+		},
+		{
+			name: "an app whose own websites nest does not join other apps",
+			apps: []*Application{
+				app("self", website("w1", "x.com", "/a"), website("w2", "x.com", "/a/b")),
+				app("other", website("w3", "y.com", "/")),
+			},
+			want: [][]string{{"self"}, {"other"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, ids(GroupByNestedWebsites(tt.apps)))
 		})
 	}
 }

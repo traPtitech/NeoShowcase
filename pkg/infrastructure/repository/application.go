@@ -129,7 +129,7 @@ func (r *applicationRepository) CreateApplication(ctx context.Context, app *doma
 		return err
 	}
 
-	err = r.setOwners(ctx, tx, ma, app.OwnerIDs)
+	err = setApplicationOwners(ctx, tx, ma, app.OwnerIDs)
 	if err != nil {
 		return err
 	}
@@ -230,7 +230,7 @@ func (r *applicationRepository) UpdateApplication(ctx context.Context, id string
 		}
 	}
 	if args.OwnerIDs.Valid {
-		err = r.setOwners(ctx, tx, app, args.OwnerIDs.V)
+		err = setApplicationOwners(ctx, tx, app, args.OwnerIDs.V)
 		if err != nil {
 			return err
 		}
@@ -336,7 +336,16 @@ func (r *applicationRepository) setPortPublications(ctx context.Context, ex boil
 	return nil
 }
 
-func (r *applicationRepository) setOwners(ctx context.Context, ex boil.ContextExecutor, app *models.Application, ownerIDs []string) error {
+// setApplicationGroup stores the group and the owners of app into ma.
+func setApplicationGroup(ctx context.Context, ex boil.ContextExecutor, ma *models.Application, app *domain.Application) error {
+	ma.GroupID = repoconvert.FromDomainGroupID(app.GroupID)
+	if _, err := ma.Update(ctx, ex, boil.Whitelist(models.ApplicationColumns.GroupID)); err != nil {
+		return oops.Wrapf(err, "updating application group")
+	}
+	return setApplicationOwners(ctx, ex, ma, app.OwnerIDs)
+}
+
+func setApplicationOwners(ctx context.Context, ex boil.ContextExecutor, app *models.Application, ownerIDs []string) error {
 	ownerIDs = lo.Uniq(ownerIDs)
 	users, err := models.Users(models.UserWhere.ID.IN(ownerIDs)).All(ctx, ex)
 	if err != nil {

@@ -94,3 +94,42 @@ func TestNewApplicationOwnership(t *testing.T) {
 		})
 	}
 }
+
+func TestNewApplicationGroupForNested(t *testing.T) {
+	t.Parallel()
+	app := func(name string, ownerIDs []string, paths ...string) *domain.Application {
+		websites := make([]*domain.Website, len(paths))
+		for i, path := range paths {
+			websites[i] = &domain.Website{FQDN: "a.example.com", PathPrefix: path}
+		}
+		return &domain.Application{ID: name, Name: name, Websites: websites, OwnerIDs: ownerIDs}
+	}
+
+	t.Run("named after the app at the shortest path, owned by all owners", func(t *testing.T) {
+		t.Parallel()
+		g := domain.NewApplicationGroupForNested([]*domain.Application{
+			app("api", []string{"u2"}, "/api"),
+			app("front", []string{"u1", "u2"}, "/"),
+		})
+		assert.Equal(t, "front", g.Name)
+		assert.ElementsMatch(t, []string{"u1", "u2"}, g.OwnerIDs)
+	})
+
+	t.Run("the shallowest of the websites of an app decides its depth", func(t *testing.T) {
+		t.Parallel()
+		g := domain.NewApplicationGroupForNested([]*domain.Application{
+			app("x", []string{"u"}, "/x"),
+			app("multi", []string{"u"}, "/deep/path", "/"),
+		})
+		assert.Equal(t, "multi", g.Name)
+	})
+
+	t.Run("at the same depth, the name that sorts first regardless of the order", func(t *testing.T) {
+		t.Parallel()
+		g := domain.NewApplicationGroupForNested([]*domain.Application{
+			app("zeta", []string{"u"}, "/"),
+			app("alpha", []string{"u"}, "/"),
+		})
+		assert.Equal(t, "alpha", g.Name)
+	})
+}
