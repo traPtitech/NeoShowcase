@@ -81,6 +81,34 @@ type ApplicationRepository interface {
 	DeleteApplication(ctx context.Context, id string) error
 }
 
+type GetApplicationGroupCondition struct {
+	IDIn   optional.Of[[]string]
+	UserID optional.Of[string]
+}
+
+type UpdateApplicationGroupArgs struct {
+	Name     optional.Of[string]
+	OwnerIDs optional.Of[[]string]
+}
+
+func (g *ApplicationGroup) Apply(args *UpdateApplicationGroupArgs) {
+	if args.Name.Valid {
+		g.Name = args.Name.V
+	}
+	if args.OwnerIDs.Valid {
+		g.OwnerIDs = args.OwnerIDs.V
+	}
+}
+
+type ApplicationGroupRepository interface {
+	GetApplicationGroups(ctx context.Context, cond GetApplicationGroupCondition) ([]*ApplicationGroup, error)
+	GetApplicationGroup(ctx context.Context, id string) (*ApplicationGroup, error)
+	CreateApplicationGroup(ctx context.Context, group *ApplicationGroup) error
+	UpdateApplicationGroup(ctx context.Context, id string, args *UpdateApplicationGroupArgs) error
+	// DeleteApplicationGroup deletes the group. The group must have no applications.
+	DeleteApplicationGroup(ctx context.Context, id string) error
+}
+
 type WebsiteRepository interface {
 	GetWebsites(ctx context.Context) ([]*Website, error)
 }

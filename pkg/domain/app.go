@@ -10,6 +10,7 @@ import (
 	"github.com/samber/oops"
 
 	"github.com/traPtitech/neoshowcase/pkg/util/hash"
+	"github.com/traPtitech/neoshowcase/pkg/util/optional"
 )
 
 type ApplicationConfig struct {
@@ -86,8 +87,10 @@ const (
 var EmptyCommit = strings.Repeat("0", 40)
 
 type Application struct {
-	ID               string
-	Name             string
+	ID   string
+	Name string
+	// GroupID is the group the application belongs to, or none for a standalone application.
+	GroupID          optional.Of[string]
 	RepositoryID     string
 	RefName          string
 	Commit           string
