@@ -17,18 +17,16 @@ import (
 )
 
 func (s *Service) validateApp(ctx context.Context, app *domain.Application) error {
-	// Validate app fields and conflict
-	existingApps, err := s.appRepo.GetApplications(ctx, domain.GetApplicationCondition{})
-	if err != nil {
-		return oops.Wrapf(err, "getting existing applications")
-	}
 	si, err := s.systemInfo.Get(ctx, struct{}{})
 	if err != nil {
 		return oops.Wrapf(err, "getting system info")
 	}
-	err = app.Validate(existingApps, si.AvailableDomains, si.AvailablePorts)
+	err = app.Validate(si.AvailableDomains, si.AvailablePorts)
 	if err != nil {
 		return domain.NewError(domain.ErrorTypeBadRequest, "invalid application", err)
+	}
+	if err = s.validateConflicts(ctx, app); err != nil {
+		return err
 	}
 
 	// Validate ref by making request
@@ -42,6 +40,17 @@ func (s *Service) validateApp(ctx context.Context, app *domain.Application) erro
 	}
 	if _, ok := refMap[app.RefName]; !ok {
 		return domain.NewError(domain.ErrorTypeBadRequest, fmt.Sprintf("ref %v not found", app.RefName), nil)
+	}
+	return nil
+}
+
+func (s *Service) validateConflicts(ctx context.Context, app *domain.Application) error {
+	existingApps, err := s.appRepo.GetApplications(ctx, domain.GetApplicationCondition{})
+	if err != nil {
+		return oops.Wrapf(err, "getting existing applications")
+	}
+	if err = app.ValidateConflicts(existingApps); err != nil {
+		return domain.NewError(domain.ErrorTypeBadRequest, "invalid application", err)
 	}
 	return nil
 }

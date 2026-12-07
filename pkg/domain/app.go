@@ -134,11 +134,9 @@ func (a *Application) SelfValidate() error {
 	return nil
 }
 
-func (a *Application) Validate(
-	existingApps []*Application,
-	domains AvailableDomainSlice,
-	ports AvailablePortSlice,
-) error {
+// Validate fails when the application is invalid on its own or uses a domain or a port the system does not offer.
+// Conflicts with other applications are checked by ValidateConflicts.
+func (a *Application) Validate(domains AvailableDomainSlice, ports AvailablePortSlice) error {
 	if err := a.SelfValidate(); err != nil {
 		return err
 	}
@@ -157,9 +155,12 @@ func (a *Application) Validate(
 			return oops.Errorf("port %d/%s not available", p.InternetPort, p.Protocol)
 		}
 	}
+	return nil
+}
 
-	// resource conflict check
-	// exclude self if contained
+// ValidateConflicts fails when a website or a port publication of the application conflicts with
+// those of existingApps, which may include the application itself.
+func (a *Application) ValidateConflicts(existingApps []*Application) error {
 	existingApps = lo.Filter(existingApps, func(app *Application, _ int) bool { return app.ID != a.ID })
 	if a.WebsiteConflicts(existingApps) {
 		return oops.New("website conflict")
@@ -169,7 +170,6 @@ func (a *Application) Validate(
 			return oops.Errorf("port %d/%s conflicts with existing port publication", p.InternetPort, p.Protocol)
 		}
 	}
-
 	return nil
 }
 
