@@ -48,7 +48,7 @@ func (s *APIService) CreateApplication(ctx context.Context, req *pb.CreateApplic
 	if err != nil {
 		return nil, handleUseCaseError(err)
 	}
-	return pbconvert.ToPBApplication(app, nil), nil
+	return pbconvert.ToPBApplication(app, app.OwnerIDs, nil), nil
 }
 
 func (s *APIService) GetApplications(ctx context.Context, req *pb.GetApplicationsRequest) (*pb.GetApplicationsResponse, error) {
@@ -62,7 +62,7 @@ func (s *APIService) GetApplications(ctx context.Context, req *pb.GetApplication
 	}
 	return &pb.GetApplicationsResponse{
 		Applications: ds.Map(apps, func(app *apiserver.TopAppInfo) *pb.Application {
-			return pbconvert.ToPBApplication(app.App, app.LatestBuild)
+			return pbconvert.ToPBApplication(app.App, app.OwnerIDs, app.LatestBuild)
 		}),
 	}, nil
 }
@@ -72,7 +72,7 @@ func (s *APIService) GetApplication(ctx context.Context, req *pb.ApplicationIdRe
 	if err != nil {
 		return nil, handleUseCaseError(err)
 	}
-	return pbconvert.ToPBApplication(app.App, app.LatestBuild), nil
+	return pbconvert.ToPBApplication(app.App, app.OwnerIDs, app.LatestBuild), nil
 }
 
 func (s *APIService) UpdateApplication(ctx context.Context, req *pb.UpdateApplicationRequest) (*emptypb.Empty, error) {

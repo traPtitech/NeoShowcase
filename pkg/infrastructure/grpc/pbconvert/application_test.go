@@ -7,9 +7,34 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/traPtitech/neoshowcase/pkg/domain"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pbconvert"
+	"github.com/traPtitech/neoshowcase/pkg/util/optional"
 )
+
+func newTestApp() *domain.Application {
+	return &domain.Application{
+		ID:         "app",
+		DeployType: domain.DeployTypeRuntime,
+		Container:  domain.ContainerStateMissing,
+		Config: domain.ApplicationConfig{
+			BuildConfig: &domain.BuildConfigRuntimeBuildpack{Context: "."},
+		},
+	}
+}
+
+func TestStartBuildRequest_Owners(t *testing.T) {
+	t.Parallel()
+	app := newTestApp()
+	app.LeaveGroup([]string{"u1"})
+	req := pbconvert.ToPBStartBuildRequest(&domain.StartBuildRequest{
+		Repo:  &domain.Repository{ID: "repo", Auth: optional.From(domain.RepositoryAuth{})},
+		App:   app,
+		Build: &domain.Build{ID: "build"},
+	})
+	assert.Empty(t, req.App.OwnerIds, "the builder is not told who owns the application")
+}
 
 func TestFromPBUpdateApplicationRequest_Owners(t *testing.T) {
 	t.Parallel()

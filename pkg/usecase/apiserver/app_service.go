@@ -184,7 +184,9 @@ type GetAppScope struct {
 }
 
 type TopAppInfo struct {
-	App         *domain.Application
+	App *domain.Application
+	// OwnerIDs are the users who own the app: its own owners when it is standalone, the owners of its group otherwise.
+	OwnerIDs    []string
 	LatestBuild *domain.Build
 }
 
@@ -219,10 +221,17 @@ func (s *Service) GetApplications(ctx context.Context, scope GetAppScope) ([]*To
 	}
 	buildsMap := lo.SliceToMap(builds, func(b *domain.Build) (string, *domain.Build) { return b.ApplicationID, b })
 
+	// Fetch owners
+	ownerships, err := domain.GetApplicationOwnerships(ctx, s.groupRepo, apps)
+	if err != nil {
+		return nil, err
+	}
+
 	// Construct
-	return ds.Map(apps, func(app *domain.Application) *TopAppInfo {
+	return lo.Map(apps, func(app *domain.Application, i int) *TopAppInfo {
 		return &TopAppInfo{
 			App:         app,
+			OwnerIDs:    ownerships[i].OwnerIDs(),
 			LatestBuild: buildsMap[app.ID],
 		}
 	}), nil
@@ -234,6 +243,11 @@ func (s *Service) GetApplication(ctx context.Context, id string) (*TopAppInfo, e
 	if err != nil {
 		return nil, err
 	}
+	// Fetch owners
+	ownerships, err := domain.GetApplicationOwnerships(ctx, s.groupRepo, []*domain.Application{app})
+	if err != nil {
+		return nil, err
+	}
 	// Fetch latest build
 	builds, err := s.buildRepo.GetLatestBuilds(ctx, []string{app.ID})
 	if err != nil {
@@ -241,7 +255,8 @@ func (s *Service) GetApplication(ctx context.Context, id string) (*TopAppInfo, e
 	}
 	// Construct
 	info := &TopAppInfo{
-		App: app,
+		App:      app,
+		OwnerIDs: ownerships[0].OwnerIDs(),
 	}
 	if len(builds) > 0 {
 		info.LatestBuild = builds[0]
@@ -249,16 +264,14 @@ func (s *Service) GetApplication(ctx context.Context, id string) (*TopAppInfo, e
 	return info, nil
 }
 
+// UpdateApplication applies args to the application in one transaction.
+// args.OwnerIDs is rejected for an application in a group, whose owners are those of the group.
 func (s *Service) UpdateApplication(ctx context.Context, id string, args *domain.UpdateApplicationArgs) error {
-	err := s.isApplicationOwner(ctx, id)
+	app, _, err := s.getOwnedApplication(ctx, id)
 	if err != nil {
 		return err
 	}
-
-	app, err := s.appRepo.GetApplication(ctx, id)
-	if err != nil {
-		return err
-	}
+	appBefore := *app
 	app.Apply(args)
 
 	for _, website := range app.Websites {
@@ -269,17 +282,11 @@ func (s *Service) UpdateApplication(ctx context.Context, id string, args *domain
 		return err
 	}
 	// Validate immutable fields
-	{
-		appBefore, err := s.appRepo.GetApplication(ctx, id)
-		if err != nil {
-			return err
-		}
-		if appBefore.Config.BuildConfig.MariaDB() != app.Config.BuildConfig.MariaDB() {
-			return domain.NewError(domain.ErrorTypeBadRequest, "use_mariadb is immutable", nil)
-		}
-		if appBefore.Config.BuildConfig.MongoDB() != app.Config.BuildConfig.MongoDB() {
-			return domain.NewError(domain.ErrorTypeBadRequest, "use_mongodb is immutable", nil)
-		}
+	if appBefore.Config.BuildConfig.MariaDB() != app.Config.BuildConfig.MariaDB() {
+		return domain.NewError(domain.ErrorTypeBadRequest, "use_mariadb is immutable", nil)
+	}
+	if appBefore.Config.BuildConfig.MongoDB() != app.Config.BuildConfig.MongoDB() {
+		return domain.NewError(domain.ErrorTypeBadRequest, "use_mongodb is immutable", nil)
 	}
 
 	// Update

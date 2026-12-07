@@ -105,7 +105,9 @@ type Application struct {
 	Config           ApplicationConfig
 	Websites         []*Website
 	PortPublications []*PortPublication
-	OwnerIDs         []string
+	// OwnerIDs are the owners of a standalone application.
+	// An application in a group has none; the owners of the group own it.
+	OwnerIDs []string
 }
 
 func (a *Application) SelfValidate() error {
@@ -131,7 +133,10 @@ func (a *Application) SelfValidate() error {
 			return oops.Wrapf(err, "invalid port publication")
 		}
 	}
-	if len(a.OwnerIDs) == 0 {
+	if a.GroupID.Valid && len(a.OwnerIDs) > 0 {
+		return oops.New("an application in a group cannot have its own owners")
+	}
+	if !a.GroupID.Valid && len(a.OwnerIDs) == 0 {
 		return oops.New("owner_ids cannot be empty")
 	}
 	return nil
@@ -176,6 +181,15 @@ func (a *Application) ValidateConflicts(existingApps []*Application) error {
 	return nil
 }
 
-func (a *Application) IsOwner(user *User) bool {
-	return user.Admin || lo.Contains(a.OwnerIDs, user.ID)
+// JoinGroup puts the application into the group of groupID.
+// The application drops its own owners, since the owners of the group own it.
+func (a *Application) JoinGroup(groupID string) {
+	a.GroupID = optional.From(groupID)
+	a.OwnerIDs = nil
+}
+
+// LeaveGroup makes the application standalone, owned by ownerIDs.
+func (a *Application) LeaveGroup(ownerIDs []string) {
+	a.GroupID = optional.None[string]()
+	a.OwnerIDs = ownerIDs
 }

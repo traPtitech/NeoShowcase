@@ -42,15 +42,7 @@ func (r *applicationRepository) GetApplications(ctx context.Context, cond domain
 		mods = append(mods, models.ApplicationWhere.RepositoryID.EQ(cond.RepositoryID.V))
 	}
 	if cond.UserID.Valid {
-		mods = append(mods,
-			qm.InnerJoin(fmt.Sprintf(
-				"%s ON %s.application_id = %s",
-				models.TableNames.ApplicationOwners,
-				models.TableNames.ApplicationOwners,
-				models.ApplicationTableColumns.ID,
-			)),
-			qm.Where(fmt.Sprintf("%s.user_id = ?", models.TableNames.ApplicationOwners), cond.UserID.V),
-		)
+		mods = append(mods, ownedBy(cond.UserID.V))
 	}
 	if cond.DeployType.Valid {
 		mods = append(mods, models.ApplicationWhere.DeployType.EQ(repoconvert.DeployTypeMapper.FromMust(cond.DeployType.V)))
@@ -64,6 +56,19 @@ func (r *applicationRepository) GetApplications(ctx context.Context, cond domain
 		return nil, oops.Wrapf(err, "getting applications")
 	}
 	return ds.Map(applications, repoconvert.ToDomainApplication), nil
+}
+
+// ownedBy matches the applications the user owns, as domain.ApplicationOwnership judges without regard to admins:
+// a standalone application is owned by its own owners, and an application in a group by the owners of the group.
+func ownedBy(userID string) qm.QueryMod {
+	return qm.Where(fmt.Sprintf(
+		"(%[1]s IS NULL AND EXISTS (SELECT 1 FROM %[3]s WHERE %[3]s.application_id = %[2]s AND %[3]s.user_id = ?))"+
+			" OR (%[1]s IS NOT NULL AND EXISTS (SELECT 1 FROM %[4]s WHERE %[4]s.group_id = %[1]s AND %[4]s.user_id = ?))",
+		models.ApplicationTableColumns.GroupID,
+		models.ApplicationTableColumns.ID,
+		models.TableNames.ApplicationOwners,
+		models.TableNames.ApplicationGroupOwners,
+	), userID, userID)
 }
 
 func (r *applicationRepository) getApplication(ctx context.Context, id string, forUpdate bool, ex boil.ContextExecutor) (*models.Application, error) {
@@ -153,6 +158,9 @@ func (r *applicationRepository) UpdateApplication(ctx context.Context, id string
 	app, err := r.getApplication(ctx, id, true, tx)
 	if err != nil {
 		return err
+	}
+	if args.OwnerIDs.Valid && app.GroupID.Valid {
+		return domain.NewError(domain.ErrorTypeFailedPrecondition, "owners of an application in a group are managed by the group", nil)
 	}
 
 	var cols []string

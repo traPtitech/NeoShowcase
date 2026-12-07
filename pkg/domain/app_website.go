@@ -215,6 +215,10 @@ func (w *Website) overlapsWith(target *Website) bool {
 	return w.pathContainedBy(target) || target.pathContainedBy(w)
 }
 
+// WebsiteConflicts reports whether any website of a is the same as another website,
+// or is nested with a website of another application that is not in the same group as a.
+// Websites of a may nest with each other, but a standalone application is in no group,
+// so its websites cannot nest with those of any other application.
 func (a *Application) WebsiteConflicts(existing []*Application) bool {
 	for _, w := range a.Websites {
 		// check with all other websites
@@ -226,11 +230,15 @@ func (a *Application) WebsiteConflicts(existing []*Application) bool {
 				if w.Equals(w2) {
 					return true
 				}
-				if w.overlapsWith(w2) && len(lo.Intersect(a.OwnerIDs, other.OwnerIDs)) == 0 {
+				if a.ID != other.ID && w.overlapsWith(w2) && !a.inSameGroupAs(other) {
 					return true
 				}
 			}
 		}
 	}
 	return false
+}
+
+func (a *Application) inSameGroupAs(other *Application) bool {
+	return a.GroupID.Valid && a.GroupID == other.GroupID
 }

@@ -18,6 +18,7 @@ type Service struct {
 	artifactRepo     domain.ArtifactRepository
 	runtimeImageRepo domain.RuntimeImageRepository
 	appRepo          domain.ApplicationRepository
+	groupRepo        domain.ApplicationGroupRepository
 	buildRepo        domain.BuildRepository
 	envRepo          domain.EnvironmentRepository
 	gitRepo          domain.GitRepositoryRepository
@@ -41,6 +42,7 @@ func NewService(
 	artifactRepo domain.ArtifactRepository,
 	runtimeImageRepo domain.RuntimeImageRepository,
 	appRepo domain.ApplicationRepository,
+	groupRepo domain.ApplicationGroupRepository,
 	buildRepo domain.BuildRepository,
 	envRepo domain.EnvironmentRepository,
 	gitRepo domain.GitRepositoryRepository,
@@ -60,6 +62,7 @@ func NewService(
 		artifactRepo:     artifactRepo,
 		runtimeImageRepo: runtimeImageRepo,
 		appRepo:          appRepo,
+		groupRepo:        groupRepo,
 		buildRepo:        buildRepo,
 		envRepo:          envRepo,
 		gitRepo:          gitRepo,
@@ -93,31 +96,32 @@ func (s *Service) isRepositoryOwner(ctx context.Context, repoID string) error {
 }
 
 func (s *Service) isApplicationOwner(ctx context.Context, appID string) error {
-	user := web.GetUser(ctx)
+	_, _, err := s.getOwnedApplication(ctx, appID)
+	return err
+}
+
+// getOwnedApplication returns the application and its ownership when the user may operate the application.
+func (s *Service) getOwnedApplication(ctx context.Context, appID string) (*domain.Application, domain.ApplicationOwnership, error) {
 	app, err := s.appRepo.GetApplication(ctx, appID)
 	if err != nil {
-		return oops.Wrapf(err, "getting application")
+		return nil, domain.ApplicationOwnership{}, oops.Wrapf(err, "getting application")
 	}
-	if !app.IsOwner(user) {
-		return domain.NewError(domain.ErrorTypeForbidden, "you do not have permission for this application", nil)
+	ownerships, err := domain.GetApplicationOwnerships(ctx, s.groupRepo, []*domain.Application{app})
+	if err != nil {
+		return nil, domain.ApplicationOwnership{}, err
 	}
-	return nil
+	if !ownerships[0].IsOwner(web.GetUser(ctx)) {
+		return nil, domain.ApplicationOwnership{}, domain.NewError(domain.ErrorTypeForbidden, "you do not have permission for this application", nil)
+	}
+	return app, ownerships[0], nil
 }
 
 func (s *Service) isBuildOwner(ctx context.Context, buildID string) error {
-	user := web.GetUser(ctx)
 	build, err := s.buildRepo.GetBuild(ctx, buildID)
 	if err != nil {
 		return oops.Wrapf(err, "getting build")
 	}
-	app, err := s.appRepo.GetApplication(ctx, build.ApplicationID)
-	if err != nil {
-		return oops.Wrapf(err, "getting application")
-	}
-	if !app.IsOwner(user) {
-		return domain.NewError(domain.ErrorTypeForbidden, "you do not have permission for this application", nil)
-	}
-	return nil
+	return s.isApplicationOwner(ctx, build.ApplicationID)
 }
 
 func (s *Service) isAdmin(ctx context.Context) error {

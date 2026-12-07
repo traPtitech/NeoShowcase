@@ -10,9 +10,11 @@ import (
 type GetApplicationCondition struct {
 	IDIn         optional.Of[[]string]
 	RepositoryID optional.Of[string]
-	UserID       optional.Of[string]
-	DeployType   optional.Of[DeployType]
-	Running      optional.Of[bool]
+	// UserID matches the applications the user owns, as ApplicationOwnership judges without regard to admins:
+	// standalone applications the user is an owner of, and applications in the groups the user owns.
+	UserID     optional.Of[string]
+	DeployType optional.Of[DeployType]
+	Running    optional.Of[bool]
 }
 
 type UpdateApplicationArgs struct {
@@ -76,6 +78,9 @@ type ApplicationRepository interface {
 	// CreateApplication stores app together with its environment variables envs
 	// in one transaction; on failure, neither is stored.
 	CreateApplication(ctx context.Context, app *Application, envs []*Environment) error
+	// UpdateApplication applies args to the application in one transaction.
+	// args.OwnerIDs is for a standalone application: when the application is in a group,
+	// it fails with ErrorTypeFailedPrecondition and changes nothing.
 	UpdateApplication(ctx context.Context, id string, args *UpdateApplicationArgs) error
 	BulkUpdateState(ctx context.Context, states []*Container) error
 	DeleteApplication(ctx context.Context, id string) error

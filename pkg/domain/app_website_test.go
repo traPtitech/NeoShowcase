@@ -6,6 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/traPtitech/neoshowcase/pkg/util/optional"
 )
 
 func TestValidateDomain(t *testing.T) {
@@ -316,17 +318,16 @@ func TestWebsite_ovrlapssWith(t *testing.T) {
 }
 
 func TestApplication_WebsiteConflicts(t *testing.T) {
-	u1 := &User{ID: "user1"}
-	u2 := &User{ID: "user2"}
-	u3 := &User{ID: "user3"}
-	existing := &Application{
-		ID: NewID(),
-		Websites: []*Website{{
-			ID:         NewID(),
-			FQDN:       "bar.trap.games",
-			PathPrefix: "/",
-		}},
-		OwnerIDs: []string{u2.ID, u3.ID},
+	t.Parallel()
+	groupA := optional.From("group-a")
+	groupB := optional.From("group-b")
+	standalone := optional.None[string]()
+	app := func(groupID optional.Of[string], paths ...string) *Application {
+		a := &Application{ID: NewID(), GroupID: groupID}
+		for _, p := range paths {
+			a.Websites = append(a.Websites, &Website{ID: NewID(), FQDN: "bar.trap.games", PathPrefix: p})
+		}
+		return a
 	}
 	tests := []struct {
 		name     string
@@ -335,115 +336,64 @@ func TestApplication_WebsiteConflicts(t *testing.T) {
 		want     bool
 	}{
 		{
-			name: "ok (different fqdn, no conflict)",
-			target: &Application{
-				ID: NewID(),
-				Websites: []*Website{{
-					ID:         NewID(),
-					FQDN:       "foo.trap.games",
-					PathPrefix: "/api",
-				}},
-				OwnerIDs: []string{u1.ID, u3.ID},
-			},
-			existing: existing,
+			name:     "ok (different fqdn)",
+			target:   &Application{ID: NewID(), Websites: []*Website{{ID: NewID(), FQDN: "foo.trap.games", PathPrefix: "/"}}},
+			existing: app(standalone, "/"),
 			want:     false,
 		},
 		{
-			name: "ng (conflict, no ownership of the other)",
-			target: &Application{
-				ID: NewID(),
-				Websites: []*Website{{
-					ID:         NewID(),
-					FQDN:       "bar.trap.games",
-					PathPrefix: "/api",
-				}},
-				OwnerIDs: []string{},
-			},
-			existing: existing,
-			want:     true,
-		},
-		{
-			name: "ng (conflict, owner of the other, but same website)",
-			target: &Application{
-				ID: NewID(),
-				Websites: []*Website{{
-					ID:         NewID(),
-					FQDN:       "bar.trap.games",
-					PathPrefix: "/",
-				}},
-				OwnerIDs: []string{u1.ID, u3.ID},
-			},
-			existing: existing,
-			want:     true,
-		},
-		{
-			name: "ng (conflict, actor is admin, but same website)",
-			target: &Application{
-				ID: NewID(),
-				Websites: []*Website{{
-					ID:         NewID(),
-					FQDN:       "bar.trap.games",
-					PathPrefix: "/",
-				}},
-				OwnerIDs: []string{u1.ID, u3.ID},
-			},
-			existing: existing,
-			want:     true,
-		},
-		{
-			name: "ok (conflict, but owner of the other)",
-			target: &Application{
-				ID: NewID(),
-				Websites: []*Website{{
-					ID:         NewID(),
-					FQDN:       "bar.trap.games",
-					PathPrefix: "/api",
-				}},
-				OwnerIDs: []string{u1.ID, u3.ID},
-			},
-			existing: existing,
+			name:     "ok (nested in an app of the same group)",
+			target:   app(groupA, "/api"),
+			existing: app(groupA, "/"),
 			want:     false,
 		},
 		{
-			name: "ok (conflict, but actor is admin)",
-			target: &Application{
-				ID: NewID(),
-				Websites: []*Website{{
-					ID:         NewID(),
-					FQDN:       "bar.trap.games",
-					PathPrefix: "/api",
-				}},
-				OwnerIDs: []string{u1.ID, u3.ID},
-			},
-			existing: existing,
+			name:     "ng (same website in the same group)",
+			target:   app(groupA, "/"),
+			existing: app(groupA, "/"),
+			want:     true,
+		},
+		{
+			name:     "ng (nested in an app of another group)",
+			target:   app(groupB, "/api"),
+			existing: app(groupA, "/"),
+			want:     true,
+		},
+		{
+			name:     "ng (standalone app nested in an app of a group)",
+			target:   app(standalone, "/api"),
+			existing: app(groupA, "/"),
+			want:     true,
+		},
+		{
+			name:     "ng (app of a group nested in a standalone app)",
+			target:   app(groupA, "/api"),
+			existing: app(standalone, "/"),
+			want:     true,
+		},
+		{
+			name:     "ng (standalone apps nested with each other)",
+			target:   app(standalone, "/api"),
+			existing: app(standalone, "/"),
+			want:     true,
+		},
+		{
+			name:     "ok (standalone app nesting its own websites)",
+			target:   app(standalone, "/a", "/a/b"),
+			existing: app(groupB, "/other"),
 			want:     false,
 		},
 		{
-			name: "ng (self conflict)",
-			target: &Application{
-				ID: NewID(),
-				Websites: []*Website{
-					{
-						ID:         NewID(),
-						FQDN:       "foo.trap.games",
-						PathPrefix: "/api",
-					},
-					{
-						ID:         NewID(),
-						FQDN:       "foo.trap.games",
-						PathPrefix: "/api",
-					},
-				},
-				OwnerIDs: []string{u1.ID, u3.ID},
-			},
-			existing: existing,
+			name:     "ng (self conflict)",
+			target:   app(groupA, "/api", "/api"),
+			existing: app(groupB, "/other"),
 			want:     true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := tt.target.WebsiteConflicts([]*Application{tt.existing})
-			assert.Equal(t, tt.want, got)
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.target.WebsiteConflicts([]*Application{tt.existing}))
 		})
 	}
 }

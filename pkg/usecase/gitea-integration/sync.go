@@ -156,6 +156,11 @@ func (i *Integration) syncRepository(ctx context.Context, username string, gitea
 }
 
 func (i *Integration) syncApplication(ctx context.Context, app *domain.Application, giteaOwnerIDs []string) error {
+	// The owners of the group own an application in a group. The group may hold applications of other repositories,
+	// so writers of this repository are not made owners of the group.
+	if app.GroupID.Valid {
+		return nil
+	}
 	// Are all repository owners on Gitea also an owner of generated application on NeoShowcase?
 	allOwnersAdded := lo.EveryBy(giteaOwnerIDs, func(ownerID string) bool { return slices.Contains(app.OwnerIDs, ownerID) })
 	if !allOwnersAdded {
