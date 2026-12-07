@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/aarondl/null/v8"
 	"github.com/aarondl/sqlboiler/v4/boil"
 	"github.com/aarondl/sqlboiler/v4/queries/qm"
 	"github.com/samber/lo"
@@ -14,6 +15,7 @@ import (
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/repository/models"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/repository/repoconvert"
 	"github.com/traPtitech/neoshowcase/pkg/util/ds"
+	"github.com/traPtitech/neoshowcase/pkg/util/optional"
 )
 
 type applicationRepository struct {
@@ -40,6 +42,9 @@ func (r *applicationRepository) GetApplications(ctx context.Context, cond domain
 	}
 	if cond.RepositoryID.Valid {
 		mods = append(mods, models.ApplicationWhere.RepositoryID.EQ(cond.RepositoryID.V))
+	}
+	if cond.GroupID.Valid {
+		mods = append(mods, models.ApplicationWhere.GroupID.EQ(null.StringFrom(cond.GroupID.V)))
 	}
 	if cond.UserID.Valid {
 		mods = append(mods, ownedBy(cond.UserID.V))
@@ -242,6 +247,30 @@ func (r *applicationRepository) UpdateApplication(ctx context.Context, id string
 	}
 
 	return err
+}
+
+func (r *applicationRepository) SetApplicationGroup(ctx context.Context, app *domain.Application, fromGroupID optional.Of[string]) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return oops.Wrapf(err, "starting transaction")
+	}
+	defer tx.Rollback()
+
+	ma, err := r.getApplication(ctx, app.ID, true, tx)
+	if err != nil {
+		return err
+	}
+	if repoconvert.ToDomainGroupID(ma.GroupID) != fromGroupID {
+		return domain.NewError(domain.ErrorTypeFailedPrecondition, "the application has moved to another group", nil)
+	}
+	if err = setApplicationGroup(ctx, tx, ma, app); err != nil {
+		return err
+	}
+
+	if err = tx.Commit(); err != nil {
+		return oops.Wrapf(err, "committing transaction")
+	}
+	return nil
 }
 
 func (r *applicationRepository) BulkUpdateState(ctx context.Context, states []*domain.Container) error {

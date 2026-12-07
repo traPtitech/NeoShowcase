@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 
 	"github.com/samber/lo"
@@ -55,7 +56,9 @@ func (s *Service) validateConflicts(ctx context.Context, app *domain.Application
 	return nil
 }
 
-func (s *Service) CreateApplication(ctx context.Context, app *domain.Application) (*domain.Application, error) {
+// CreateApplication creates the application in the group of groupID, which the user has to own,
+// or, when groupID is not given, as a standalone application owned by the user and the owners of the repository.
+func (s *Service) CreateApplication(ctx context.Context, app *domain.Application, groupID optional.Of[string]) (*TopAppInfo, error) {
 	repo, err := s.gitRepo.GetRepository(ctx, app.RepositoryID)
 	if err != nil {
 		return nil, oops.Wrapf(err, "getting repository metadata")
@@ -66,8 +69,21 @@ func (s *Service) CreateApplication(ctx context.Context, app *domain.Application
 	}
 
 	// Validate
-	if !repo.CanCreateApp(web.GetUser(ctx)) {
+	user := web.GetUser(ctx)
+	if !repo.CanCreateApp(user) {
 		return nil, domain.NewError(domain.ErrorTypeForbidden, "you cannot create application from this repository", nil)
+	}
+	if groupID.Valid {
+		group, err := s.groupRepo.GetApplicationGroup(ctx, groupID.V)
+		if err != nil {
+			return nil, err
+		}
+		if err = checkGroupOwner(ctx, group); err != nil {
+			return nil, err
+		}
+		app.JoinGroup(group.ID)
+	} else {
+		app.LeaveGroup(lo.Uniq(append(slices.Clone(repo.OwnerIDs), user.ID)))
 	}
 	err = s.validateApp(ctx, app)
 	if err != nil {
@@ -97,7 +113,7 @@ func (s *Service) CreateApplication(ctx context.Context, app *domain.Application
 		return nil, oops.Wrapf(err, "requesting repository fetch")
 	}
 
-	return s.appRepo.GetApplication(ctx, app.ID)
+	return s.GetApplication(ctx, app.ID)
 }
 
 type databaseManager interface {
@@ -176,11 +192,13 @@ const (
 	GetAppScopeMine GetAppScopeType = iota
 	GetAppScopeAll
 	GetAppScopeRepository
+	GetAppScopeGroup
 )
 
 type GetAppScope struct {
 	Scope        GetAppScopeType
 	RepositoryID optional.Of[string]
+	GroupID      optional.Of[string]
 }
 
 type TopAppInfo struct {
@@ -203,6 +221,11 @@ func (s *Service) GetApplications(ctx context.Context, scope GetAppScope) ([]*To
 			return nil, domain.NewError(domain.ErrorTypeBadRequest, "repository id is required", nil)
 		}
 		cond.RepositoryID = scope.RepositoryID
+	case GetAppScopeGroup:
+		if !scope.GroupID.Valid {
+			return nil, domain.NewError(domain.ErrorTypeBadRequest, "group id is required", nil)
+		}
+		cond.GroupID = scope.GroupID
 	default:
 		return nil, oops.New("unexpected scope type")
 	}

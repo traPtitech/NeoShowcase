@@ -95,7 +95,7 @@ func newServiceFixture(t *testing.T) *serviceFixture {
 }
 
 func (f *serviceFixture) createApp(appName string, dbs appDatabases) (*appFixture, error) {
-	app, err := f.svc.CreateApplication(f.ctx, &domain.Application{
+	info, err := f.svc.CreateApplication(f.ctx, &domain.Application{
 		ID:           domain.NewID(),
 		Name:         appName,
 		RepositoryID: f.repoID,
@@ -118,12 +118,11 @@ func (f *serviceFixture) createApp(appName string, dbs appDatabases) (*appFixtur
 				Authentication: domain.AuthenticationTypeOff,
 			},
 		},
-		OwnerIDs: []string{web.GetUser(f.ctx).ID},
-	})
+	}, optional.None[string]())
 	if err != nil {
 		return nil, err
 	}
-	return &appFixture{serviceFixture: f, app: app}, nil
+	return &appFixture{serviceFixture: f, app: info.App}, nil
 }
 
 func (f *appFixture) env(t *testing.T, key string) (*domain.Environment, bool) {

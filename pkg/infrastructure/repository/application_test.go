@@ -118,6 +118,11 @@ func TestApplicationRepository_GetApplicationsOfUserAgreesWithOwnership(t *testi
 		e.newAppInGroup(sharedGroup),
 		e.newAppInGroup(bobGroup),
 	}
+	// An app that has left alice's group to be owned by bob alone.
+	moved := e.newAppInGroup(aliceGroup)
+	moved.LeaveGroup([]string{bob})
+	require.NoError(t, e.appRepo.SetApplicationGroup(ctx, moved, optional.From(aliceGroup.ID)))
+	apps = append(apps, moved)
 
 	appIDs := lo.Map(apps, func(app *domain.Application, _ int) string { return app.ID })
 	stored, err := e.appRepo.GetApplications(ctx, domain.GetApplicationCondition{IDIn: optional.From(appIDs)})
@@ -154,4 +159,48 @@ func TestApplicationRepository_UpdateOwnersOfAppInGroupIsRefused(t *testing.T) {
 	got := e.getApp(app.ID)
 	assert.Equal(t, "app", got.Name)
 	assert.Empty(t, got.OwnerIDs)
+}
+
+func TestApplicationRepository_SetApplicationGroup(t *testing.T) {
+	t.Parallel()
+	e := newAppRepoTestEnv(t)
+	ctx := t.Context()
+	alice, bob := e.newUser("alice"), e.newUser("bob")
+	group := e.newGroup(bob)
+	app := e.newStandaloneApp(alice)
+
+	app.JoinGroup(group.ID)
+	require.NoError(t, e.appRepo.SetApplicationGroup(ctx, app, optional.None[string]()))
+	got := e.getApp(app.ID)
+	assert.Equal(t, optional.From(group.ID), got.GroupID)
+	assert.Empty(t, got.OwnerIDs, "the app drops its own owners when it joins a group")
+
+	app.LeaveGroup([]string{alice, bob})
+	require.NoError(t, e.appRepo.SetApplicationGroup(ctx, app, optional.From(group.ID)))
+	got = e.getApp(app.ID)
+	assert.False(t, got.GroupID.Valid)
+	assert.ElementsMatch(t, []string{alice, bob}, got.OwnerIDs)
+
+	require.NoError(t, e.appRepo.DeleteApplication(ctx, app.ID))
+}
+
+// The usecase checks the group of an app before it calls the repository, and the app can move in between.
+func TestApplicationRepository_SetApplicationGroupFailsWhenTheAppHasMoved(t *testing.T) {
+	t.Parallel()
+	e := newAppRepoTestEnv(t)
+	ctx := t.Context()
+	alice := e.newUser("alice")
+	group := e.newGroup(alice)
+	app := e.newStandaloneApp(alice)
+
+	moved := *app
+	moved.JoinGroup(group.ID)
+	require.NoError(t, e.appRepo.SetApplicationGroup(ctx, &moved, optional.None[string]()))
+
+	other := e.newGroup(alice)
+	stale := *app
+	stale.JoinGroup(other.ID)
+	err := e.appRepo.SetApplicationGroup(ctx, &stale, optional.None[string]())
+	assertErrorType(t, domain.ErrorTypeFailedPrecondition, err)
+	assert.Equal(t, optional.From(group.ID), e.getApp(app.ID).GroupID)
 }

@@ -116,6 +116,14 @@ func (s *Service) getOwnedApplication(ctx context.Context, appID string) (*domai
 	return app, ownerships[0], nil
 }
 
+// checkGroupOwner checks that the user may operate the group.
+func checkGroupOwner(ctx context.Context, group *domain.ApplicationGroup) error {
+	if !group.IsOwner(web.GetUser(ctx)) {
+		return domain.NewError(domain.ErrorTypeForbidden, "you do not have permission for this application group", nil)
+	}
+	return nil
+}
+
 func (s *Service) isBuildOwner(ctx context.Context, buildID string) error {
 	build, err := s.buildRepo.GetBuild(ctx, buildID)
 	if err != nil {

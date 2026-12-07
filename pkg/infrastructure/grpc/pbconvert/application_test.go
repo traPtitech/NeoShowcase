@@ -24,6 +24,37 @@ func newTestApp() *domain.Application {
 	}
 }
 
+func TestToPBApplication_Group(t *testing.T) {
+	t.Parallel()
+
+	t.Run("a standalone app has no group", func(t *testing.T) {
+		t.Parallel()
+		app := newTestApp()
+		app.LeaveGroup([]string{"u1"})
+		got := pbconvert.ToPBApplication(app, []string{"u1"}, nil)
+		assert.Nil(t, got.GroupId)
+		assert.Equal(t, []string{"u1"}, got.OwnerIds)
+	})
+
+	t.Run("an app in a group gives the group and the owners given", func(t *testing.T) {
+		t.Parallel()
+		app := newTestApp()
+		app.JoinGroup("g1")
+		got := pbconvert.ToPBApplication(app, []string{"group-owner"}, nil)
+		assert.Equal(t, new("g1"), got.GroupId)
+		assert.Equal(t, []string{"group-owner"}, got.OwnerIds)
+	})
+}
+
+func TestFromPBApplication_Group(t *testing.T) {
+	t.Parallel()
+	app := newTestApp()
+	app.JoinGroup("g1")
+	got := pbconvert.FromPBApplication(pbconvert.ToPBApplication(app, []string{"group-owner"}, nil))
+	assert.Equal(t, optional.From("g1"), got.GroupID)
+	assert.Empty(t, got.OwnerIDs, "owner_ids are the owners of the group, which an app in a group does not hold")
+}
+
 func TestStartBuildRequest_Owners(t *testing.T) {
 	t.Parallel()
 	app := newTestApp()

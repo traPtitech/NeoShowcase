@@ -17,6 +17,7 @@ var AppScopeMapper = mapper.MustNewValueMapper(map[pb.GetApplicationsRequest_Sco
 	pb.GetApplicationsRequest_MINE:       apiserver.GetAppScopeMine,
 	pb.GetApplicationsRequest_ALL:        apiserver.GetAppScopeAll,
 	pb.GetApplicationsRequest_REPOSITORY: apiserver.GetAppScopeRepository,
+	pb.GetApplicationsRequest_GROUP:      apiserver.GetAppScopeGroup,
 })
 
 var DeployTypeMapper = mapper.MustNewValueMapper(map[domain.DeployType]pb.DeployType{
@@ -55,6 +56,9 @@ func ToPBApplication(app *domain.Application, ownerIDs []string, latestBuild *do
 		PortPublications: ds.Map(app.PortPublications, ToPBPortPublication),
 		OwnerIds:         ownerIDs,
 	}
+	if app.GroupID.Valid {
+		pbApp.GroupId = &app.GroupID.V
+	}
 	if latestBuild != nil {
 		status := BuildStatusMapper.IntoMust(latestBuild.Status)
 		pbApp.LatestBuildStatus = &status
@@ -68,6 +72,7 @@ func FromPBApplication(app *pb.Application) *domain.Application {
 	return &domain.Application{
 		ID:               app.Id,
 		Name:             app.Name,
+		GroupID:          optional.FromPtr(app.GroupId),
 		RepositoryID:     app.RepositoryId,
 		RefName:          app.RefName,
 		Commit:           app.Commit,
