@@ -3,8 +3,13 @@ import { useLocation } from '@solidjs/router'
 import { createEffect, createMemo, createSignal, merge, type ParentComponent, Show } from 'solid-js'
 import { styled } from '/@/components/styled-components'
 
-const useModal = (options?: { showCloseButton?: boolean; closeOnClickOutside?: boolean }) => {
-  const config = merge({ showCloseButton: false, closeOnClickOutside: true }, options)
+const useModal = (options?: {
+  showCloseButton?: boolean
+  closeOnClickOutside?: boolean
+  /** false のあいだは ESC・外側クリック・閉じるボタンで閉じない。close() では閉じる。getter で渡すと変化に追従する */
+  dismissible?: boolean
+}) => {
+  const config = merge({ showCloseButton: false, closeOnClickOutside: true, dismissible: true }, options)
   const [isOpen, setIsOpen] = createSignal(false)
   // モーダルを開くときはopen()を呼ぶ
   const open = () => setIsOpen(true)
@@ -29,7 +34,7 @@ const useModal = (options?: { showCloseButton?: boolean; closeOnClickOutside?: b
   }> = (props) => {
     return (
       // ESC・外側クリック・閉じるボタンはすべて onOpenChange 経由で閉じる
-      <Dialog open={isOpen()} onOpenChange={setIsOpen}>
+      <Dialog open={isOpen()} onOpenChange={(open) => (open || config.dismissible) && setIsOpen(open)}>
         <Dialog.Portal>
           <Dialog.Overlay class="animate-duration-200 animate-name-fade-hide bg-black-alpha-600 data-[expanded]:animate-name-fade-show fixed inset-0" />
           <div class="fixed inset-0 grid place-items-center p-8">
