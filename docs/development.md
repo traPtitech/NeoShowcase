@@ -34,8 +34,23 @@ Accessing wildcard domains when running under WSL environment may require config
 
 ## Environments
 
-Recommended dev environment is docker compose.
-k3d environment is mainly for testing k8s features.
+Use Docker Compose to develop against the Docker backend or to get dashboard
+live reload. Use k3d to test the Kubernetes backend. Run
+`mise tasks` from the repository root for Compose tasks or from `.local-env/`
+for Kubernetes tasks.
+
+### Local development directories
+
+| What you want to do | Where to look |
+| --- | --- |
+| Change Docker Compose services or their local configuration | [`compose.yaml`](../compose.yaml) and [`.local-env/compose/`](../.local-env/compose/) |
+| Change Kubernetes resources | [Common resources](../.local-env/base/), [CRDs](../.local-env/crd/), and the [k3d overlay](../.local-env/k3d/) |
+| Change how k3d creates its cluster | [`.local-env/k3d/cluster.yaml`](../.local-env/k3d/cluster.yaml) |
+| Change settings used by both Compose and Kubernetes | [Component configuration in `.local-env/base/`](../.local-env/base/), such as [DB images](../.local-env/base/db/images.env) and [BuildKit](../.local-env/base/ns-system/buildkitd.toml) |
+| Find host-side DB files, registry images, build logs, or artifacts | `.local-env/volumes/compose/` or `.local-env/volumes/k3d/` by default |
+
+Compose and k3d use separate host-side data directories by default. See the [volume directory instructions](../.local-env/README.md#choosing-the-host-volume-directories)
+for choosing the host directories.
 
 ### docker backend (docker compose)
 
@@ -68,15 +83,15 @@ If you use Docker Desktop for Windows and WSL2...
 
 ### k8s-backend (k3d)
 
-You will need manifest files in `/.local-manifest` directory.
+Run the Kubernetes tasks from the repository's `.local-env/` directory.
 
-1. `mise trust && mise run up` (at `/.local-manifest`): Spin up development environment
-2. `mise run down` (at `/.local-manifest`): Tear down development environment
+1. `mise trust && mise run up` starts the k3d development environment.
+2. `mise run down` deletes the k3d cluster.
    - The use of k3d (k3s in docker) allows ease cleanup.
 
 Everything should automatically start after running `mise run up`.
 
-For more, see [.local-manifest/README.md](../.local-manifest/README.md).
+For more, see the [Kubernetes development guide](../.local-env/README.md).
 
 ## Testing
 

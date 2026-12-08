@@ -7,16 +7,12 @@ metadata:
 image: rancher/k3s:latest
 
 volumes:
-  - volume: $PROJECT_ROOT:/work
+  - volume: $NS_DEV_VOLUMES_PATH:/work/.local-dev
+    nodeFilters:
+      - server:*
+  - volume: $NS_DEV_VOLUMES_PATH/k3d-local-storage:/var/lib/rancher/k3s/storage
     nodeFilters:
       - all
-  - volume: $PROJECT_ROOT/.local-dev/k3d-local-storage:/var/lib/rancher/k3s/storage
-    nodeFilters:
-      - all
-  - volume: $HOME/.ssh/known_hosts:/known_hosts
-    nodeFilters:
-      - all
-
 ports:
   - port: 80:80
     nodeFilters:
@@ -37,7 +33,7 @@ registries:
     proxy:
       remoteURL: https://registry-1.docker.io
     volumes:
-      - $PROJECT_ROOT/.local-dev/k3d-cache-registry:/var/lib/registry
+      - $NS_DEV_VOLUMES_PATH/k3d-cache-registry:/var/lib/registry
   config: |
     mirrors:
       "docker.io":

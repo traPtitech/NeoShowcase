@@ -26,7 +26,7 @@ func prepareManager(t *testing.T) (*Backend, *client.Client) {
 	}
 
 	config := Config{
-		ConfDir: "../../../../.local-dev/traefik",
+		ConfDir: t.TempDir(),
 		Network: "neoshowcase_apps",
 	}
 	config.Routing.Type = routingTypeTraefik

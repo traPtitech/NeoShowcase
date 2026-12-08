@@ -8,3 +8,37 @@ resources:
   - mariadb-stateful-set.yaml
   - mongo-service.yaml
   - mongo-stateful-set.yaml
+  - storage.yaml
+
+configMapGenerator:
+  - name: fixture-values
+    envs: [images.env]
+    options:
+      annotations:
+        config.kubernetes.io/local-config: "true"
+
+replacements:
+  - source:
+      kind: ConfigMap
+      name: fixture-values
+      fieldPath: data.NS_DEV_MARIADB_IMAGE
+    targets:
+      - select:
+          kind: StatefulSet
+          name: mariadb
+        fieldPaths:
+          - spec.template.spec.containers.[name=mariadb].image
+        options:
+          create: true
+  - source:
+      kind: ConfigMap
+      name: fixture-values
+      fieldPath: data.NS_DEV_MONGO_IMAGE
+    targets:
+      - select:
+          kind: StatefulSet
+          name: mongo
+        fieldPaths:
+          - spec.template.spec.containers.[name=mongo].image
+        options:
+          create: true

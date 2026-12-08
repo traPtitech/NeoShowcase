@@ -21,12 +21,15 @@ APP_VERSION = "dev"
 APP_REVISION = "{{ exec(command='git describe --tags --dirty 2>/dev/null || git rev-parse --short HEAD 2>/dev/null || echo local') }}"
 
 [tasks."ensure:mounts"]
-description = "Setup local directories for Grafana/Loki"
+description = "Set up local storage directories and Grafana/Loki ownership"
 interactive = true
 run = """
-mkdir -p .local-dev/grafana .local-dev/loki
-sudo chown -R 472:472 .local-dev/grafana
-sudo chown -R 10001:10001 .local-dev/loki
+set -e
+volumes_dir="${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}"
+mkdir -p -- "$volumes_dir/grafana" "$volumes_dir/loki" \
+  "$volumes_dir/local-storage/artifacts" "$volumes_dir/local-storage/buildlogs"
+sudo chown -R -- 472:472 "$volumes_dir/grafana"
+sudo chown -R -- 10001:10001 "$volumes_dir/loki"
 """
 
 [tasks."ensure:db"]
@@ -96,15 +99,15 @@ docker bake --set=*.platform=linux/"$arch" --load
 """
 
 [tasks.up]
-description = "Start development environment"
+description = "Start Docker Compose (Kubernetes tasks are in .local-env/)"
 depends = ["ensure:mounts", "build"]
 run = "docker compose up -d --quiet-pull"
 
 [tasks.dev]
-description = "Start development environment and live-reload the dashboard (Ctrl+C keeps it running)"
+description = "Start Docker Compose and live-reload the dashboard (Ctrl+C keeps it running)"
 depends = ["up"]
 run = "docker compose watch --no-up"
 
 [tasks.down]
-description = "Tear down development environment"
+description = "Stop the Docker Compose development environment"
 run = "docker compose down"

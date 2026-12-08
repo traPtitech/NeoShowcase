@@ -4,6 +4,7 @@ resources:
   - service.yaml
   - service-account.yaml
   - stateful-set.yaml
+  - storage.yaml
 
 configMapGenerator:
   - name: prometheus-config

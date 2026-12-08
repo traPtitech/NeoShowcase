@@ -19,9 +19,9 @@ spec:
       automountServiceAccountToken: false
 
       volumes:
-        - name: project
-          hostPath:
-            path: /work
+        - name: config
+          secret:
+            secretName: ns-auth-config
 
       containers:
         - name: ns-auth
@@ -32,6 +32,6 @@ spec:
             - containerPort: 4181
               name: http
           volumeMounts:
-            - name: project
-              subPath: .local-dev/config/ns-auth.yaml
+            - name: config
+              subPath: config.yaml
               mountPath: /config.yaml

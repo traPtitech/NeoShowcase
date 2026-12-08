@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mariadb-data
+  namespace: db
+spec:
+  storageClassName: ""
+  volumeName: mariadb-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongo-data
+  namespace: db
+spec:
+  storageClassName: ""
+  volumeName: mongo-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: grafana-data
+  namespace: monitor
+spec:
+  storageClassName: ""
+  volumeName: grafana-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: victoria-metrics-data
+  namespace: monitor
+spec:
+  storageClassName: ""
+  volumeName: victoria-metrics-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: registry-data
+  namespace: registry
+spec:
+  storageClassName: ""
+  volumeName: registry-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ns-local-storage
+  namespace: ns-system
+spec:
+  storageClassName: ""
+  volumeName: ns-local-storage

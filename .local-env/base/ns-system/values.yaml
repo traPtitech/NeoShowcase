@@ -17,20 +17,19 @@ common:
     local:
       dir: /data
 
+  additionalVolumes:
+    - name: local-storage
+      persistentVolumeClaim:
+        claimName: ns-local-storage
+  additionalVolumeMounts:
+    - name: local-storage
+      mountPath: /data
+
   image:
     registry:
       scheme: http
       addr: registry.local
       username: ''
-
-  additionalVolumes:
-    - name: project
-      hostPath:
-        path: /work
-  additionalVolumeMounts:
-    - name: project
-      subPath: .local-dev/local-storage
-      mountPath: /data
 
 domains:
   - domain: '*.local.trapti.tech'
@@ -84,21 +83,6 @@ app:
     limits:
       cpu: "1.6"
       memory: 1Gi
-
-builder:
-  buildkit:
-    buildkitd.toml: |
-      [registry."registry.local"]
-      http = true
-
-      [worker.oci]
-      enabled = true
-      gc = true
-      gckeepstorage = 9000
-
-      [[worker.oci.gcpolicy]]
-      all = true
-      keepBytes = 1024000000
 
 controller:
   ssh:

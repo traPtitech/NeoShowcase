@@ -1,27 +1,88 @@
 [env]
 CLUSTER_NAME = "ns-dev"
+KUBE_CONTEXT = "k3d-{{ env.CLUSTER_NAME }}"
 
 [tasks."k3d:up"]
-description = "Spin up k3d cluster with envsubst"
-run = """
+description = "Create the k3d development cluster with host storage"
+dir = "{{ config_root | dirname }}"
+depends = ["k3d:prepare-storage"]
+run = ['''
+#!/usr/bin/env bash
+set -euo pipefail
 if k3d cluster list "$CLUSTER_NAME" > /dev/null 2>&1; then
-  echo "Cluster $CLUSTER_NAME already exists, skipping creation."
+  echo "Cluster $CLUSTER_NAME already exists, checking storage."
 else
-  TMP_FILE=$(mktemp)
-  envsubst < k3d.yaml > "$TMP_FILE"
-  k3d cluster create "$CLUSTER_NAME" -c "$TMP_FILE"
-  rm "$TMP_FILE"
+  volumes_path=$(cd -- "${NS_DEV_K3D_VOLUMES_DIR:-./.local-env/volumes/k3d}" && pwd -P)
+  NS_DEV_VOLUMES_PATH="$volumes_path" k3d cluster create "$CLUSTER_NAME" -c .local-env/k3d/cluster.yaml
 fi
-"""
-env = { PROJECT_ROOT = "{{ config_root | dirname }}" }
+''', { task = "k3d:check-storage" }]
+
+[tasks."k3d:prepare-storage"]
+description = "Create the host directories used by k3d's local volumes"
+dir = "{{ config_root | dirname }}"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+volumes_dir="${NS_DEV_K3D_VOLUMES_DIR:-./.local-env/volumes/k3d}"
+mkdir -p -- "$volumes_dir"/{mysql,mongo,registry-data,grafana,loki,victoria-metrics,gitea} \
+  "$volumes_dir"/{k3d-local-storage,k3d-cache-registry} \
+  "$volumes_dir"/local-storage/{artifacts,buildlogs}
+'''
+
+[tasks."k3d:check-storage"]
+description = "Check that the existing k3d node uses the selected host data directory"
+dir = "{{ config_root | dirname }}"
+depends = ["k3d:prepare-storage"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+volumes_path=$(cd -- "${NS_DEV_K3D_VOLUMES_DIR:-./.local-env/volumes/k3d}" && pwd -P)
+mounts=$(docker container inspect --format '{% raw %}{{range .Mounts}}{{printf "%s\t%s\t%t\t%s\n" .Destination .Type .RW .Source}}{{end}}{{end}}{% endraw %}' "k3d-$CLUSTER_NAME-server-0")
+storage_source=""
+legacy_source=""
+has_direct_mount=false
+while IFS=$'\t' read -r destination type writable source; do
+  case "$destination" in
+    /work/.local-dev)
+      has_direct_mount=true
+      if [[ "$type" == bind && "$writable" == true ]]; then
+        storage_source="$source"
+      fi
+      ;;
+    /work)
+      if [[ "$type" == bind && "$writable" == true ]]; then
+        legacy_source="${source%/}/.local-dev"
+      fi
+      ;;
+  esac
+done <<< "$mounts"
+if [[ "$has_direct_mount" == false ]]; then
+  storage_source="$legacy_source"
+fi
+
+# Docker Desktop can report the Linux VM's path to the macOS bind source.
+if [[ "$OSTYPE" == darwin* && ! "$storage_source" -ef "$volumes_path" ]]; then
+  case "$storage_source" in
+    /host_mnt/*) storage_source="${storage_source#/host_mnt}" ;;
+    /run/desktop/mnt/host/*) storage_source="${storage_source#/run/desktop/mnt/host}" ;;
+  esac
+fi
+
+if [[ ! "$storage_source" -ef "$volumes_path" ]]; then
+  printf 'Cluster %s needs a writable bind of %s at /work/.local-dev (found: %s).\n' \
+    "$CLUSTER_NAME" "$volumes_path" "${storage_source:-none}" >&2
+  echo "Select the matching NS_DEV_K3D_VOLUMES_DIR or export the existing data before recreating the cluster." >&2
+  exit 1
+fi
+'''
 
 [tasks."k3d:down"]
 description = "Spin down k3d cluster"
 run = "k3d cluster delete $CLUSTER_NAME"
 
 [tasks."ensure:context"]
-description = "Switch kubectl context to k3d"
-run = "kubectl config use-context k3d-$CLUSTER_NAME"
+description = "Check the target kubectl context"
+run = "kubectl config get-contexts -o name | grep -Fx -- \"$KUBE_CONTEXT\""
 
 [tasks.import]
 description = "Build and import images into k3d"
@@ -38,23 +99,25 @@ k3d image import --cluster "$CLUSTER_NAME" $(printf "ghcr.io/traptitech/%s:main 
 
 [tasks.apply]
 description = "Apply manifests to k3d cluster (Helm enabled)"
-depends = ["ensure:context"]
+depends = ["ensure:context", "k3d:check-storage"]
 run = """
-ls -d */ | tr -d '/' | grep -v -E 'coredns-patch|crd' | \
-xargs -I{} sh -c 'kubectl create namespace {} --dry-run=client -o yaml | kubectl apply -f -'
+#!/usr/bin/env bash
+set -euo pipefail
 
-kustomize build ./crd | kubectl apply -f -
-kustomize build --enable-helm --load-restrictor LoadRestrictionsNone . | kubectl apply -f -
+kubectl --context "$KUBE_CONTEXT" apply -f base/namespaces.yaml
 
-kubectl rollout restart deployment/coredns -n kube-system
+kustomize build crd | kubectl --context "$KUBE_CONTEXT" apply -f -
+kustomize build --enable-helm --load-restrictor LoadRestrictionsNone k3d | kubectl --context "$KUBE_CONTEXT" apply -f -
+
+kubectl --context "$KUBE_CONTEXT" rollout restart deployment/coredns -n kube-system
 """
 
 # ---- All-in-one commands ----
 
 [tasks.up]
-description = "Full setup: k3d-up -> import -> apply"
+description = "Start the k3d Kubernetes development environment"
 run = [{ task = "k3d:up" }, { task = "import" }, { task = "apply" }]
 
 [tasks.down]
-description = "Full teardown"
+description = "Delete the k3d development cluster"
 run = { task = "k3d:down" }

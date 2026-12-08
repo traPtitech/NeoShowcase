@@ -17,11 +17,16 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      securityContext:
+        fsGroup: 472
 
       volumes:
-        - name: project
-          hostPath:
-            path: /work
+        - name: data
+          persistentVolumeClaim:
+            claimName: grafana-data
+        - name: config
+          configMap:
+            name: grafana-config
 
       containers:
         - name: grafana
@@ -31,11 +36,10 @@ spec:
             - name: http
               containerPort: 3000
           volumeMounts:
-            - name: project
-              subPath: .local-dev/grafana
+            - name: data
               mountPath: /var/lib/grafana
-            - name: project
-              subPath: .local-dev/config/grafana.ini
+            - name: config
+              subPath: grafana.ini
               mountPath: /etc/grafana/grafana.ini
               readOnly: true
           env:

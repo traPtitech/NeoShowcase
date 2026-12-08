@@ -19,9 +19,13 @@ spec:
       automountServiceAccountToken: false
 
       volumes:
-        - name: project
-          hostPath:
-            path: /work
+        - name: data
+          persistentVolumeClaim:
+            claimName: registry-data
+        - name: scripts
+          configMap:
+            name: registry-scripts
+            defaultMode: 0755
 
       containers:
         - name: registry
@@ -40,12 +44,11 @@ spec:
             - containerPort: 80
               name: http
           volumeMounts:
-            - name: project
-              subPath: .local-dev/registry/entrypoint.sh
+            - name: scripts
+              subPath: entrypoint.sh
               mountPath: /entrypoint.sh
-            - name: project
-              subPath: .local-dev/registry/gc.sh
+            - name: scripts
+              subPath: gc.sh
               mountPath: /gc.sh
-            - name: project
-              subPath: .local-dev/registry-data
+            - name: data
               mountPath: /var/lib/registry

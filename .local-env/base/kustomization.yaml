@@ -1,7 +1,6 @@
 resources:
   - alloy
   - auth
-  - coredns-patch
   - db
   # Uncomment this line if you want to try gitea integration
   # - gitea
@@ -10,3 +9,32 @@ resources:
   - ns-system
   - registry
   - traefik
+  - db-aliases.yaml
+
+configMapGenerator:
+  - name: buildkit-local
+    namespace: ns-system
+    files:
+      - ns-system/buildkitd.toml
+
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: buildkit
+        namespace: ns-system
+      $patch: delete
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ns-builder
+        namespace: ns-system
+      spec:
+        template:
+          spec:
+            volumes:
+              - name: buildkit-config
+                configMap:
+                  name: buildkit-local

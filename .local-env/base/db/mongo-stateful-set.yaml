@@ -20,13 +20,12 @@ spec:
       automountServiceAccountToken: false
 
       volumes:
-        - name: project
-          hostPath:
-            path: /work
+        - name: data
+          persistentVolumeClaim:
+            claimName: mongo-data
 
       containers:
         - name: mongo
-          image: mongo:7
           imagePullPolicy: Always
           env:
             - name: MONGO_INITDB_ROOT_USERNAME
@@ -41,6 +40,5 @@ spec:
             - name: mongo
               containerPort: 27017
           volumeMounts:
-            - name: project
-              subPath: .local-dev/mongo
+            - name: data
               mountPath: /data/db

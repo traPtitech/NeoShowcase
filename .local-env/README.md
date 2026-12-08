@@ -1,30 +1,38 @@
-# manifest
+# Local development environments
 
-Manifest files required to deploy NeoShowcase locally using k8s backend
+See the [quickstart](../README.md#development) for startup commands and the
+[development guide](../docs/development.md#local-development-directories) for
+which files to edit.
 
-## Usage
+## Data and teardown
 
-tl;dr:
-Run `mise run up` / `mise run down`
+| Environment | Stop or delete | What happens to the data |
+| --- | --- | --- |
+| Compose | `mise run down` from the repository root | Host data stays in `.local-env/volumes/compose/`. |
+| k3d | `mise run down` from `.local-env/` | Local files stay in the configured host volume directory (by default `.local-env/volumes/k3d/`). Recreating the cluster creates new local-path PVCs, so files such as the old ssgen cache stay on disk without being reused. |
 
-### Spin up
+### Choosing the host volume directories
 
-1. `mise run k3d:up` to spin up the k3d cluster
-2. `mise run import` to build and import NeoShowcase images
-3. `mise run apply` to apply the manifest files
+Set `NS_DEV_COMPOSE_VOLUMES_DIR` or `NS_DEV_K3D_VOLUMES_DIR` in the
+repository-root `.env` to override the corresponding directory. Relative paths
+are resolved from the repository root. Keep runtime data outside the Go source
+directories `cmd/`, `pkg/`, and `third_party/`, which are Docker build inputs.
 
-### Managing
+### Migrating from `.local-dev/`
 
-- To tail cluster events (pulling image, creating container etc.), `kubectl get events --watch`
-- To tail specific pod / container logs, `kubectl logs -f <pod-name> -n <namespace>`
-  - For more, visit http://grafana.local.trapti.tech/ and see centralized Loki logs
-- Go to http://localhost:8080/ to view traefik dashboard
+Earlier checkouts stored host data in `.local-dev/` at the repository root.
+Stop Compose and k3d before moving that directory outside the checkout as a
+backup. Copy the data directories you need, such as `mysql/`, `mongo/`,
+`registry-data/`, and `local-storage/`, into the selected volume directory.
+Preserve ownership and permissions. Recreate the k3d cluster if its node still
+mounts the old directory. Once you have verified the migrated data, remove
+the backup manually when you no longer need it.
 
-#### Optional recommended tools
+## Maintaining shared settings
 
-- k9s: https://k9scli.io/
-- Lens: https://k8slens.dev/
-
-### Spin down
-
-1. `mise run k3d:down` to take down the k3d cluster completely
+- Compose and k3d read their DB image references from
+  `base/db/images.env` and use `base/ns-system/buildkitd.toml` for the application builder.
+- When enabling Loki or Gitea for k3d, enable its storage component in the
+  [k3d overlay](k3d/kustomization.yaml).
+- If an editor replaces `compose/traefik-middlewares.yaml` on disk, run
+  `docker compose up -d --force-recreate traefik` from the repository root.

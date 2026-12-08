@@ -20,13 +20,12 @@ spec:
       automountServiceAccountToken: false
 
       volumes:
-        - name: project
-          hostPath:
-            path: /work
+        - name: data
+          persistentVolumeClaim:
+            claimName: mariadb-data
 
       containers:
         - name: mariadb
-          image: mariadb:11.8
           imagePullPolicy: Always
           args:
             - mariadbd
@@ -41,6 +40,5 @@ spec:
             - name: mariadb
               containerPort: 3306
           volumeMounts:
-            - name: project
-              subPath: .local-dev/mysql
+            - name: data
               mountPath: /var/lib/mysql

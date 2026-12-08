@@ -7,3 +7,10 @@ resources:
   - frontend-service.yaml
   - ingress-route.yaml
   - service.yaml
+  - storage.yaml
+
+configMapGenerator:
+  - name: registry-scripts
+    files:
+      - entrypoint.sh
+      - gc.sh

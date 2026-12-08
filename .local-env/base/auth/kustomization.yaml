@@ -7,3 +7,8 @@ resources:
   - dev-service.yaml
   - middleware.yaml
   - service.yaml
+
+secretGenerator:
+  - name: ns-auth-config
+    files:
+      - config.yaml=ns-auth.yaml

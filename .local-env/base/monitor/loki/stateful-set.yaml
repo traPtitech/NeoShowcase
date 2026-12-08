@@ -17,11 +17,16 @@ spec:
     spec:
       automountServiceAccountToken: true
       enableServiceLinks: true
+      securityContext:
+        fsGroup: 10001
 
       volumes:
-        - name: project
-          hostPath:
-            path: /work
+        - name: data
+          persistentVolumeClaim:
+            claimName: loki-data
+        - name: config
+          configMap:
+            name: loki-config
 
       containers:
         - name: loki
@@ -33,10 +38,9 @@ spec:
             - name: http
               containerPort: 3100
           volumeMounts:
-            - name: project
-              subPath: .local-dev/loki
+            - name: data
               mountPath: /var/lib/loki
-            - name: project
-              subPath: .local-dev/config/loki.yaml
+            - name: config
+              subPath: loki.yaml
               mountPath: /etc/loki/loki.yaml
               readOnly: true

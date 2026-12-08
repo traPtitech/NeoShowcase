@@ -1,3 +1,13 @@
+include:
+  - path: ./.local-env/compose/compose-db.yaml
+    project_directory: .
+    env_file: ./.local-env/base/db/images.env
+
+x-dev-volume: &dev-volume
+  type: bind
+  bind:
+    create_host_path: true
+
 services:
   ns-gateway:
     build:
@@ -6,9 +16,11 @@ services:
     command: --debug --loglevel=trace --config=/config.yaml
     restart: always
     volumes:
-      - ./.local-dev/config/ns.yaml:/config.yaml
-      - ./.local-dev/local-storage:/data
-      - ./.local-dev/keys:/keys
+      - ./.local-env/compose/ns.yaml:/config.yaml
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/local-storage
+        target: /data
+      - ./.local-env/base/ns-system/keys:/keys
       - ~/.ssh/known_hosts:/root/.ssh/known_hosts
     labels:
       - "traefik.enable=true"
@@ -64,10 +76,14 @@ services:
     restart: always
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./.local-dev/config/ns.yaml:/config.yaml
-      - ./.local-dev/local-storage:/data
-      - ./.local-dev/keys:/keys
-      - ./.local-dev/traefik:/opt/traefik/conf
+      - ./.local-env/compose/ns.yaml:/config.yaml
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/local-storage
+        target: /data
+      - ./.local-env/base/ns-system/keys:/keys
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/traefik
+        target: /opt/traefik/conf
       - ~/.ssh/known_hosts:/root/.ssh/known_hosts
     ports:
       # for debug
@@ -98,7 +114,7 @@ services:
   #    command: --config=/config.yaml
   #    restart: always
   #    volumes:
-  #      - ./.local-dev/config/ns.yaml:/config.yaml
+  #      - ./.local-env/compose/ns.yaml:/config.yaml
   #    depends_on:
   #      mysql:
   #        condition: service_healthy
@@ -113,7 +129,7 @@ services:
     command:
       - --config=/config.yaml
     volumes:
-      - ./.local-dev/config/ns-auth.yaml:/config.yaml
+      - ./.local-env/base/auth/ns-auth.yaml:/config.yaml
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.ns_auth.rule=Host(`auth.local.trapti.tech`)"
@@ -145,10 +161,14 @@ services:
     volumes:
       # Buildpack builds run in containers created for each build.
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./.local-dev/config/ns.yaml:/config.yaml
-      - ./.local-dev/keys:/keys
-      - ./.local-dev/local-storage:/data
-      - ./.local-dev/buildkitd-sock:/run/buildkit
+      - ./.local-env/compose/ns.yaml:/config.yaml
+      - ./.local-env/base/ns-system/keys:/keys
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/local-storage
+        target: /data
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/buildkitd-sock
+        target: /run/buildkit
       - ~/.ssh/known_hosts:/root/.ssh/known_hosts
     depends_on:
       mysql:
@@ -166,8 +186,10 @@ services:
     privileged: true
     command: --addr unix:///run/buildkit/buildkitd.sock
     volumes:
-      - ./.local-dev/buildkitd-sock:/run/buildkit
-      - ./.local-dev/buildkitd/buildkitd.toml:/etc/buildkit/buildkitd.toml
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/buildkitd-sock
+        target: /run/buildkit
+      - ./.local-env/base/ns-system/buildkitd.toml:/etc/buildkit/buildkitd.toml
     networks:
       - default
     deploy:
@@ -201,7 +223,9 @@ services:
     volumes:
       - .:/work
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./.local-dev/buildkitd-sock:/run/buildkit
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/buildkitd-sock
+        target: /run/buildkit
       - go-mod-cache:/go/pkg/mod
       - go-build-cache:/root/.cache/go-build
     depends_on:
@@ -219,7 +243,9 @@ services:
       # Do not bind to all addresses in production!
       CADDY_ADMIN: ":2019"
     volumes:
-      - ./.local-dev/staticsite/artifacts:/artifacts
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/staticsite/artifacts
+        target: /artifacts
     networks:
       - default
 
@@ -230,9 +256,13 @@ services:
     command: --debug --loglevel=trace --config=/config.yaml
     restart: always
     volumes:
-      - ./.local-dev/config/ns.yaml:/config.yaml
-      - ./.local-dev/staticsite/artifacts:/artifacts
-      - ./.local-dev/local-storage:/data
+      - ./.local-env/compose/ns.yaml:/config.yaml
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/staticsite/artifacts
+        target: /artifacts
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/local-storage
+        target: /data
     depends_on:
       mysql:
         condition: service_healthy
@@ -271,9 +301,11 @@ services:
       - "traefik.http.routers.registry.rule=Host(`registry.local`)"
       - "traefik.http.services.registry.loadbalancer.server.port=80"
     volumes:
-      - ./.local-dev/registry/entrypoint.sh:/entrypoint.sh
-      - ./.local-dev/registry/gc.sh:/gc.sh
-      - ./.local-dev/registry-data:/var/lib/registry
+      - ./.local-env/base/registry/entrypoint.sh:/entrypoint.sh
+      - ./.local-env/base/registry/gc.sh:/gc.sh
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/registry-data
+        target: /var/lib/registry
     networks:
       default:
         aliases:
@@ -300,40 +332,6 @@ services:
     networks:
       - default
 
-  mysql:
-    image: mariadb:11.8@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
-    restart: always
-    environment:
-      MYSQL_ROOT_PASSWORD: password
-      MYSQL_DATABASE: neoshowcase
-    command: mariadbd --character-set-server=utf8 --collation-server=utf8_general_ci
-    healthcheck:
-      test: mariadb --user=root --password=password --execute "SHOW DATABASES;"
-      interval: 1s
-      timeout: 10s
-      retries: 60
-    volumes:
-      - ./.local-dev/mysql:/var/lib/mysql
-    ports:
-      - "5004:3306"
-    networks:
-      - default
-      - apps
-
-  mongo:
-    image: mongo:7@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
-    restart: always
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: root
-      MONGO_INITDB_ROOT_PASSWORD: password
-    volumes:
-      - ./.local-dev/mongo:/data/db
-    ports:
-      - "5010:27017"
-    networks:
-      - default
-      - apps
-
   adminer:
     image: adminer:6.3.1@sha256:7fee0b5a0992f5641b47d4dc788468dbf044fd0487a57500b349f135dbd65886
     restart: always
@@ -355,8 +353,11 @@ services:
       - "traefik.http.routers.grafana.rule=Host(`grafana.local.trapti.tech`)"
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
     volumes:
-      - ./.local-dev/grafana:/var/lib/grafana
-      - ./.local-dev/config/grafana.ini:/etc/grafana/grafana.ini:ro
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/grafana
+        target: /var/lib/grafana
+      - ./.local-env/base/monitor/grafana/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ./.local-env/compose/grafana-datasources.yaml:/var/lib/grafana/provisioning/datasources/loki.yaml:ro
     networks:
       - default
 
@@ -370,8 +371,10 @@ services:
       - "traefik.http.routers.loki.rule=Host(`loki.local.trapti.tech`)"
       - "traefik.http.services.loki.loadbalancer.server.port=3100"
     volumes:
-      - ./.local-dev/loki:/var/lib/loki
-      - ./.local-dev/config/loki.yaml:/etc/loki/loki.yaml:ro
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/loki
+        target: /var/lib/loki
+      - ./.local-env/base/monitor/loki/loki.yaml:/etc/loki/loki.yaml:ro
     networks:
       - default
 
@@ -380,8 +383,10 @@ services:
     command: "-config.file /etc/promtail/promtail.yaml"
     restart: always
     volumes:
-      - ./.local-dev/config/promtail.yaml:/etc/promtail/promtail.yaml
-      - ./.local-dev/promtail:/var/run/promtail
+      - ./.local-env/compose/promtail.yaml:/etc/promtail/promtail.yaml
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/promtail
+        target: /var/run/promtail
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - default
@@ -397,8 +402,10 @@ services:
     expose:
       - 8428
     volumes:
-      - ./.local-dev/config/prometheus.yml:/etc/config/prometheus.yml:ro
-      - ./.local-dev/victoria-metrics:/data
+      - ./.local-env/compose/prometheus.yml:/etc/config/prometheus.yml:ro
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/victoria-metrics
+        target: /data
 
   cadvisor:
     image: ghcr.io/google/cadvisor:0.61
@@ -423,7 +430,7 @@ services:
       - --provider.name=docker
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./.local-dev/config/sablier.yaml:/etc/sablier/sablier.yaml
+      - ./.local-env/compose/sablier.yaml:/etc/sablier/sablier.yaml
 
   traefik:
     image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
@@ -455,7 +462,10 @@ services:
       - "9100:9100"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./.local-dev/traefik:/opt/neoshowcase/conf
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/traefik
+        target: /opt/neoshowcase/conf
+      - ./.local-env/compose/traefik-middlewares.yaml:/opt/neoshowcase/conf/middlewares.yaml:ro
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.traefik_dashboard.rule=Host(`traefik.local.trapti.tech`)"
