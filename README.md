@@ -16,9 +16,10 @@ Pick a local environment and run its startup command from the indicated director
 | --- | --- | --- |
 | Docker Compose | Repository root | `mise trust && mise run up` |
 | Kubernetes with k3d | `.local-env/` | `mise trust && mise run up` |
+| Kubernetes with Apple Container (macOS) | `.local-env/` | `mise trust && mise run apple-container:up`, then `mise run apple-container:forward` |
 
-- [`.local-env/`](./.local-env/README.md) contains reusable component configuration and common Kubernetes manifests in `base/`, Compose inputs in `compose/`, and Kubernetes-specific resources in `crd/`, and `k3d/`.
-- Compose and k3d use separate host data directories under `.local-env/volumes/`.
+- [`.local-env/`](./.local-env/README.md) contains reusable component configuration and common Kubernetes manifests in `base/`, Compose inputs in `compose/`, and Kubernetes-specific resources in `crd/`, `k3d/`, and `apple-container/`.
+- Compose and k3d use separate host data directories under `.local-env/volumes/`. Apple Container stores its data inside the cluster.
 
 See the [development guide](./docs/development.md) for prerequisites and what to edit.
 

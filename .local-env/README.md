@@ -10,6 +10,7 @@ which files to edit.
 | --- | --- | --- |
 | Compose | `mise run down` from the repository root | Host data stays in `.local-env/volumes/compose/`. |
 | k3d | `mise run down` from `.local-env/` | Local files stay in the configured host volume directory (by default `.local-env/volumes/k3d/`). Recreating the cluster creates new local-path PVCs, so files such as the old ssgen cache stay on disk without being reused. |
+| Apple Container | `mise run apple-container:down` from `.local-env/` | PVC data lives on the node and is deleted with the cluster. Export data you want to keep first. |
 
 ### Choosing the host volume directories
 
@@ -35,9 +36,45 @@ workloads. The Kubernetes apply workflow runs a fresh schema migration Job
 before applying the application workloads. A failed migration stops the update
 and leaves the Job available for ten minutes for debugging.
 
+## Apple Container
+
+Follow the [Apple Container startup steps](../docs/development.md#kubernetes-backend-apple-container).
+For mise versions without automatic macOS environment loading, use
+`mise -E macos run` for these tasks.
+The default cluster name is `ns-apple-container`. Set
+`APPLE_CONTAINER_CLUSTER_NAME` to use a different name.
+
+Run `mise run apple-container:forward` while using the
+[NeoShowcase dashboard](http://ns.local.trapti.tech/) or the
+[Traefik dashboard](http://traefik.local.trapti.tech/dashboard/). The task
+listens on all Mac IPv4 interfaces on ports 80 and 443. Stop it with Ctrl+C
+before switching to Compose or k3d, which use the same ports.
+Run `mise run apple-container:forward:ssh` separately for SSH on localhost port 2201.
+
+<details>
+<summary>Apple Container maintenance</summary>
+
+- The overlay uses node-local PVCs and an in-cluster registry for the single
+  node. mise pins kubectl 1.36.1 for the Kubernetes 1.35 API server in Apple
+  Container 1.7.1. Export data while the cluster is accessible if it needs to
+  survive recovery by cluster recreation.
+- `apple-container:cluster-up`, `apple-container:build`, and `apple-container:apply`
+  can be run separately.
+  `apple-container:build` publishes the `:local` tags after all images build successfully.
+  `apple-container:apply` uses the recorded image digests to roll out the workloads whose
+  images changed. New Pods resolve the fixed tags through the shared image store.
+  `apple-container:import` is an alias for `apple-container:build`. Avoid concurrent
+  `container build` commands because `apple-container:build` stops the shared host
+  builder on exit.
+- Only run trusted workloads. With `--shared-image-store`, privileged
+  workloads and workloads with node filesystem access can read private
+  images in the host image store.
+
+</details>
+
 ## Maintaining shared settings
 
-- Compose and k3d read their DB image references from
+- Compose, k3d, and Apple Container read their DB image references from
   `base/db/images.env` and use `base/ns-system/buildkitd.toml` for the application builder.
 - Compose and Kubernetes use Alloy to collect metrics and share
   `base/alloy/victoria-metrics.alloy` for remote writing. The scrape targets are

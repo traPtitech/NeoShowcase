@@ -1,0 +1,135 @@
+[env]
+APPLE_CONTAINER_CLUSTER_NAME = "{{ env.APPLE_CONTAINER_CLUSTER_NAME | default(value='ns-apple-container') }}"
+APPLE_CONTAINER_KUBECTL_VERSION = "1.36.1"
+
+[tasks."apple-container:cluster-up"]
+description = "Create an Apple Container cluster with a shared image store"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+clusters=$(container cluster list --quiet)
+if grep -Fxq -- "$APPLE_CONTAINER_CLUSTER_NAME" <<< "$clusters"; then
+  if ! mise exec "kubectl@$APPLE_CONTAINER_KUBECTL_VERSION" -- kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" --request-timeout=10s get --raw=/readyz > /dev/null; then
+    echo "Cluster $APPLE_CONTAINER_CLUSTER_NAME exists but is not ready. Check its status and kubeconfig before recreating it." >&2
+    exit 1
+  fi
+  echo "Cluster $APPLE_CONTAINER_CLUSTER_NAME already exists and is ready."
+else
+  container cluster create --name "$APPLE_CONTAINER_CLUSTER_NAME" --shared-image-store --cpus 4 --memory 8g
+fi
+'''
+
+[tasks."apple-container:down"]
+description = "Delete the Apple Container cluster"
+run = "container cluster delete --name \"$APPLE_CONTAINER_CLUSTER_NAME\""
+
+[tasks."apple-container:build"]
+description = "Build images in the Apple Container image store"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+cd "{{ config_root | dirname }}"
+build_dir="{{ config_root }}/.apple-container-build"
+image_versions=""
+targets=(ns-auth-dev ns-builder ns-controller ns-gateway ns-gitea-integration ns-migrate ns-ssgen)
+images=(ns-dashboard ns-sablier "${targets[@]}")
+staged_images=()
+for target in "${images[@]}"; do
+  staged_images+=("ghcr.io/traptitech/$target:local-build")
+done
+cleanup() {
+  status=$?
+  trap - EXIT
+  if [ -n "$image_versions" ]; then rm -f -- "$image_versions"; fi
+  if ! container image delete --force "${staged_images[@]}"; then
+    echo "Failed to remove the temporary Apple Container build tags." >&2
+    if [ "$status" -eq 0 ]; then status=1; fi
+  fi
+  if ! container builder stop; then
+    echo "Failed to stop the Apple Container builder." >&2
+    if [ "$status" -eq 0 ]; then status=1; fi
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+case $(uname -m) in
+  x86_64|amd64) arch=amd64 ;;
+  aarch64|arm64) arch=arm64 ;;
+  *) echo "unknown arch: $(uname -m)" >&2; exit 1 ;;
+esac
+container build --platform "linux/$arch" -t ghcr.io/traptitech/ns-dashboard:local-build ./dashboard
+container build --platform "linux/$arch" -t ghcr.io/traptitech/ns-sablier:local-build ./sablier
+for target in "${targets[@]}"; do
+  container build --platform "linux/$arch" \
+    --build-arg "APP_VERSION=$APP_VERSION" --build-arg "APP_REVISION=$APP_REVISION" \
+    --target "$target" -t "ghcr.io/traptitech/$target:local-build" .
+done
+
+mkdir -p "$build_dir"
+image_versions=$(mktemp "$build_dir/images.XXXXXX")
+for target in "${images[@]}"; do
+  image="ghcr.io/traptitech/$target"
+  digest=$(container image inspect "$image:local-build" | jq -er --arg arch "$arch" \
+    '.[0].variants[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest | strings')
+  jq -cn --arg key "$image:main" --arg value "$digest" '{key: $key, value: $value}'
+done | jq -se 'from_entries' > "$image_versions"
+
+# Keep the live tags during the build and block apply if publishing fails.
+rm -f -- "$build_dir/images.json"
+for target in "${images[@]}"; do
+  image="ghcr.io/traptitech/$target"
+  container image tag "$image:local-build" "$image:local"
+done
+mv -f -- "$image_versions" "$build_dir/images.json"
+image_versions=""
+'''
+
+[tasks."apple-container:import"]
+description = "Build images in the Apple Container image store (alias for apple-container:build)"
+run = { task = "apple-container:build" }
+
+[tasks."apple-container:apply"]
+description = "Apply manifests to the Apple Container cluster"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+if [ ! -f .apple-container-build/images.json ]; then
+  echo "Run apple-container:build before applying the Apple Container manifests." >&2
+  exit 1
+fi
+kubectl_bin=$(mise exec "kubectl@$APPLE_CONTAINER_KUBECTL_VERSION" -- mise which kubectl --tool="kubectl@$APPLE_CONTAINER_KUBECTL_VERSION")
+"$kubectl_bin" config get-contexts -o name | grep -Fx -- "$APPLE_CONTAINER_CLUSTER_NAME"
+"$kubectl_bin" --context "$APPLE_CONTAINER_CLUSTER_NAME" --request-timeout=10s get --raw=/readyz > /dev/null
+container exec "$APPLE_CONTAINER_CLUSTER_NAME" sh -ec '
+  mkdir -p /etc/containerd/certs.d/registry.local /etc/containerd/conf.d
+  printf "%s\n" "server = \"http://10.96.11.193\"" "[host.\"http://10.96.11.193\"]" "  capabilities = [\"pull\", \"resolve\"]" > /etc/containerd/certs.d/registry.local/hosts.toml
+  if ! grep -Fq "config_path = \"/etc/containerd/certs.d\"" /etc/containerd/conf.d/neoshowcase-registry.toml 2>/dev/null; then
+    printf "%s\n" "[plugins.\"io.containerd.cri.v1.images\".registry]" "  config_path = \"/etc/containerd/certs.d\"" > /etc/containerd/conf.d/neoshowcase-registry.toml
+    systemctl restart containerd
+  fi
+'
+# Always re-resolves the fixed tags through the shared image store.
+bash apply-kubernetes.sh "$kubectl_bin" "$APPLE_CONTAINER_CLUSTER_NAME" apple-container \
+  .apple-container-build/images.json local Always
+'''
+
+[tasks."apple-container:forward"]
+description = "Forward Apple Container cluster HTTP and HTTPS to the Mac"
+run = '''
+# Explicit loopback binds on these ports require privileges on macOS.
+exec mise exec "kubectl@$APPLE_CONTAINER_KUBECTL_VERSION" -- kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" \
+  -n traefik port-forward --address 0.0.0.0 service/traefik 80:web 443:web-secure
+'''
+
+[tasks."apple-container:forward:ssh"]
+description = "Forward the Apple Container cluster SSH service to localhost"
+run = '''
+exec mise exec "kubectl@$APPLE_CONTAINER_KUBECTL_VERSION" -- kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" \
+  -n ns-system port-forward service/ns-ssh 2201:2201
+'''
+
+[tasks."apple-container:up"]
+description = "Create an Apple Container cluster, build images and apply manifests"
+run = [{ task = "apple-container:cluster-up" }, { task = "apple-container:build" }, { task = "apple-container:apply" }]
