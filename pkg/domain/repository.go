@@ -10,9 +10,12 @@ import (
 type GetApplicationCondition struct {
 	IDIn         optional.Of[[]string]
 	RepositoryID optional.Of[string]
-	UserID       optional.Of[string]
-	DeployType   optional.Of[DeployType]
-	Running      optional.Of[bool]
+	GroupID      optional.Of[string]
+	// UserID matches the applications the user owns, as ApplicationOwnership judges without regard to admins:
+	// standalone applications the user is an owner of, and applications in the groups the user owns.
+	UserID     optional.Of[string]
+	DeployType optional.Of[DeployType]
+	Running    optional.Of[bool]
 }
 
 type UpdateApplicationArgs struct {
@@ -76,9 +79,44 @@ type ApplicationRepository interface {
 	// CreateApplication stores app together with its environment variables envs
 	// in one transaction; on failure, neither is stored.
 	CreateApplication(ctx context.Context, app *Application, envs []*Environment) error
+	// UpdateApplication applies args to the application in one transaction.
+	// args.OwnerIDs is for a standalone application: when the application is in a group,
+	// it fails with ErrorTypeFailedPrecondition and changes nothing.
 	UpdateApplication(ctx context.Context, id string, args *UpdateApplicationArgs) error
+	// SetApplicationGroup stores the group and the owners of app, as JoinGroup or LeaveGroup left them, in one transaction.
+	// fromGroupID is the group the caller found the application in; when the application is no longer there,
+	// it fails with ErrorTypeFailedPrecondition and changes nothing.
+	SetApplicationGroup(ctx context.Context, app *Application, fromGroupID optional.Of[string]) error
 	BulkUpdateState(ctx context.Context, states []*Container) error
 	DeleteApplication(ctx context.Context, id string) error
+}
+
+type GetApplicationGroupCondition struct {
+	IDIn   optional.Of[[]string]
+	UserID optional.Of[string]
+}
+
+type UpdateApplicationGroupArgs struct {
+	Name     optional.Of[string]
+	OwnerIDs optional.Of[[]string]
+}
+
+func (g *ApplicationGroup) Apply(args *UpdateApplicationGroupArgs) {
+	if args.Name.Valid {
+		g.Name = args.Name.V
+	}
+	if args.OwnerIDs.Valid {
+		g.OwnerIDs = args.OwnerIDs.V
+	}
+}
+
+type ApplicationGroupRepository interface {
+	GetApplicationGroups(ctx context.Context, cond GetApplicationGroupCondition) ([]*ApplicationGroup, error)
+	GetApplicationGroup(ctx context.Context, id string) (*ApplicationGroup, error)
+	CreateApplicationGroup(ctx context.Context, group *ApplicationGroup) error
+	UpdateApplicationGroup(ctx context.Context, id string, args *UpdateApplicationGroupArgs) error
+	// DeleteApplicationGroup deletes the group. The group must have no applications.
+	DeleteApplicationGroup(ctx context.Context, id string) error
 }
 
 type WebsiteRepository interface {

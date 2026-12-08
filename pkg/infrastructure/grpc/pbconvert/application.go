@@ -1,6 +1,8 @@
 package pbconvert
 
 import (
+	"time"
+
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/traPtitech/neoshowcase/pkg/domain"
@@ -8,12 +10,14 @@ import (
 	"github.com/traPtitech/neoshowcase/pkg/usecase/apiserver"
 	"github.com/traPtitech/neoshowcase/pkg/util/ds"
 	"github.com/traPtitech/neoshowcase/pkg/util/mapper"
+	"github.com/traPtitech/neoshowcase/pkg/util/optional"
 )
 
 var AppScopeMapper = mapper.MustNewValueMapper(map[pb.GetApplicationsRequest_Scope]apiserver.GetAppScopeType{
 	pb.GetApplicationsRequest_MINE:       apiserver.GetAppScopeMine,
 	pb.GetApplicationsRequest_ALL:        apiserver.GetAppScopeAll,
 	pb.GetApplicationsRequest_REPOSITORY: apiserver.GetAppScopeRepository,
+	pb.GetApplicationsRequest_GROUP:      apiserver.GetAppScopeGroup,
 })
 
 var DeployTypeMapper = mapper.MustNewValueMapper(map[domain.DeployType]pb.DeployType{
@@ -31,7 +35,9 @@ var ContainerStateMapper = mapper.MustNewValueMapper(map[domain.ContainerState]p
 	domain.ContainerStateUnknown:    pb.Application_UNKNOWN,
 })
 
-func ToPBApplication(app *domain.Application, latestBuild *domain.Build) *pb.Application {
+// ToPBApplication converts app, which is owned by ownerIDs: its own owners when it is standalone,
+// the owners of its group otherwise.
+func ToPBApplication(app *domain.Application, ownerIDs []string, latestBuild *domain.Build) *pb.Application {
 	pbApp := &pb.Application{
 		Id:               app.ID,
 		Name:             app.Name,
@@ -48,7 +54,10 @@ func ToPBApplication(app *domain.Application, latestBuild *domain.Build) *pb.App
 		Config:           ToPBApplicationConfig(app.Config),
 		Websites:         ds.Map(app.Websites, ToPBWebsite),
 		PortPublications: ds.Map(app.PortPublications, ToPBPortPublication),
-		OwnerIds:         app.OwnerIDs,
+		OwnerIds:         ownerIDs,
+	}
+	if app.GroupID.Valid {
+		pbApp.GroupId = &app.GroupID.V
 	}
 	if latestBuild != nil {
 		status := BuildStatusMapper.IntoMust(latestBuild.Status)
@@ -57,10 +66,13 @@ func ToPBApplication(app *domain.Application, latestBuild *domain.Build) *pb.App
 	return pbApp
 }
 
+// FromPBApplication converts app except its owner_ids, which are the owners of its group when it is in a group;
+// the result has no owners.
 func FromPBApplication(app *pb.Application) *domain.Application {
 	return &domain.Application{
 		ID:               app.Id,
 		Name:             app.Name,
+		GroupID:          optional.FromPtr(app.GroupId),
 		RepositoryID:     app.RepositoryId,
 		RefName:          app.RefName,
 		Commit:           app.Commit,
@@ -74,10 +86,18 @@ func FromPBApplication(app *pb.Application) *domain.Application {
 		Config:           FromPBApplicationConfig(app.Config),
 		Websites:         ds.Map(app.Websites, FromPBWebsite),
 		PortPublications: ds.Map(app.PortPublications, FromPBPortPublication),
-		OwnerIDs:         app.OwnerIds,
 	}
 }
 
-func FromPBUpdateOwners(req *pb.UpdateApplicationRequest_UpdateOwners) []string {
-	return req.OwnerIds
+// FromPBUpdateApplicationRequest returns the changes req makes to the application, updated at now.
+func FromPBUpdateApplicationRequest(req *pb.UpdateApplicationRequest, now time.Time) *domain.UpdateApplicationArgs {
+	return &domain.UpdateApplicationArgs{
+		Name:             optional.FromPtr(req.Name),
+		RefName:          optional.FromPtr(req.RefName),
+		UpdatedAt:        optional.From(now),
+		Config:           optional.FromNonZero(req.Config).Map(FromPBApplicationConfig),
+		Websites:         optional.FromNonZero(req.Websites).Map(FromPBUpdateWebsites),
+		PortPublications: optional.FromNonZero(req.PortPublications).Map(FromPBUpdatePorts),
+		OwnerIDs:         optional.FromNonZero(req.OwnerIds).Map(func(o *pb.UpdateApplicationRequest_UpdateOwners) []string { return o.OwnerIds }),
+	}
 }

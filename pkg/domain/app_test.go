@@ -6,6 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/traPtitech/neoshowcase/pkg/util/optional"
 )
 
 func TestApplicationConfig_Validate(t *testing.T) {
@@ -314,6 +316,33 @@ func TestApplication_SelfValidate(t *testing.T) {
 				Config:       runtimeValidConfig,
 				Websites:     nil,
 				OwnerIDs:     []string{},
+			},
+			wantErr: true,
+		},
+		{
+			name: "in a group without its own owners",
+			app: Application{
+				Name:         "test",
+				GroupID:      optional.From("group"),
+				RepositoryID: "abc",
+				RefName:      "master",
+				Commit:       EmptyCommit,
+				DeployType:   DeployTypeRuntime,
+				Config:       runtimeValidConfig,
+			},
+			wantErr: false,
+		},
+		{
+			name: "in a group with its own owners",
+			app: Application{
+				Name:         "test",
+				GroupID:      optional.From("group"),
+				RepositoryID: "abc",
+				RefName:      "master",
+				Commit:       EmptyCommit,
+				DeployType:   DeployTypeRuntime,
+				Config:       runtimeValidConfig,
+				OwnerIDs:     []string{"abc"},
 			},
 			wantErr: true,
 		},

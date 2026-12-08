@@ -1,10 +1,13 @@
 package repoconvert
 
 import (
+	"github.com/aarondl/null/v8"
+
 	"github.com/traPtitech/neoshowcase/pkg/domain"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/repository/models"
 	"github.com/traPtitech/neoshowcase/pkg/util/ds"
 	"github.com/traPtitech/neoshowcase/pkg/util/mapper"
+	"github.com/traPtitech/neoshowcase/pkg/util/optional"
 )
 
 var DeployTypeMapper = mapper.MustNewValueMapper(map[string]domain.DeployType{
@@ -26,6 +29,7 @@ func FromDomainApplication(app *domain.Application) *models.Application {
 	return &models.Application{
 		ID:               app.ID,
 		Name:             app.Name,
+		GroupID:          FromDomainGroupID(app.GroupID),
 		RepositoryID:     app.RepositoryID,
 		RefName:          app.RefName,
 		Commit:           app.Commit,
@@ -43,6 +47,7 @@ func ToDomainApplication(app *models.Application) *domain.Application {
 	return &domain.Application{
 		ID:               app.ID,
 		Name:             app.Name,
+		GroupID:          ToDomainGroupID(app.GroupID),
 		RepositoryID:     app.RepositoryID,
 		RefName:          app.RefName,
 		Commit:           app.Commit,
@@ -59,4 +64,12 @@ func ToDomainApplication(app *models.Application) *domain.Application {
 		PortPublications: ds.Map(app.R.PortPublications, ToDomainPortPublication),
 		OwnerIDs:         ds.Map(app.R.Users, func(user *models.User) string { return user.ID }),
 	}
+}
+
+func FromDomainGroupID(groupID optional.Of[string]) null.String {
+	return null.NewString(groupID.V, groupID.Valid)
+}
+
+func ToDomainGroupID(groupID null.String) optional.Of[string] {
+	return optional.FromPtr(groupID.Ptr())
 }

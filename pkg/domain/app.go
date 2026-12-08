@@ -10,6 +10,7 @@ import (
 	"github.com/samber/oops"
 
 	"github.com/traPtitech/neoshowcase/pkg/util/hash"
+	"github.com/traPtitech/neoshowcase/pkg/util/optional"
 )
 
 type ApplicationConfig struct {
@@ -86,8 +87,10 @@ const (
 var EmptyCommit = strings.Repeat("0", 40)
 
 type Application struct {
-	ID               string
-	Name             string
+	ID   string
+	Name string
+	// GroupID is the group the application belongs to, or none for a standalone application.
+	GroupID          optional.Of[string]
 	RepositoryID     string
 	RefName          string
 	Commit           string
@@ -102,7 +105,9 @@ type Application struct {
 	Config           ApplicationConfig
 	Websites         []*Website
 	PortPublications []*PortPublication
-	OwnerIDs         []string
+	// OwnerIDs are the owners of a standalone application.
+	// An application in a group has none; the owners of the group own it.
+	OwnerIDs []string
 }
 
 func (a *Application) SelfValidate() error {
@@ -128,17 +133,18 @@ func (a *Application) SelfValidate() error {
 			return oops.Wrapf(err, "invalid port publication")
 		}
 	}
-	if len(a.OwnerIDs) == 0 {
+	if a.GroupID.Valid && len(a.OwnerIDs) > 0 {
+		return oops.New("an application in a group cannot have its own owners")
+	}
+	if !a.GroupID.Valid && len(a.OwnerIDs) == 0 {
 		return oops.New("owner_ids cannot be empty")
 	}
 	return nil
 }
 
-func (a *Application) Validate(
-	existingApps []*Application,
-	domains AvailableDomainSlice,
-	ports AvailablePortSlice,
-) error {
+// Validate fails when the application is invalid on its own or uses a domain or a port the system does not offer.
+// Conflicts with other applications are checked by ValidateConflicts.
+func (a *Application) Validate(domains AvailableDomainSlice, ports AvailablePortSlice) error {
 	if err := a.SelfValidate(); err != nil {
 		return err
 	}
@@ -157,9 +163,12 @@ func (a *Application) Validate(
 			return oops.Errorf("port %d/%s not available", p.InternetPort, p.Protocol)
 		}
 	}
+	return nil
+}
 
-	// resource conflict check
-	// exclude self if contained
+// ValidateConflicts fails when a website or a port publication of the application conflicts with
+// those of existingApps, which may include the application itself.
+func (a *Application) ValidateConflicts(existingApps []*Application) error {
 	existingApps = lo.Filter(existingApps, func(app *Application, _ int) bool { return app.ID != a.ID })
 	if a.WebsiteConflicts(existingApps) {
 		return oops.New("website conflict")
@@ -169,10 +178,18 @@ func (a *Application) Validate(
 			return oops.Errorf("port %d/%s conflicts with existing port publication", p.InternetPort, p.Protocol)
 		}
 	}
-
 	return nil
 }
 
-func (a *Application) IsOwner(user *User) bool {
-	return user.Admin || lo.Contains(a.OwnerIDs, user.ID)
+// JoinGroup puts the application into the group of groupID.
+// The application drops its own owners, since the owners of the group own it.
+func (a *Application) JoinGroup(groupID string) {
+	a.GroupID = optional.From(groupID)
+	a.OwnerIDs = nil
+}
+
+// LeaveGroup makes the application standalone, owned by ownerIDs.
+func (a *Application) LeaveGroup(ownerIDs []string) {
+	a.GroupID = optional.None[string]()
+	a.OwnerIDs = ownerIDs
 }

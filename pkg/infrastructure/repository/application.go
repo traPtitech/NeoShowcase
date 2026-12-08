@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/aarondl/null/v8"
 	"github.com/aarondl/sqlboiler/v4/boil"
 	"github.com/aarondl/sqlboiler/v4/queries/qm"
 	"github.com/samber/lo"
@@ -14,6 +15,7 @@ import (
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/repository/models"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/repository/repoconvert"
 	"github.com/traPtitech/neoshowcase/pkg/util/ds"
+	"github.com/traPtitech/neoshowcase/pkg/util/optional"
 )
 
 type applicationRepository struct {
@@ -41,16 +43,11 @@ func (r *applicationRepository) GetApplications(ctx context.Context, cond domain
 	if cond.RepositoryID.Valid {
 		mods = append(mods, models.ApplicationWhere.RepositoryID.EQ(cond.RepositoryID.V))
 	}
+	if cond.GroupID.Valid {
+		mods = append(mods, models.ApplicationWhere.GroupID.EQ(null.StringFrom(cond.GroupID.V)))
+	}
 	if cond.UserID.Valid {
-		mods = append(mods,
-			qm.InnerJoin(fmt.Sprintf(
-				"%s ON %s.application_id = %s",
-				models.TableNames.ApplicationOwners,
-				models.TableNames.ApplicationOwners,
-				models.ApplicationTableColumns.ID,
-			)),
-			qm.Where(fmt.Sprintf("%s.user_id = ?", models.TableNames.ApplicationOwners), cond.UserID.V),
-		)
+		mods = append(mods, ownedBy(cond.UserID.V))
 	}
 	if cond.DeployType.Valid {
 		mods = append(mods, models.ApplicationWhere.DeployType.EQ(repoconvert.DeployTypeMapper.FromMust(cond.DeployType.V)))
@@ -64,6 +61,19 @@ func (r *applicationRepository) GetApplications(ctx context.Context, cond domain
 		return nil, oops.Wrapf(err, "getting applications")
 	}
 	return ds.Map(applications, repoconvert.ToDomainApplication), nil
+}
+
+// ownedBy matches the applications the user owns, as domain.ApplicationOwnership judges without regard to admins:
+// a standalone application is owned by its own owners, and an application in a group by the owners of the group.
+func ownedBy(userID string) qm.QueryMod {
+	return qm.Where(fmt.Sprintf(
+		"(%[1]s IS NULL AND EXISTS (SELECT 1 FROM %[3]s WHERE %[3]s.application_id = %[2]s AND %[3]s.user_id = ?))"+
+			" OR (%[1]s IS NOT NULL AND EXISTS (SELECT 1 FROM %[4]s WHERE %[4]s.group_id = %[1]s AND %[4]s.user_id = ?))",
+		models.ApplicationTableColumns.GroupID,
+		models.ApplicationTableColumns.ID,
+		models.TableNames.ApplicationOwners,
+		models.TableNames.ApplicationGroupOwners,
+	), userID, userID)
 }
 
 func (r *applicationRepository) getApplication(ctx context.Context, id string, forUpdate bool, ex boil.ContextExecutor) (*models.Application, error) {
@@ -124,7 +134,7 @@ func (r *applicationRepository) CreateApplication(ctx context.Context, app *doma
 		return err
 	}
 
-	err = r.setOwners(ctx, tx, ma, app.OwnerIDs)
+	err = setApplicationOwners(ctx, tx, ma, app.OwnerIDs)
 	if err != nil {
 		return err
 	}
@@ -153,6 +163,9 @@ func (r *applicationRepository) UpdateApplication(ctx context.Context, id string
 	app, err := r.getApplication(ctx, id, true, tx)
 	if err != nil {
 		return err
+	}
+	if args.OwnerIDs.Valid && app.GroupID.Valid {
+		return domain.NewError(domain.ErrorTypeFailedPrecondition, "owners of an application in a group are managed by the group", nil)
 	}
 
 	var cols []string
@@ -222,7 +235,7 @@ func (r *applicationRepository) UpdateApplication(ctx context.Context, id string
 		}
 	}
 	if args.OwnerIDs.Valid {
-		err = r.setOwners(ctx, tx, app, args.OwnerIDs.V)
+		err = setApplicationOwners(ctx, tx, app, args.OwnerIDs.V)
 		if err != nil {
 			return err
 		}
@@ -234,6 +247,30 @@ func (r *applicationRepository) UpdateApplication(ctx context.Context, id string
 	}
 
 	return err
+}
+
+func (r *applicationRepository) SetApplicationGroup(ctx context.Context, app *domain.Application, fromGroupID optional.Of[string]) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return oops.Wrapf(err, "starting transaction")
+	}
+	defer tx.Rollback()
+
+	ma, err := r.getApplication(ctx, app.ID, true, tx)
+	if err != nil {
+		return err
+	}
+	if repoconvert.ToDomainGroupID(ma.GroupID) != fromGroupID {
+		return domain.NewError(domain.ErrorTypeFailedPrecondition, "the application has moved to another group", nil)
+	}
+	if err = setApplicationGroup(ctx, tx, ma, app); err != nil {
+		return err
+	}
+
+	if err = tx.Commit(); err != nil {
+		return oops.Wrapf(err, "committing transaction")
+	}
+	return nil
 }
 
 func (r *applicationRepository) BulkUpdateState(ctx context.Context, states []*domain.Container) error {
@@ -328,7 +365,16 @@ func (r *applicationRepository) setPortPublications(ctx context.Context, ex boil
 	return nil
 }
 
-func (r *applicationRepository) setOwners(ctx context.Context, ex boil.ContextExecutor, app *models.Application, ownerIDs []string) error {
+// setApplicationGroup stores the group and the owners of app into ma.
+func setApplicationGroup(ctx context.Context, ex boil.ContextExecutor, ma *models.Application, app *domain.Application) error {
+	ma.GroupID = repoconvert.FromDomainGroupID(app.GroupID)
+	if _, err := ma.Update(ctx, ex, boil.Whitelist(models.ApplicationColumns.GroupID)); err != nil {
+		return oops.Wrapf(err, "updating application group")
+	}
+	return setApplicationOwners(ctx, ex, ma, app.OwnerIDs)
+}
+
+func setApplicationOwners(ctx context.Context, ex boil.ContextExecutor, app *models.Application, ownerIDs []string) error {
 	ownerIDs = lo.Uniq(ownerIDs)
 	users, err := models.Users(models.UserWhere.ID.IN(ownerIDs)).All(ctx, ex)
 	if err != nil {
