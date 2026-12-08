@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/docker/cli/cli/config/configfile"
@@ -14,6 +15,7 @@ import (
 	buildkit "github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/session"
 	"github.com/moby/buildkit/session/auth/authprovider"
+	"github.com/moby/buildkit/session/secrets/secretsprovider"
 	"github.com/moby/buildkit/util/progress/progressui"
 	"github.com/samber/lo"
 	"github.com/samber/oops"
@@ -21,7 +23,6 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/traPtitech/neoshowcase/pkg/domain"
-	"github.com/traPtitech/neoshowcase/pkg/util/ds"
 )
 
 const (
@@ -85,7 +86,7 @@ func createFile(filename string, content string) error {
 }
 
 func createScriptFile(filename string, script string) error {
-	return createFile(filename, "#!/bin/sh\nset -eux\n"+script)
+	return createFile(filename, "#!/bin/sh\nset -eu\n"+script)
 }
 
 func dockerignoreExists(dir string) bool {
@@ -134,6 +135,16 @@ func (s *ServiceImpl) solveDockerfile(
 		return oops.Wrapf(err, "creating dockerfile mount")
 	}
 
+	secretValues := make(map[string][]byte, len(env))
+	for key, value := range env {
+		secretValues[key] = []byte(value)
+	}
+	frontendAttrs := map[string]string{"filename": dockerfileName}
+	// Secret values do not participate in BuildKit's cache key.
+	if len(env) > 0 {
+		frontendAttrs["no-cache"] = ""
+	}
+
 	opts := buildkit.SolveOpt{
 		Exports: []buildkit.ExportEntry{{
 			Type: buildkit.ExporterImage,
@@ -149,14 +160,9 @@ func (s *ServiceImpl) solveDockerfile(
 			"context":    ctxMount,
 			"dockerfile": dockerfileMount,
 		},
-		Frontend: "dockerfile.v0",
-		FrontendAttrs: ds.MergeMap(
-			map[string]string{"filename": dockerfileName},
-			lo.MapEntries(env, func(k string, v string) (string, string) {
-				return "build-arg:" + k, v
-			}),
-		),
-		Session: s.authSessions(),
+		Frontend:      "dockerfile.v0",
+		FrontendAttrs: frontendAttrs,
+		Session:       append(s.authSessions(), secretsprovider.FromMap(secretValues)),
 	}
 
 	_, err = s.buildkit.Solve(ctx, nil, opts, ch)
@@ -164,6 +170,19 @@ func (s *ServiceImpl) solveDockerfile(
 	channelClosed = true
 
 	return err
+}
+
+func writeBuildCommand(dockerfile *strings.Builder, env map[string]string) {
+	keys := make([]string, 0, len(env))
+	for key := range env {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	dockerfile.WriteString("RUN")
+	for _, key := range keys {
+		fmt.Fprintf(dockerfile, " --mount=type=secret,id=%s,env=%s,required=true", key, key)
+	}
+	fmt.Fprintf(dockerfile, " ./%s\n", buildScriptName)
 }
 
 func (s *ServiceImpl) buildRuntimeCmd(
@@ -190,11 +209,6 @@ func (s *ServiceImpl) buildRuntimeCmd(
 		fmt.Fprintf(&dockerfile, "FROM %v\n", bc.BaseImage)
 	}
 
-	for key := range st.appEnv() {
-		fmt.Fprintf(&dockerfile, "ARG %v\n", key)
-		fmt.Fprintf(&dockerfile, "ENV %v=$%v\n", key, key)
-	}
-
 	dockerfile.WriteString("WORKDIR /srv\n")
 	dockerfile.WriteString("COPY . .\n")
 	if dockerignoreExists {
@@ -206,7 +220,7 @@ func (s *ServiceImpl) buildRuntimeCmd(
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(&dockerfile, "RUN ./%v\n", buildScriptName)
+		writeBuildCommand(&dockerfile, st.appEnv())
 		fmt.Fprintf(&dockerfile, "RUN rm ./%v\n", buildScriptName)
 	}
 
@@ -267,11 +281,6 @@ func (s *ServiceImpl) buildStaticCmd(
 	fmt.Fprintf(&dockerfile, "FROM %s\n",
 		lo.Ternary(bc.BaseImage == "", "scratch", bc.BaseImage))
 
-	for key := range st.appEnv() {
-		fmt.Fprintf(&dockerfile, "ARG %v\n", key)
-		fmt.Fprintf(&dockerfile, "ENV %v=$%v\n", key, key)
-	}
-
 	dockerfile.WriteString("WORKDIR /srv\n")
 	dockerfile.WriteString("COPY . .\n")
 	if dockerignoreExists {
@@ -283,7 +292,7 @@ func (s *ServiceImpl) buildStaticCmd(
 		if err != nil {
 			return err
 		}
-		dockerfile.WriteString("RUN ./" + buildScriptName + "\n")
+		writeBuildCommand(&dockerfile, st.appEnv())
 		dockerfile.WriteString("RUN rm ./" + buildScriptName + "\n")
 	}
 
