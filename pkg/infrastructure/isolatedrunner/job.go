@@ -1,6 +1,7 @@
 package isolatedrunner
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"regexp"
@@ -47,8 +48,29 @@ func ValidateJob(job builder.IsolatedJob) error {
 		if len(step.Cmd) == 0 {
 			return oops.Errorf("step %s has no command", step.Name)
 		}
+		for name, resolve := range step.DeferredSecretEnv {
+			if _, exists := step.SecretEnv[name]; exists || resolve == nil {
+				return oops.Errorf("step %s has an invalid deferred secret for %s", step.Name, name)
+			}
+		}
 	}
 	return nil
+}
+
+// ResolveSecretEnv obtains credentials before starting their step.
+func ResolveSecretEnv(ctx context.Context, step builder.IsolatedStep) (map[string]string, error) {
+	if len(step.DeferredSecretEnv) == 0 {
+		return nil, nil
+	}
+	env := make(map[string]string, len(step.DeferredSecretEnv))
+	for name, resolve := range step.DeferredSecretEnv {
+		value, err := resolve(ctx)
+		if err != nil {
+			return nil, oops.Wrapf(err, "preparing secret environment for step %s", step.Name)
+		}
+		env[name] = value
+	}
+	return env, nil
 }
 
 // ReceiveScript returns a shell script, run as root, that extracts the input tar from stdin at /

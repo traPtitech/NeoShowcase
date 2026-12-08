@@ -12,6 +12,7 @@ import (
 	"github.com/samber/oops"
 
 	"github.com/traPtitech/neoshowcase/pkg/domain/builder"
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/registry"
 	"github.com/traPtitech/neoshowcase/pkg/util/tarfs"
 )
 
@@ -55,8 +56,12 @@ func registryAuth(registry builder.RegistryConfig) (string, bool) {
 		return "", false
 	}
 	basic := base64.StdEncoding.EncodeToString([]byte(registry.Username + ":" + registry.Password))
-	b, _ := json.Marshal(map[string]string{registry.Addr: "Basic " + basic})
-	return string(b), true
+	return registryAuthJSON(registry.Addr, "Basic "+basic), true
+}
+
+func registryAuthJSON(addr, authorization string) string {
+	b, _ := json.Marshal(map[string]string{addr: authorization})
+	return string(b)
 }
 
 // inputStream is a tar stream written by a goroutine while it is read.
@@ -136,6 +141,11 @@ func (b *backend) Pack(
 	env map[string]string,
 	logWriter io.Writer,
 ) (path string, err error) {
+	robot := b.config.HarborRobot
+	if robot.Enabled && (robot.Username == "" || robot.Password == "") {
+		return "", oops.New("components.builder.buildpack.harborRobot requires both username and password")
+	}
+
 	in, err := input(repoDir, env)
 	if err != nil {
 		return "", err
@@ -149,11 +159,6 @@ func (b *backend) Pack(
 	if imageConfig.Registry.Scheme == "http" {
 		lifecycleEnv["CNB_INSECURE_REGISTRIES"] = imageConfig.Registry.Addr
 	}
-	exportSecretEnv := map[string]string{}
-	if auth, ok := registryAuth(imageConfig.Registry); ok {
-		exportSecretEnv["CNB_REGISTRY_AUTH"] = auth
-	}
-
 	dirArgs := []string{"-app=" + appDir, "-layers=" + layersDir, "-platform=" + platformDir}
 	// The analyzer runs only in the export step, which runs no user code and is the only step given the credentials.
 	// The image references it resolves (the run image and the previous image) are written outside the shared directories
@@ -161,6 +166,25 @@ func (b *backend) Pack(
 	// The image name is passed as $0 so that it is not interpreted by the shell.
 	exportScript := `/cnb/lifecycle/analyzer -layers=` + layersDir + ` -analyzed=` + exportAnalyzedPath + ` -skip-layers "$0" && ` +
 		`exec /cnb/lifecycle/exporter -app=` + appDir + ` -layers=` + layersDir + ` -analyzed=` + exportAnalyzedPath + ` "$0"`
+	export := builder.IsolatedStep{
+		Name: "export", Cmd: []string{"sh", "-c", exportScript, imageDest}, WorkDir: appDir, Env: lifecycleEnv,
+	}
+	if robot.Enabled {
+		robotRegistry := imageConfig.Registry
+		robotRegistry.Username = robot.Username
+		robotRegistry.Password = robot.Password
+		export.DeferredSecretEnv = map[string]func(context.Context) (string, error){
+			"CNB_REGISTRY_AUTH": func(ctx context.Context) (string, error) {
+				token, err := registry.HarborPushToken(ctx, robotRegistry, imageDest)
+				if err != nil {
+					return "", err
+				}
+				return registryAuthJSON(robotRegistry.Addr, "Bearer "+token), nil
+			},
+		}
+	} else if auth, ok := registryAuth(imageConfig.Registry); ok {
+		export.SecretEnv = map[string]string{"CNB_REGISTRY_AUTH": auth}
+	}
 
 	job := builder.IsolatedJob{
 		ID:     buildID,
@@ -171,7 +195,7 @@ func (b *backend) Pack(
 		Steps: []builder.IsolatedStep{
 			{Name: "detect", Cmd: append([]string{"/cnb/lifecycle/detector"}, dirArgs...), WorkDir: appDir, Env: lifecycleEnv},
 			{Name: "build", Cmd: append([]string{"/cnb/lifecycle/builder"}, dirArgs...), WorkDir: appDir, Env: lifecycleEnv},
-			{Name: "export", Cmd: []string{"sh", "-c", exportScript, imageDest}, WorkDir: appDir, Env: lifecycleEnv, SecretEnv: exportSecretEnv},
+			export,
 		},
 	}
 	if err := b.runner.Run(ctx, job, logWriter); err != nil {

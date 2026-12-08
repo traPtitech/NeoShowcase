@@ -89,6 +89,7 @@ func provideBuildpackConfig(c Config) buildpack.Config {
 		Image:       cc.Image,
 		RunAs:       cc.RunAs,
 		PlatformAPI: cc.PlatformAPI,
+		HarborRobot: cc.HarborRobot,
 	}
 }
 

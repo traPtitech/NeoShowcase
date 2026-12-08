@@ -64,13 +64,14 @@ type BuilderConfig struct {
 
 type BuildpackConfig struct {
 	// Runtime selects where each build runs: "k8s" (a pod per build) or "docker" (containers per build). It is required.
-	Runtime         string              `mapstructure:"runtime" yaml:"runtime"`
-	Image           string              `mapstructure:"image" yaml:"image"`
-	ImagePullPolicy string              `mapstructure:"imagePullPolicy" yaml:"imagePullPolicy"`
-	RunAs           builder.UIDGID      `mapstructure:"runAs" yaml:"runAs"`
-	PlatformAPI     string              `mapstructure:"platformAPI" yaml:"platformAPI"`
-	K8s             k8srunner.Config    `mapstructure:"k8s" yaml:"k8s"`
-	Docker          dockerrunner.Config `mapstructure:"docker" yaml:"docker"`
+	Runtime         string                `mapstructure:"runtime" yaml:"runtime"`
+	Image           string                `mapstructure:"image" yaml:"image"`
+	ImagePullPolicy string                `mapstructure:"imagePullPolicy" yaml:"imagePullPolicy"`
+	RunAs           builder.UIDGID        `mapstructure:"runAs" yaml:"runAs"`
+	PlatformAPI     string                `mapstructure:"platformAPI" yaml:"platformAPI"`
+	HarborRobot     buildpack.HarborRobot `mapstructure:"harborRobot" yaml:"harborRobot"`
+	K8s             k8srunner.Config      `mapstructure:"k8s" yaml:"k8s"`
+	Docker          dockerrunner.Config   `mapstructure:"docker" yaml:"docker"`
 }
 
 type ControllerConfig struct {
@@ -175,6 +176,9 @@ func init() {
 	viper.SetDefault("components.builder.buildpack.runAs.uid", buildpack.DefaultRunAs.UID)
 	viper.SetDefault("components.builder.buildpack.runAs.gid", buildpack.DefaultRunAs.GID)
 	viper.SetDefault("components.builder.buildpack.platformAPI", "0.11")
+	viper.SetDefault("components.builder.buildpack.harborRobot.enabled", false)
+	viper.SetDefault("components.builder.buildpack.harborRobot.username", "")
+	viper.SetDefault("components.builder.buildpack.harborRobot.password", "")
 	viper.SetDefault("components.builder.buildpack.docker.network", "")
 
 	viper.SetDefault("components.builder.controller.url", "http://ns-controller:10001")
