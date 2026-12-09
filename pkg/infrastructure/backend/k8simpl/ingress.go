@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	certmanagerv1 "github.com/cert-manager/cert-manager/pkg/apis/certmanager/v1"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/traPtitech/neoshowcase/pkg/domain"
 	"github.com/traPtitech/neoshowcase/pkg/domain/web"
+	"github.com/traPtitech/neoshowcase/pkg/util/ds"
 )
 
 func (b *Backend) stripMiddleware(app *domain.Application, website *domain.Website) *traefikv1alpha1.Middleware {
@@ -134,22 +136,14 @@ func (b *Backend) ingressRoute(
 		entrypoints = append(entrypoints, web.TraefikHTTPEntrypoint)
 	}
 
-	var middlewareRefs []traefikv1alpha1.MiddlewareRef
 	authConfig := b.targetAuth(website.FQDN)
-	if authConfig != nil {
-		switch website.Authentication {
-		case domain.AuthenticationTypeSoft:
-			for _, mw := range authConfig.Soft {
-				middlewareRefs = append(middlewareRefs, mw.toRef())
-			}
-		case domain.AuthenticationTypeHard:
-			for _, mw := range authConfig.Hard {
-				middlewareRefs = append(middlewareRefs, mw.toRef())
-			}
-		}
-	} else if website.Authentication != domain.AuthenticationTypeOff {
+	if authConfig == nil && website.Authentication != domain.AuthenticationTypeOff {
 		slog.WarnContext(context.Background(), "auth config not available", "fqdn", website.FQDN)
 	}
+	authRefs := authMiddlewareRefs(authConfig, website.Authentication)
+	middlewareRefs := slices.Clone(authRefs)
+	// The callback route takes the middlewares of the website except StripPrefix, which does not apply to /_oauth.
+	callbackMiddlewareRefs := slices.Clone(authRefs)
 
 	var rule string
 	var middlewares []*traefikv1alpha1.Middleware
@@ -167,11 +161,25 @@ func (b *Backend) ingressRoute(
 		middleware := b.sablierMiddleware(app)
 		middlewares = append(middlewares, middleware)
 		middlewareRefs = append(middlewareRefs, traefikv1alpha1.MiddlewareRef{Name: middleware.Name})
+		callbackMiddlewareRefs = append(callbackMiddlewareRefs, traefikv1alpha1.MiddlewareRef{Name: middleware.Name})
 	}
-	var rulePriority int
-	{
-		priorityOffset := b.config.Routing.Traefik.PriorityOffset
-		rulePriority = len(rule) + priorityOffset
+	priorityOffset := b.config.Routing.Traefik.PriorityOffset
+	routes := []traefikv1alpha1.Route{{
+		Match:       rule,
+		Priority:    len(rule) + priorityOffset,
+		Kind:        "Rule",
+		Services:    serviceRefs,
+		Middlewares: middlewareRefs,
+	}}
+	if len(authRefs) > 0 {
+		callbackRule, callbackPriority := web.ForwardAuthCallbackRouting(website.FQDN, website.Authentication == domain.AuthenticationTypeSoft)
+		routes = append(routes, traefikv1alpha1.Route{
+			Match:       callbackRule,
+			Priority:    callbackPriority + priorityOffset,
+			Kind:        "Rule",
+			Services:    serviceRefs,
+			Middlewares: callbackMiddlewareRefs,
+		})
 	}
 
 	var tls *traefikv1alpha1.TLS
@@ -202,18 +210,25 @@ func (b *Backend) ingressRoute(
 		},
 		Spec: traefikv1alpha1.IngressRouteSpec{
 			EntryPoints: entrypoints,
-			Routes: []traefikv1alpha1.Route{{
-				Match:       rule,
-				Priority:    rulePriority,
-				Kind:        "Rule",
-				Services:    serviceRefs,
-				Middlewares: middlewareRefs,
-			}},
-			TLS: tls,
+			Routes:      routes,
+			TLS:         tls,
 		},
 	}
 
 	return ingressRoute, middlewares
+}
+
+func authMiddlewareRefs(authConfig *domainAuthConf, authentication domain.AuthenticationType) []traefikv1alpha1.MiddlewareRef {
+	if authConfig == nil {
+		return nil
+	}
+	switch authentication {
+	case domain.AuthenticationTypeSoft:
+		return ds.Map(authConfig.Soft, func(mw middleware) traefikv1alpha1.MiddlewareRef { return mw.toRef() })
+	case domain.AuthenticationTypeHard:
+		return ds.Map(authConfig.Hard, func(mw middleware) traefikv1alpha1.MiddlewareRef { return mw.toRef() })
+	}
+	return nil
 }
 
 func (b *Backend) TLSTargetDomain(website *domain.Website) (host string, ok bool) {

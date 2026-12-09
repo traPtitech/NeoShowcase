@@ -21,11 +21,15 @@ func newSSConfigBuilder() *ssConfigBuilder {
 }
 
 func (b *ssConfigBuilder) addStaticSite(backend *Backend, site *domain.StaticSite) {
-	router, newMiddlewares := backend.routerBase(site.Application, site.Website, traefikSSServiceName)
+	router, callbackRouter, newMiddlewares := backend.routerBase(site.Application, site.Website, traefikSSServiceName)
 	maps.Copy(b.middlewares, newMiddlewares)
 
 	middlewareName := ssHeaderMiddlewareName(site)
 	router["middlewares"] = append(router["middlewares"].([]string), middlewareName)
+	if callbackRouter != nil {
+		callbackRouter["middlewares"] = append(callbackRouter["middlewares"].([]string), middlewareName)
+		b.routers[callbackRouterName(site.Website)] = callbackRouter
+	}
 	b.middlewares[middlewareName] = m{
 		"headers": m{
 			"customRequestHeaders": m{

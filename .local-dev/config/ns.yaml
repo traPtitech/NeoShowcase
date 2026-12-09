@@ -31,18 +31,18 @@ components:
     buildkit:
       address: unix:///run/buildkit/buildkitd.sock
     buildpack:
-      helper:
-        address: http://buildpack:1235
-        listenPort: 1235
-      remoteDir: /workspace
+      runtime: docker
       platformAPI: '0.11'
+      docker:
+        network: neoshowcase_default
     controller:
-      url: http://ns-controller:10000
+      url: http://ns-controller:10001
     priority: 0
     stepTimeout: '1h'
 
   controller:
     port: 10000
+    builderPort: 10001
     token: 'my-super-secret-token'
     mode: docker
     docker:
