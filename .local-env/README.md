@@ -28,6 +28,13 @@ Preserve ownership and permissions. Recreate the k3d cluster if its node still
 mounts the old directory. Once you have verified the migrated data, remove
 the backup manually when you no longer need it.
 
+## Kubernetes updates
+
+k3d uses the image IDs of the builds imported into its node to update changed
+workloads. The Kubernetes apply workflow runs a fresh schema migration Job
+before applying the application workloads. A failed migration stops the update
+and leaves the Job available for ten minutes for debugging.
+
 ## Maintaining shared settings
 
 - Compose and k3d read their DB image references from

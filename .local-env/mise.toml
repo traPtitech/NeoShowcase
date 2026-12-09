@@ -1,3 +1,7 @@
+[tools]
+jq = "1.8.1"
+yq = "4.53.3"
+
 [env]
 CLUSTER_NAME = "ns-dev"
 KUBE_CONTEXT = "k3d-{{ env.CLUSTER_NAME }}"
@@ -87,15 +91,22 @@ run = "kubectl config get-contexts -o name | grep -Fx -- \"$KUBE_CONTEXT\""
 [tasks.import]
 description = "Build and import images into k3d"
 depends = ["build"]
-run = """
+run = '''
 #!/usr/bin/env bash
+set -euo pipefail
 images=(
   ns-dashboard ns-sablier ns-auth-dev ns-builder
   ns-controller ns-gateway ns-gitea-integration
   ns-migrate ns-ssgen
 )
-k3d image import --cluster "$CLUSTER_NAME" $(printf "ghcr.io/traptitech/%s:main " "${images[@]}")
-"""
+refs=()
+for image in "${images[@]}"; do
+  refs+=("ghcr.io/traptitech/$image:main")
+done
+# k3d's --all-platforms import fails on Docker archives containing only the node's platform.
+docker image save "${refs[@]}" |
+  docker exec -i "k3d-$CLUSTER_NAME-server-0" ctr -n k8s.io images import -
+'''
 
 [tasks.apply]
 description = "Apply manifests to k3d cluster (Helm enabled)"
@@ -104,10 +115,12 @@ run = """
 #!/usr/bin/env bash
 set -euo pipefail
 
-kubectl --context "$KUBE_CONTEXT" apply -f base/namespaces.yaml
-
-kustomize build crd | kubectl --context "$KUBE_CONTEXT" apply -f -
-kustomize build --enable-helm --load-restrictor LoadRestrictionsNone k3d | kubectl --context "$KUBE_CONTEXT" apply -f -
+image_versions=$(mktemp)
+trap 'rm -f -- "$image_versions"' EXIT
+# Read the node's image IDs so apply uses the imported images, even if Docker has since rebuilt them.
+docker exec "k3d-$CLUSTER_NAME-server-0" crictl images -o json |
+  jq -e '[.images[] | .id as $id | .repoTags[]? | {key: ., value: $id}] | from_entries' > "$image_versions"
+bash apply-kubernetes.sh kubectl "$KUBE_CONTEXT" k3d "$image_versions" main Never
 
 kubectl --context "$KUBE_CONTEXT" rollout restart deployment/coredns -n kube-system
 """
