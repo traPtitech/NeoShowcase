@@ -39,6 +39,9 @@ and leaves the Job available for ten minutes for debugging.
 
 - Compose and k3d read their DB image references from
   `base/db/images.env` and use `base/ns-system/buildkitd.toml` for the application builder.
+- Compose and Kubernetes use Alloy to collect metrics and share
+  `base/alloy/victoria-metrics.alloy` for remote writing. The scrape targets are
+  configured in `compose/metrics.alloy` and `base/alloy/metrics.alloy`.
 - When enabling Loki or Gitea for k3d, enable its storage component in the
   [k3d overlay](k3d/kustomization.yaml).
 - If an editor replaces `compose/traefik-middlewares.yaml` on disk, run

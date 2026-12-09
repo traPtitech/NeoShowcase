@@ -1,0 +1,24 @@
+alloy:
+  configMap:
+    create: false
+    name: alloy-metrics-config
+    # Pass the mounted directory to Alloy so it loads both .alloy files.
+    key: "."
+  extraEnv:
+    - name: VICTORIA_METRICS_URL
+      value: http://victoria-metrics.monitor.svc.cluster.local:8428
+
+controller:
+  type: deployment
+  # Only one replica should scrape the cluster, including during updates.
+  updateStrategy:
+    type: Recreate
+
+rbac:
+  rules:
+    - apiGroups: [""]
+      resources: ["nodes", "pods"]
+      verbs: ["list", "watch"]
+    - apiGroups: [""]
+      resources: ["nodes/proxy"]
+      verbs: ["get"]

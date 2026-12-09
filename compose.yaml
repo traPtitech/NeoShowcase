@@ -391,18 +391,25 @@ services:
     networks:
       - default
 
+  alloy-metrics:
+    image: grafana/alloy:v1.22.0
+    restart: always
+    command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/metrics"]
+    environment:
+      VICTORIA_METRICS_URL: http://victoria-metrics:8428
+    volumes:
+      - ./.local-env/compose/metrics.alloy:/etc/alloy/metrics/metrics.alloy:ro
+      - ./.local-env/base/alloy/victoria-metrics.alloy:/etc/alloy/metrics/victoria-metrics.alloy:ro
+
   victoria-metrics:
     image: victoriametrics/victoria-metrics:v1.157.0
     command:
-      - --promscrape.config=/etc/config/prometheus.yml
-      - --promscrape.maxScrapeSize=256MB
       - --maxLabelsPerTimeseries=128
       - --storageDataPath=/data
       - --retentionPeriod=7d
     expose:
       - 8428
     volumes:
-      - ./.local-env/compose/prometheus.yml:/etc/config/prometheus.yml:ro
       - <<: *dev-volume
         source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/victoria-metrics
         target: /data

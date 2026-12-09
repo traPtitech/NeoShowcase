@@ -16,12 +16,8 @@ spec:
         app: victoria-metrics
     spec:
       enableServiceLinks: false
-      serviceAccountName: victoria-metrics
 
       volumes:
-        - name: config
-          configMap:
-            name: prometheus-config
         - name: data
           persistentVolumeClaim:
             claimName: victoria-metrics-data
@@ -31,8 +27,6 @@ spec:
           image: victoriametrics/victoria-metrics:v1.102.1
           imagePullPolicy: IfNotPresent
           args:
-            - --promscrape.config=/etc/config/prometheus.yml
-            - --promscrape.maxScrapeSize=256MB
             - --maxLabelsPerTimeseries=128
             - --storageDataPath=/data
             - --retentionPeriod=7d
@@ -40,7 +34,5 @@ spec:
             - name: http
               containerPort: 8428
           volumeMounts:
-            - name: config
-              mountPath: /etc/config
             - name: data
               mountPath: /data

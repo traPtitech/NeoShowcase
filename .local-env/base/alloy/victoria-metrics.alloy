@@ -1,0 +1,5 @@
+prometheus.remote_write "victoria_metrics" {
+  endpoint {
+    url = sys.env("VICTORIA_METRICS_URL") + "/api/v1/write"
+  }
+}

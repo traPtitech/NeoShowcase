@@ -123,6 +123,8 @@ docker exec "k3d-$CLUSTER_NAME-server-0" crictl images -o json |
 bash apply-kubernetes.sh kubectl "$KUBE_CONTEXT" k3d "$image_versions" main Never
 
 kubectl --context "$KUBE_CONTEXT" rollout restart deployment/coredns -n kube-system
+# apply leaves resources from the previous VictoriaMetrics scraper in existing clusters.
+kubectl --context "$KUBE_CONTEXT" delete clusterrolebinding/victoria-metrics clusterrole/victoria-metrics --ignore-not-found
 """
 
 # ---- All-in-one commands ----

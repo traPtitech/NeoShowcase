@@ -1,5 +1,11 @@
 namespace: alloy
 
+configMapGenerator:
+  - name: alloy-metrics-config
+    files:
+      - metrics.alloy
+      - victoria-metrics.alloy
+
 helmCharts:
   - repo: https://grafana.github.io/helm-charts
     name: alloy
@@ -8,3 +14,9 @@ helmCharts:
     namespace: alloy
     releaseName: alloy-ds
     valuesFile: values-ds.yaml
+  - repo: https://grafana.github.io/helm-charts
+    name: alloy
+    version: "1.16.0"
+    namespace: alloy
+    releaseName: alloy-metrics
+    valuesFile: values-metrics.yaml
