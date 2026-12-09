@@ -74,8 +74,10 @@ Run `mise run apple-container:forward:ssh` separately for SSH on localhost port 
 
 ## Maintaining shared settings
 
-- Compose, k3d, and Apple Container read their DB image references from
-  `base/db/images.env` and use `base/ns-system/buildkitd.toml` for the application builder.
+- Renovate updates the MariaDB and MongoDB image tags and digests in
+  `base/db/images.env`. Compose, k3d, and Apple Container all read their DB image
+  references from this file. They also share `base/ns-system/buildkitd.toml`
+  for the application builder.
 - Compose and Kubernetes use Alloy to collect metrics and share
   `base/alloy/victoria-metrics.alloy` for remote writing. The scrape targets are
   configured in `compose/metrics.alloy` and `base/alloy/metrics.alloy`.

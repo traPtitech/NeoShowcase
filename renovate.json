@@ -3,6 +3,9 @@
   "extends": [
     "config:recommended"
   ],
+  "kubernetes": {
+    "managerFilePatterns": ["/^\\.local-env\\/(?:apple-container|base|crd|k3d)\\/.+\\.ya?ml$/"]
+  },
   "packageRules": [
     {
       "matchManagers": ["npm"],
@@ -62,6 +65,15 @@
     }
   ],
   "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update the DB images shared by the local Compose and Kubernetes environments.",
+      "managerFilePatterns": [".local-env/base/db/images.env"],
+      "matchStrings": [
+        "(?:^|\\r?\\n)NS_DEV_[A-Z_]+_IMAGE=(?<depName>[^@\\s]+):(?<currentValue>[^@:\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
+      ],
+      "datasourceTemplate": "docker"
+    },
     {
       "customType": "regex",
       "description": "The traefik sablier plugin is pinned in a CLI argument, which no built-in manager detects.",
