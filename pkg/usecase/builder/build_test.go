@@ -145,9 +145,6 @@ func runBuild(t *testing.T, s *ServiceImpl, fixture string, bc domain.BuildConfi
 	if st.deployType() == domain.DeployTypeRuntime {
 		_, err := s.fetchImageSize(context.Background(), st)
 		require.NoError(t, err, "built image should be pushed to the registry")
-		if len(env) > 0 {
-			assertImageHasNoSecrets(t, s, app, build, env)
-		}
 		t.Cleanup(func() {
 			_ = s.regclient.DeleteImage(context.Background(), s.imageConfig.ImageName(app.ID), s.imageTag(build))
 		})
@@ -417,16 +414,19 @@ func TestBuild_RuntimeCmd(t *testing.T) {
 
 func TestBuild_RuntimeCmd_Secrets(t *testing.T) {
 	s := prepareService(t)
-	runBuild(t, s, "secrets", &domain.BuildConfigRuntimeCmd{
+	env := map[string]string{"BUILD_SECRET": "space ' quote $ literal", "EMPTY_SECRET": ""}
+	st := runBuild(t, s, "secrets", &domain.BuildConfigRuntimeCmd{
 		BaseImage: firstBaseImage(t, "secrets"),
 		BuildCmd:  `test "$(printf %s "$BUILD_SECRET" | base64)" = "c3BhY2UgJyBxdW90ZSAkIGxpdGVyYWw=" && test "${EMPTY_SECRET+x}" = x && test -z "$EMPTY_SECRET"`,
-	}, map[string]string{"BUILD_SECRET": "space ' quote $ literal", "EMPTY_SECRET": ""})
+	}, env)
+	assertImageHasNoSecrets(t, s, st.app, st.build, env)
 }
 
 func TestBuild_RuntimeDockerfile_Secrets(t *testing.T) {
 	s := prepareService(t)
-	runBuild(t, s, "secrets", &domain.BuildConfigRuntimeDockerfile{DockerfileName: "Dockerfile"},
-		map[string]string{"BUILD_SECRET": "test-secret-value"})
+	env := map[string]string{"BUILD_SECRET": "test-secret-value"}
+	st := runBuild(t, s, "secrets", &domain.BuildConfigRuntimeDockerfile{DockerfileName: "Dockerfile"}, env)
+	assertImageHasNoSecrets(t, s, st.app, st.build, env)
 }
 
 func TestBuild_StaticCmd_Secrets(t *testing.T) {
