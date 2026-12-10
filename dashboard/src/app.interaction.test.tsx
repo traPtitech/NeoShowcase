@@ -230,6 +230,22 @@ describe('interactions', () => {
     })
   })
 
+  it('app page: "Refresh Commit" can be pressed again after a failure', async () => {
+    await scenario(
+      'refresh commit failure',
+      '/apps/app-runtime',
+      async (ctx) => {
+        await waitForText(ctx, 'Branch Resolution')
+        click(ctx, buttonContaining(ctx, 'Refresh Commit'))
+        await waitForText(ctx, 'コミットの更新に失敗しました')
+        await settle(ctx, () => expect(buttonContaining(ctx, 'Refresh Commit')).toHaveProperty('disabled', false))
+        click(ctx, buttonContaining(ctx, 'Refresh Commit'))
+        await settle(ctx, () => expect(ctx.backend.requestsTo('refreshRepository')).toHaveLength(2))
+      },
+      { setup: (b) => b.failMethod('refreshRepository', 'git is down', 1) },
+    )
+  })
+
   it('app page: container logs are loaded and streamed', async () => {
     await scenario('container log', '/apps/app-runtime', async (ctx) => {
       await waitForText(ctx, 'previous log line', 'streamed line 1', 'streamed line 2')
