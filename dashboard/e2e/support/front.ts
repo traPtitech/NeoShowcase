@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, request, type ServerResponse } from
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { buffer } from 'node:stream/consumers'
-import type { APIService } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { APIService } from '/@/api/neoshowcase/protobuf/gateway_pb'
 
 const distDir = path.resolve(import.meta.dirname, '../../dist')
 const apiPrefix = '/neoshowcase.protobuf.APIService/'
@@ -79,17 +79,22 @@ export class Front {
 
   #serve = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {
-      const url = new URL(req.url ?? '/', this.#api)
+      const url = new URL(req.url ?? '/', this.url)
       await (url.pathname.startsWith(apiPrefix) ? this.#serveApi(url, req, res) : serveDist(url.pathname, res))
     } catch (e) {
+      console.error(e)
       if (!res.headersSent) res.writeHead(500)
-      res.end(String(e))
+      res.end()
     }
   }
 
   #serveApi = async (url: URL, req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    const name = url.pathname.slice(apiPrefix.length)
-    const method = (name.charAt(0).toLowerCase() + name.slice(1)) as Method
+    const rpc = APIService.methods.find(({ name }) => url.pathname === apiPrefix + name)
+    if (!rpc) {
+      res.writeHead(404).end()
+      return
+    }
+    const method = rpc.localName as Method
     const body = await buffer(req)
     this.#requests.push({ method, message: messageOf(url, req, body) })
     await this.#gates.get(method)
@@ -99,7 +104,10 @@ export class Front {
       return
     }
 
-    const upstream = request(url, { method: req.method, headers: req.headers })
+    const upstream = request(this.#api + apiPrefix + rpc.name + url.search, {
+      method: req.method,
+      headers: req.headers,
+    })
     upstream.on('response', (response) => {
       this.#streams.set(res, method)
       res.writeHead(response.statusCode ?? 502, response.headers)
