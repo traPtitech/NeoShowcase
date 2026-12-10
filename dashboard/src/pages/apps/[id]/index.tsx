@@ -67,7 +67,13 @@ export default () => {
   const [disableRefreshCommit, setDisableRefreshCommit] = createSignal(false)
   const refreshCommit = async () => {
     setDisableRefreshCommit(true)
-    await client.refreshRepository({ repositoryId: repo().id })
+    try {
+      await client.refreshRepository({ repositoryId: repo().id })
+    } catch (e) {
+      handleAPIError(e, 'コミットの更新に失敗しました')
+      setDisableRefreshCommit(false)
+      return
+    }
     // バックエンド側で非同期で取得されるので1秒程度待ってからリロード
     setTimeout(() => {
       setDisableRefreshCommit(false)
