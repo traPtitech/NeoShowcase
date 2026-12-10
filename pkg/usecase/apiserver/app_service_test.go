@@ -914,3 +914,17 @@ func TestGetApplications_ReturnsTheLatestQueuedBuildOfEachApplication(t *testing
 	})
 	assert.Equal(t, map[string]string{built.app.ID: latest.ID, notBuilt.app.ID: ""}, latestBuildIDs)
 }
+
+func TestCreateApplication_TellsWhyInvalid(t *testing.T) {
+	t.Parallel()
+	f := newServiceFixture(t)
+	_, err := f.createApp("invalid-app", appDatabases{})
+	require.NoError(t, err)
+
+	_, err = f.createApp("invalid-app", appDatabases{}) // with the same URL
+
+	message, typ, ok := domain.DecomposeError(err)
+	require.True(t, ok)
+	assert.Equal(t, domain.ErrorTypeBadRequest, typ)
+	assert.Contains(t, message, "website conflict")
+}
