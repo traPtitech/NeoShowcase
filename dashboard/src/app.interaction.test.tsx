@@ -320,6 +320,36 @@ describe('interactions', () => {
     )
   })
 
+  it('app page: exported logs have plain times', async () => {
+    await scenario('export logs', '/apps/app-runtime', async (ctx) => {
+      await waitForText(ctx, 'streamed line 1')
+      click(ctx, button(ctx, 'Export Logs'))
+      await settle(ctx, () => button(ctx, 'Export as .txt'))
+
+      const files: Blob[] = []
+      URL.createObjectURL = (blob: Blob) => `blob:${files.push(blob)}`
+      URL.revokeObjectURL = () => {}
+      const save = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+      try {
+        click(ctx, button(ctx, 'Export as .txt'))
+        await settle(ctx, () => expect(files).toHaveLength(1))
+        await settle(ctx, () => expect(button(ctx, 'Export as .json').disabled).toBe(false))
+        click(ctx, button(ctx, 'Export as .json'))
+        await settle(ctx, () => expect(files).toHaveLength(2))
+      } finally {
+        save.mockRestore()
+      }
+      const read = (blob: Blob) =>
+        new Promise<string>((resolve) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(reader.result as string)
+          reader.readAsText(blob)
+        })
+      expect((await read(files[0])).split('\n')).toContain('2024-01-02T00:00:01Z streamed line 1')
+      expect(JSON.parse(await read(files[1]))).toContainEqual({ time: '2024-01-02T00:00:01Z', log: 'streamed line 1' })
+    })
+  })
+
   it('build page: a running build streams its log', async () => {
     await scenario('build log stream', '/apps/app-static/builds/build-running', async (ctx) => {
       await waitForText(ctx, 'streamed build line 1')

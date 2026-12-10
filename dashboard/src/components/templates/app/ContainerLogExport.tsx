@@ -1,4 +1,4 @@
-import { toJsonString } from '@bufbuild/protobuf'
+import { toJson } from '@bufbuild/protobuf'
 import { type Timestamp, TimestampSchema, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { type Component, createSignal, Show } from 'solid-js'
 import type { Application, ApplicationOutput } from '/@/api/neoshowcase/protobuf/gateway_pb'
@@ -29,7 +29,7 @@ const getLogsBefore = async (
   let nextBefore = firstBefore
   let logLines: ApplicationOutput[] = []
   while (remainingLines > 0 && firstBefore.seconds - nextBefore.seconds < days * secondsPerDay) {
-    const msg = `${toJsonString(TimestampSchema, nextBefore)} より前のログを取得中、残り ${remainingLines} 行 ...`
+    const msg = `${toJson(TimestampSchema, nextBefore)} より前のログを取得中、残り ${remainingLines} 行 ...`
     setProgressMessage(msg)
 
     const res = await client.getOutput({
@@ -57,12 +57,12 @@ const formatLogLines = (logLines: ApplicationOutput[], type: exportType): string
   switch (type) {
     case 'txt':
       return logLines
-        .map((line) => `${line.time ? toJsonString(TimestampSchema, line.time) : undefined} ${line.log}`)
+        .map((line) => `${line.time ? toJson(TimestampSchema, line.time) : undefined} ${line.log}`)
         .join('\n')
     case 'json':
       return JSON.stringify(
         logLines.map((line) => ({
-          time: line.time ? toJsonString(TimestampSchema, line.time) : undefined,
+          time: line.time ? toJson(TimestampSchema, line.time) : undefined,
           log: line.log,
         })),
       )
