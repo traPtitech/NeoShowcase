@@ -112,7 +112,12 @@ const BuildStatusTable: Component<{
             Rebuild
           </Button>
         </Show>
-        <Show when={props.build.status === BuildStatus.BUILDING && props.hasPermission}>
+        <Show
+          when={
+            (props.build.status === BuildStatus.QUEUED || props.build.status === BuildStatus.BUILDING) &&
+            props.hasPermission
+          }
+        >
           <Button variants="borderError" size="small" onClick={cancelBuild}>
             Cancel Build
           </Button>

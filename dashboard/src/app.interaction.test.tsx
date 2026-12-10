@@ -1,7 +1,12 @@
 import { clone } from '@bufbuild/protobuf'
 import { Code } from '@connectrpc/connect'
 import { describe, expect, it, vi } from 'vitest'
-import { ApplicationSchema, Repository_AuthMethod, RepositorySchema } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import {
+  ApplicationSchema,
+  BuildStatus,
+  Repository_AuthMethod,
+  RepositorySchema,
+} from '/@/api/neoshowcase/protobuf/gateway_pb'
 import {
   button,
   buttonContaining,
@@ -382,6 +387,27 @@ describe('interactions', () => {
         expect(ctx.backend.requestsTo('getBuildLogStream').length).toBeGreaterThanOrEqual(2)
       },
       { setup: (b) => b.failMethod('getBuildLogStream', 'build not started yet', 1, Code.FailedPrecondition) },
+    )
+  })
+
+  it('build page: a queued build can be cancelled', async () => {
+    await scenario(
+      'cancel queued build',
+      '/apps/app-static/builds/build-running',
+      async (ctx) => {
+        await settle(ctx, () => button(ctx, 'Cancel Build'))
+        click(ctx, button(ctx, 'Cancel Build'))
+        await settle(ctx, () =>
+          expect(ctx.backend.requestsTo('cancelBuild')).toMatchObject([{ buildId: 'build-running' }]),
+        )
+      },
+      {
+        setup: (b) => {
+          for (const build of b.fixtures.builds) {
+            if (build.id === 'build-running') build.status = BuildStatus.QUEUED
+          }
+        },
+      },
     )
   })
 
