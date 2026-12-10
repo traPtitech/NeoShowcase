@@ -23,7 +23,10 @@ export const FilterMenu: ParentComponent<{
   contentStyle?: JSX.CSSProperties
 }> = (props) => (
   <DropdownMenu>
-    <DropdownMenu.Trigger class="text-text-black hover:bg-transparency-primary-hover active:bg-transparency-primary-selected active:text-primary-main flex cursor-pointer rounded bg-inherit p-2">
+    <DropdownMenu.Trigger
+      aria-label="フィルター"
+      class="text-text-black hover:bg-transparency-primary-hover active:bg-transparency-primary-selected active:text-primary-main flex cursor-pointer rounded bg-inherit p-2"
+    >
       <div class="relative size-6">
         <div class="i-material-symbols:tune shrink-0 text-2xl/6" />
         <Show when={props.filtered}>
