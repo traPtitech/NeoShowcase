@@ -1,6 +1,7 @@
+import { clone } from '@bufbuild/protobuf'
 import { Code } from '@connectrpc/connect'
 import { describe, expect, it, vi } from 'vitest'
-import { Repository_AuthMethod } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { ApplicationSchema, Repository_AuthMethod, RepositorySchema } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import {
   button,
   buttonContaining,
@@ -167,6 +168,41 @@ describe('interactions', () => {
       type(ctx, search, '')
       await waitForText(ctx, 'runtime-app', 'static-app')
     })
+  })
+
+  it('apps list: mounts only the repositories near the viewport', async () => {
+    // Mounting the rows of every application froze the page for seconds with ~1500 applications.
+    const count = 200
+    await scenario(
+      'apps list virtualized',
+      '/apps',
+      async (ctx) => {
+        await waitForText(ctx, 'many-app-')
+        const mounted = ctx.screen.querySelectorAll('a[href^="/apps/many-app-"]').length
+        expect(mounted).toBeGreaterThan(0)
+        expect(mounted).toBeLessThan(count / 4)
+      },
+      {
+        setup: (b) => {
+          const [repo] = b.fixtures.repositories
+          const [app] = b.fixtures.applications
+          for (let i = 0; i < count; i++) {
+            const id = String(i).padStart(3, '0')
+            b.fixtures.repositories.push(
+              clone(RepositorySchema, { ...repo, id: `many-repo-${id}`, name: `many-repo-${id}` }),
+            )
+            b.fixtures.applications.push(
+              clone(ApplicationSchema, {
+                ...app,
+                id: `many-app-${id}`,
+                name: `many-app-${id}`,
+                repositoryId: `many-repo-${id}`,
+              }),
+            )
+          }
+        },
+      },
+    )
   })
 
   it('tooltip: shows its content on focus of a disabled button', async () => {
