@@ -1,6 +1,10 @@
 package repoconvert
 
 import (
+	"cmp"
+	"slices"
+	"strings"
+
 	"github.com/traPtitech/neoshowcase/pkg/domain"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/repository/models"
 	"github.com/traPtitech/neoshowcase/pkg/util/ds"
@@ -55,8 +59,22 @@ func ToDomainApplication(app *models.Application) *domain.Application {
 		UpdatedAt:        app.UpdatedAt,
 
 		Config:           ToDomainApplicationConfig(app.R.ApplicationConfig),
-		Websites:         ds.Map(app.R.Websites, ToDomainWebsite),
+		Websites:         toDomainWebsites(app.R.Websites),
 		PortPublications: ds.Map(app.R.PortPublications, ToDomainPortPublication),
 		OwnerIDs:         ds.Map(app.R.Users, func(user *models.User) string { return user.ID }),
 	}
+}
+
+// toDomainWebsites orders websites by URL. The IDs change whenever the websites of an application are updated, so that
+// the order of the rows in the database (that of the IDs) would appear to be random.
+func toDomainWebsites(rows []*models.Website) []*domain.Website {
+	websites := ds.Map(rows, ToDomainWebsite)
+	slices.SortFunc(websites, func(a, b *domain.Website) int {
+		return cmp.Or(
+			strings.Compare(a.FQDN, b.FQDN),
+			strings.Compare(a.PathPrefix, b.PathPrefix),
+			strings.Compare(a.ID, b.ID),
+		)
+	})
+	return websites
 }
