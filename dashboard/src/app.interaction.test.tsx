@@ -759,6 +759,25 @@ describe('interactions', () => {
     })
   })
 
+  it('app page: metrics that cannot be loaded show an error, and can be retried', async () => {
+    await scenario(
+      'metrics failure',
+      '/apps/app-runtime',
+      async (ctx) => {
+        await waitForText(ctx, 'Failed to load')
+        // the rest of the page still works
+        await waitForText(ctx, 'Branch Resolution', 'previous log line')
+        ctx.backend.recover('getApplicationMetrics')
+        click(ctx, button(ctx, 'Retry'))
+        await waitForNoText(ctx, 'Failed to load')
+      },
+      {
+        setup: (b) => b.failMethod('getApplicationMetrics', 'metrics are down'),
+        expectedErrors: ['[section:', 'metrics are down'],
+      },
+    )
+  })
+
   describe('settings forms keep unsaved input across revalidation', () => {
     it('app general: a name typed after saving survives the follow-up refetches', async () => {
       await scenario('app rename twice', '/apps/app-runtime/settings', async (ctx) => {

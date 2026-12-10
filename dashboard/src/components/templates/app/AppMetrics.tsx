@@ -125,8 +125,16 @@ export const AppMetrics: Component<AppMetricsProps> = (props) => {
     }
   })
 
+  // An effect's failure does not reach the error boundary, so without a read in the JSX the chart would just stay
+  // blank when the metrics cannot be loaded.
+  const throwIfFailed = () => {
+    view()
+    return null
+  }
+
   return (
     <div class="relative size-full">
+      {throwIfFailed()}
       <canvas ref={canvas} />
     </div>
   )
