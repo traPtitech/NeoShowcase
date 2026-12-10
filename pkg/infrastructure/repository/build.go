@@ -88,11 +88,13 @@ func (r *buildRepository) GetLatestBuilds(ctx context.Context, appIDIn []string)
 		", ")
 	builds, err := models.Builds(
 		qm.SQL(`
-SELECT b1.*
-FROM builds b1
-  LEFT JOIN builds b2
-    ON b1.application_id = b2.application_id AND b1.queued_at < b2.queued_at
-WHERE b2.application_id IS NULL AND b1.application_id IN (`+inClause+`)`),
+SELECT b.*
+FROM builds b
+  JOIN (SELECT application_id, MAX(queued_at) AS queued_at
+        FROM builds
+        WHERE application_id IN (`+inClause+`)
+        GROUP BY application_id) latest
+    ON b.application_id = latest.application_id AND b.queued_at = latest.queued_at`),
 	).All(ctx, r.db)
 	if err != nil {
 		return nil, oops.Wrapf(err, "listing latest builds")
