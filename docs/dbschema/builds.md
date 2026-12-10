@@ -22,6 +22,7 @@ CREATE TABLE `builds` (
   PRIMARY KEY (`id`),
   KEY `fk_builds_status` (`status`),
   KEY `fk_builds_application_id` (`application_id`),
+  KEY `idx_builds_application_id_queued_at` (`application_id`,`queued_at`),
   CONSTRAINT `fk_builds_application_id` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='ビルドテーブル'
 ```
@@ -56,6 +57,7 @@ CREATE TABLE `builds` (
 | ---- | ---------- |
 | fk_builds_application_id | KEY fk_builds_application_id (application_id) USING BTREE |
 | fk_builds_status | KEY fk_builds_status (status) USING BTREE |
+| idx_builds_application_id_queued_at | KEY idx_builds_application_id_queued_at (application_id, queued_at) USING BTREE |
 | PRIMARY | PRIMARY KEY (id) USING BTREE |
 
 ## Relations

@@ -881,3 +881,36 @@ func TestApplication_UsesOnlyConfiguredDatabase(t *testing.T) {
 		})
 	}
 }
+
+func TestGetApplications_ReturnsTheLatestQueuedBuildOfEachApplication(t *testing.T) {
+	t.Parallel()
+	f := newServiceFixture(t)
+	built, err := f.createApp("latest-build", appDatabases{})
+	require.NoError(t, err)
+	notBuilt, err := f.createApp("no-build", appDatabases{})
+	require.NoError(t, err)
+
+	// Queued out of order, so the latest build is neither the first nor the last one stored.
+	base := time.Now().Add(time.Hour).Truncate(time.Microsecond)
+	var latest *domain.Build
+	for _, offset := range []time.Duration{time.Minute, 2 * time.Minute, 0} {
+		b := domain.NewBuild(built.app, nil)
+		b.QueuedAt = base.Add(offset)
+		require.NoError(t, f.c.Invoke(func(repo domain.BuildRepository) error {
+			return repo.CreateBuild(t.Context(), b)
+		}))
+		if offset == 2*time.Minute {
+			latest = b
+		}
+	}
+
+	apps, err := f.svc.GetApplications(f.ctx, apiserver.GetAppScope{Scope: apiserver.GetAppScopeMine})
+	require.NoError(t, err)
+	latestBuildIDs := lo.SliceToMap(apps, func(a *apiserver.TopAppInfo) (string, string) {
+		if a.LatestBuild == nil {
+			return a.App.ID, ""
+		}
+		return a.App.ID, a.LatestBuild.ID
+	})
+	assert.Equal(t, map[string]string{built.app.ID: latest.ID, notBuilt.app.ID: ""}, latestBuildIDs)
+}
