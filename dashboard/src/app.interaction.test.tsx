@@ -221,6 +221,25 @@ describe('interactions', () => {
     })
   })
 
+  it.each([
+    ['menu and filter', '/apps', 'runtime-app'],
+    ['password and copy', '/repos/repo-gitea/settings/authorization', 'SSH公開鍵'],
+    ['dialog', '/apps/app-runtime', 'Export Logs'],
+  ])('icon buttons have accessible names: %s', async (name, url, text) => {
+    await scenario(`${name} buttons`, url, async (ctx) => {
+      await waitForText(ctx, text)
+      if (name === 'dialog') {
+        click(ctx, button(ctx, 'Export Logs'))
+        await settle(ctx, () => expect(dialog(ctx)).not.toBeNull())
+      }
+      await idle(ctx)
+      const unnamed = [...ctx.screen.querySelectorAll('button')]
+        .filter((b) => !b.textContent?.trim() && !b.getAttribute('aria-label') && !b.getAttribute('aria-labelledby'))
+        .filter((b) => !b.querySelector('img[alt]'))
+      expect(unnamed.map((b) => b.outerHTML)).toEqual([])
+    })
+  })
+
   it('navigation: clicking a link changes the route client-side', async () => {
     await scenario('navigate', '/apps', async (ctx) => {
       await waitForText(ctx, 'runtime-app')

@@ -18,7 +18,10 @@ const MobileNavigation: Component = () => {
 
   return (
     <Dialog open={open()} onOpenChange={setOpen}>
-      <Dialog.Trigger class="grid size-6 cursor-pointer appearance-none place-items-center border-none bg-transparent">
+      <Dialog.Trigger
+        aria-label="メニュー"
+        class="grid size-6 cursor-pointer appearance-none place-items-center border-none bg-transparent"
+      >
         <div class="i-material-symbols:menu shrink-0 text-2xl/6" />
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -30,7 +33,10 @@ const MobileNavigation: Component = () => {
                 <img src={LogoImage} alt="NeoShowcase logo" />
               </picture>
             </a>
-            <Dialog.CloseButton class="grid size-6 cursor-pointer appearance-none place-items-center border-none bg-transparent">
+            <Dialog.CloseButton
+              aria-label="閉じる"
+              class="grid size-6 cursor-pointer appearance-none place-items-center border-none bg-transparent"
+            >
               <div class="i-material-symbols:close shrink-0 text-2xl/6" />
             </Dialog.CloseButton>
           </div>

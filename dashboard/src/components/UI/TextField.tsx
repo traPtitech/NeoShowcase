@@ -112,6 +112,7 @@ export const TextField: Component<Props> = (props) => {
                     <button
                       class="bg-black-alpha-100 text-text-black outline-ui-border hover:bg-black-alpha-200 active:bg-black-alpha-300 inline-grid h-full w-full cursor-pointer place-content-center rounded-r-lg border-none leading-4 outline outline-1"
                       onClick={handleCopy}
+                      aria-label="コピー"
                       type="button"
                     >
                       <div class="i-material-symbols:content-copy-outline shrink-0 text-2xl/6" />

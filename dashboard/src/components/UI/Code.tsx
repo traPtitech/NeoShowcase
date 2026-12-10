@@ -23,6 +23,7 @@ const Code: Component<{
           <button
             class="border-ui-border text-text-black hover:bg-black-alpha-200 active:bg-black-alpha-300 absolute top-1 right-2 grid size-6 cursor-pointer place-content-center rounded border bg-inherit leading-4"
             onClick={handleCopy}
+            aria-label="コピー"
             type="button"
           >
             <div class="i-material-symbols:content-copy-outline shrink-0 text-xl/5" />

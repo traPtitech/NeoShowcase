@@ -112,6 +112,7 @@ const AuthMethodField: Component<Props> = (props) => {
                       'hover:bg-transparency-primary-hover active:bg-transparency-primary-selected active:text-primary-main',
                     ]}
                     onClick={() => setShowPassword((s) => !s)}
+                    aria-label={showPassword() ? 'パスワードを隠す' : 'パスワードを表示'}
                     type="button"
                   >
                     <div

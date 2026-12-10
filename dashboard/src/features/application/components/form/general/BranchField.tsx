@@ -66,7 +66,7 @@ const BranchField: Component<Props> = (props) => {
                   content: (
                     <>
                       <div>Gitブランチ名またはRef</div>
-                      <div>入力欄をクリックして候補を表示</div>
+                      <div>入力するか、右端のボタンを押すと候補を表示</div>
                     </>
                   ),
                 }}

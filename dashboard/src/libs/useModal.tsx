@@ -57,6 +57,7 @@ const useModal = (options?: { showCloseButton?: boolean; closeOnClickOutside?: b
         <Dialog.Title class="h2-medium text-text-black">{props.children}</Dialog.Title>
         <Show when={config.showCloseButton}>
           <Dialog.CloseButton
+            aria-label="閉じる"
             class={[
               'text-text-black absolute top-6 right-6 size-6 cursor-pointer rounded border-none bg-inherit p-0',
               'hover:bg-transparency-primary-hover active:bg-transparency-primary-selected active:text-primary-main',
