@@ -57,10 +57,11 @@ const AuthConfigForm: Component<Props> = (props) => {
                 {...field.props}
                 value={field.input ?? ''}
                 error={field.errors?.[0]}
+                readOnly={!props.hasPermission}
               />
             )}
           </Field>
-          <AuthMethodField form={form} repositoryID={props.repo.id} />
+          <AuthMethodField form={form} repositoryID={props.repo.id} readonly={!props.hasPermission} />
         </FormBox.Forms>
         <FormBox.Actions>
           <Button

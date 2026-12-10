@@ -1,5 +1,5 @@
 import { createForm, FieldArray, Form, insert } from '@formisch/solid/v2'
-import { type Component, For, untrack } from 'solid-js'
+import { type Component, For, Show, untrack } from 'solid-js'
 import { type Application, PortPublicationProtocol } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import FormBox from '/@/components/layouts/FormBox'
 import { Button } from '/@/components/UI/Button'
@@ -72,15 +72,17 @@ const PortForwardingForm: Component<Props> = (props) => {
                 </For>
               )}
             </FieldArray>
-            <Button
-              onClick={() => insert(form, { path: ['form', 'portPublications'], initialInput: newPort() })}
-              variants="border"
-              size="small"
-              type="button"
-              leftIcon={<div class="i-material-symbols:add shrink-0 text-xl/5" />}
-            >
-              Add Port Forwarding
-            </Button>
+            <Show when={props.hasPermission}>
+              <Button
+                onClick={() => insert(form, { path: ['form', 'portPublications'], initialInput: newPort() })}
+                variants="border"
+                size="small"
+                type="button"
+                leftIcon={<div class="i-material-symbols:add shrink-0 text-xl/5" />}
+              >
+                Add Port Forwarding
+              </Button>
+            </Show>
           </div>
         </FormBox.Forms>
         <FormBox.Actions>
