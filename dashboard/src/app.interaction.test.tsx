@@ -564,6 +564,17 @@ describe('interactions', () => {
     )
   })
 
+  it('app page: the button of the displayed metrics is highlighted', async () => {
+    await scenario('active button', '/apps/app-runtime', async (ctx) => {
+      // the styles are of `data-[active=true]`
+      await settle(ctx, () => expect(button(ctx, 'cpu').getAttribute('data-active')).toBe('true'))
+      expect(button(ctx, 'memory').hasAttribute('data-active')).toBe(false)
+      click(ctx, button(ctx, 'memory'))
+      await settle(ctx, () => expect(button(ctx, 'memory').getAttribute('data-active')).toBe('true'))
+      expect(button(ctx, 'cpu').hasAttribute('data-active')).toBe(false)
+    })
+  })
+
   it('build page: revalidating a finished build neither re-fetches its log nor scrolls it', async () => {
     await scenario('finished build revalidation', '/apps/app-runtime/builds/build-ok', async (ctx) => {
       await waitForText(ctx, 'step 2: done')

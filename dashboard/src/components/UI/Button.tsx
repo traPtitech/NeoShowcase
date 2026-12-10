@@ -90,8 +90,9 @@ export const Button: ParentComponent<Props> = (props) => {
             ],
           }[props.variants],
         ]}
-        data-active={props.active}
-        data-loading={props.loading}
+        // Solid 2 renders a boolean as a bare attribute (`data-active=""`), which the `=true` variants do not match
+        data-active={props.active ? 'true' : undefined}
+        data-loading={props.loading ? 'true' : undefined}
         {...buttonProps}
       >
         <Show when={props.leftIcon}>
