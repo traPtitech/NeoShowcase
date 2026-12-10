@@ -20,3 +20,19 @@ vi.mock('chart.js', async (importOriginal) => {
 
 // jsdom does not implement scrolling (the router scrolls to top on navigation)
 window.scrollTo = () => {}
+
+// jsdom has neither ResizeObserver nor layout. virtua mounts list rows only after the observer reports the size
+// of the scroll container, so report a fixed screen-sized box once for every observed element.
+window.ResizeObserver = class {
+  constructor(private readonly callback: ResizeObserverCallback) {}
+  observe(target: Element) {
+    queueMicrotask(() =>
+      this.callback(
+        [{ target, contentRect: { width: 1024, height: 768 } } as ResizeObserverEntry],
+        this as unknown as ResizeObserver,
+      ),
+    )
+  }
+  unobserve() {}
+  disconnect() {}
+}

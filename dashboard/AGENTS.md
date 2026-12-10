@@ -15,6 +15,7 @@ SolidJS **2.0** SPA (client-only). Solid 1.x habits are wrong here; when in doub
 | Tooltip | Kobalte tooltip, wrapped | `/@/components/UI/ToolTip` |
 | Icons | UnoCSS preset-icons | `<div class="i-material-symbols:xxx" />`, `i-mdi:*`, `i-simple-icons:*` |
 | Charts | chart.js (no wrapper lib) | `chart.js` |
+| Long lists | virtua (mounts only the rows near the viewport) | `virtua/solid` |
 | API | Connect-RPC client | `/@/libs/api` |
 
 Removed and must not come back: `solid-toast`, `solid-tippy`/`tippy.js`, `solid-icons`, `solid-chartjs`,

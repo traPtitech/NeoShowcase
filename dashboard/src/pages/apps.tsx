@@ -1,5 +1,6 @@
 import { Title } from '@solidjs/meta'
 import { createMemo, For, isPending, Loading, Show } from 'solid-js'
+import { Virtualizer } from 'virtua/solid'
 import { GetApplicationsRequest_Scope, GetRepositoriesRequest_Scope } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import PendingContainer from '/@/components/layouts/PendingContainer'
 import { WithNav } from '/@/components/layouts/WithNav'
@@ -92,8 +93,11 @@ export default () => {
   })
   const scopeChanging = () => isPending(() => repos())
 
+  let scrollRef!: HTMLDivElement
+
   return (
-    <div class="h-full overflow-y-auto">
+    // virtua keeps the scroll position itself when measured rows change size; browser scroll anchoring would shift it twice.
+    <div class="h-full overflow-y-auto" style={{ 'overflow-anchor': 'none' }} ref={scrollRef}>
       <WithNav.Container>
         <Title>Apps - NeoShowcase</Title>
         <WithNav.Navs>
@@ -154,15 +158,18 @@ export default () => {
                     </div>
                   }
                 >
-                  {/* `content-visibility: auto` lets the browser skip layout/paint of off-screen repositories,
-                      which is what the former JS virtualizer was for, without breaking find-in-page or scroll anchoring. */}
-                  <For each={filteredRepos()} keyed={(r) => r.repo.id}>
+                  {/* Only the repositories near the viewport are mounted: mounting every row of every app takes seconds. */}
+                  <Virtualizer
+                    data={filteredRepos()}
+                    scrollRef={scrollRef}
+                    startMargin={287} // height of the navigation and the search bar above the list
+                  >
                     {(r) => (
-                      <div class="mb-10 [contain-intrinsic-size:auto_300px] [content-visibility:auto]">
-                        <RepositoryList repository={r().repo} apps={r().apps} commits={commits()} />
+                      <div class="mb-10">
+                        <RepositoryList repository={r.repo} apps={r.apps} commits={commits()} />
                       </div>
                     )}
-                  </For>
+                  </Virtualizer>
                 </Show>
               </PendingContainer>
             </Loading>

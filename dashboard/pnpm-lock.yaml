@@ -227,6 +227,9 @@ importers:
       valibot:
         specifier: 1.5.0
         version: 1.5.0(typescript@7.0.2)
+      virtua:
+        specifier: 0.56.0
+        version: 0.56.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
     devDependencies:
       '@biomejs/biome':
         specifier: 2.6.9
@@ -1965,6 +1968,35 @@ packages:
       typescript: '>=5'
     peerDependenciesMeta:
       typescript:
+        optional: true
+
+  virtua@0.56.0:
+    resolution: {integrity: sha512-KwXPzgT98ZsBn6qhv+OQDnsp7D/UvGmfkaa1dsOF7RGXef7LdlAHdYo0SxOMPQhHlZQBZnOZxjE1uvvBVKLF6Q==}
+    peerDependencies:
+      '@angular/common': '>=20.0.0'
+      '@angular/core': '>=20.0.0'
+      '@solidjs/web': '>=2.0'
+      react: '>=16.14.0'
+      react-dom: '>=16.14.0'
+      solid-js: '>=2.0'
+      svelte: '>=5.0'
+      vue: '>=3.2'
+    peerDependenciesMeta:
+      '@angular/common':
+        optional: true
+      '@angular/core':
+        optional: true
+      '@solidjs/web':
+        optional: true
+      react:
+        optional: true
+      react-dom:
+        optional: true
+      solid-js:
+        optional: true
+      svelte:
+        optional: true
+      vue:
         optional: true
 
   vite-plugin-compression@0.5.1:
@@ -3730,6 +3762,11 @@ snapshots:
   valibot@1.5.0(typescript@7.0.2):
     optionalDependencies:
       typescript: 7.0.2
+
+  virtua@0.56.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4):
+    optionalDependencies:
+      '@solidjs/web': 2.0.4(solid-js@2.0.4)
+      solid-js: 2.0.4
 
   vite-plugin-compression@0.5.1(supports-color@7.2.0)(vite@8.3.8(@types/node@26.6.10)(jiti@2.6.1)):
     dependencies:
