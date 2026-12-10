@@ -137,7 +137,7 @@ const AuthMethodField: Component<Props> = (props) => {
               <br />
               公開リポジトリの場合は、この操作は不要です。
               <TextField value={tmpKey()?.publicKey ?? systemInfo().publicKey} copyable readOnly />
-              <Show when={!tmpKey()}>
+              <Show when={!tmpKey() && !props.readonly}>
                 <div class="caption-regular text-accent-error flex w-full items-center gap-2">
                   <Button
                     variants="textError"

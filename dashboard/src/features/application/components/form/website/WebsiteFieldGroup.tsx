@@ -44,16 +44,18 @@ const WebsiteFieldGroup: Component<Props> = (props) => {
 
   return (
     <div class="relative flex w-full flex-col gap-6">
-      <div class="absolute -top-2 -right-2">
-        <Button
-          onClick={() => remove(props.form, { path: ['form', 'websites'], at: props.index })}
-          variants="textError"
-          size="small"
-          type="button"
-        >
-          Delete
-        </Button>
-      </div>
+      <Show when={!props.readonly}>
+        <div class="absolute -top-2 -right-2">
+          <Button
+            onClick={() => remove(props.form, { path: ['form', 'websites'], at: props.index })}
+            variants="textError"
+            size="small"
+            type="button"
+          >
+            Delete
+          </Button>
+        </div>
+      </Show>
       <UrlField form={props.form} index={props.index} readonly={props.readonly} showHttpPort={props.isRuntimeApp} />
       <details class="group">
         <summary class="text-medium text-text-black flex w-full cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">

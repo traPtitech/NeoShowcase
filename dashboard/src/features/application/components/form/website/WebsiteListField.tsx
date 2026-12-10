@@ -41,15 +41,17 @@ const WebsiteListField: Component<Props> = (props) => {
               <List.PlaceHolder>
                 <div class="i-material-symbols:link-off text-20/20 shrink-0" />
                 URLが設定されていません
-                <Button
-                  variants="primary"
-                  size="medium"
-                  rightIcon={<div class="i-material-symbols:add shrink-0 text-2xl/6" />}
-                  onClick={addWebsite}
-                  type="button"
-                >
-                  Add URL
-                </Button>
+                <Show when={!props.readonly}>
+                  <Button
+                    variants="primary"
+                    size="medium"
+                    rightIcon={<div class="i-material-symbols:add shrink-0 text-2xl/6" />}
+                    onClick={addWebsite}
+                    type="button"
+                  >
+                    Add URL
+                  </Button>
+                </Show>
               </List.PlaceHolder>
             }
           >
@@ -64,7 +66,7 @@ const WebsiteListField: Component<Props> = (props) => {
               </FieldRow>
             )}
           </For>
-          <Show when={fieldArray.items.length > 0}>
+          <Show when={fieldArray.items.length > 0 && !props.readonly}>
             <FieldRow>
               <div class="flex w-full items-center justify-center">
                 <Button

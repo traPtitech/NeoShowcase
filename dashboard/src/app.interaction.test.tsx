@@ -10,6 +10,7 @@ import {
 import {
   button,
   buttonContaining,
+  type Ctx,
   click,
   dialog,
   field,
@@ -444,6 +445,64 @@ describe('interactions', () => {
       await settle(ctx, () => expect(ctx.backend.requestsTo('updateApplication')).toHaveLength(1))
       const [req] = ctx.backend.requestsTo('updateApplication') as { websites?: { websites: { fqdn: string }[] } }[]
       expect(req.websites?.websites.map((w) => w.fqdn)).toEqual(['runtime-app.trap.show', 'second.trap.show'])
+    })
+  })
+
+  describe('settings of what the user does not own are not offered to be edited', () => {
+    const asNonOwner = (b: Ctx['backend']) => {
+      b.fixtures.users[0].admin = false
+      for (const owned of [...b.fixtures.applications, ...b.fixtures.repositories]) owned.ownerIds = ['user-other']
+    }
+    const buttons = (ctx: Ctx) => [...ctx.screen.querySelectorAll('button')].map((b) => b.textContent?.trim())
+
+    it('app urls', async () => {
+      await scenario(
+        'urls',
+        '/apps/app-runtime/settings/urls',
+        async (ctx) => {
+          await waitForText(ctx, '8080')
+          await idle(ctx)
+          expect(buttons(ctx)).not.toContain('Add More')
+          expect(buttons(ctx)).not.toContain('Delete')
+        },
+        { setup: asNonOwner },
+      )
+    })
+
+    it('app urls, of an app without any', async () => {
+      await scenario(
+        'no urls',
+        '/apps/app-static/settings/urls',
+        async (ctx) => {
+          await waitForText(ctx, 'URLが設定されていません')
+          expect(buttons(ctx)).not.toContain('Add URL')
+        },
+        { setup: asNonOwner },
+      )
+    })
+
+    it('app port forwarding', async () => {
+      await scenario(
+        'ports',
+        '/apps/app-runtime/settings/portForwarding',
+        async (ctx) => {
+          await settle(ctx, () => expect(buttons(ctx)).toContain('Save'))
+          expect(buttons(ctx)).not.toContain('Add Port Forwarding')
+        },
+        { setup: asNonOwner },
+      )
+    })
+
+    it('repository auth', async () => {
+      await scenario(
+        'repository auth',
+        '/repos/repo-gitea/settings/authorization',
+        async (ctx) => {
+          await settle(ctx, () => expect(field(ctx, 'Repository URL').readOnly).toBe(true))
+          expect(ctx.screen.textContent).not.toContain('公開鍵を再生成')
+        },
+        { setup: asNonOwner },
+      )
     })
   })
 
