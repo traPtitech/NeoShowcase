@@ -28,7 +28,8 @@ func (s *Service) validateApp(ctx context.Context, app *domain.Application) erro
 	}
 	err = app.Validate(existingApps, si.AvailableDomains, si.AvailablePorts)
 	if err != nil {
-		return domain.NewError(domain.ErrorTypeBadRequest, "invalid application", err)
+		// The error only tells what is wrong with the application.
+		return domain.NewError(domain.ErrorTypeBadRequest, "invalid application: "+err.Error(), err)
 	}
 
 	// Validate ref by making request
