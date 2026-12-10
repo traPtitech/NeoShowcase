@@ -30,7 +30,11 @@ func NewLocalStorage(dir string) (*LocalStorage, error) {
 
 // Save ファイルを保存する
 func (ls *LocalStorage) Save(filename string, src io.Reader) error {
-	file, err := os.Create(ls.getFilePath(filename))
+	path := ls.getFilePath(filename)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	file, err := os.Create(path)
 	if err != nil {
 		return err
 	}
