@@ -1,4 +1,4 @@
-import { type Accessor, createDeferred, createMemo, refresh, untrack } from 'solid-js'
+import { type Accessor, createDeferred, createMemo, onCleanup, refresh, untrack } from 'solid-js'
 import { createKeeper } from '/@/libs/recovery'
 
 export type Deferred<T> = Accessor<T> & {
@@ -13,15 +13,31 @@ export type Deferred<T> = Accessor<T> & {
  *
  * Use this rather than `createDeferred`: that one counts a failed first fetch as an answer, and reads as `undefined`
  * while it is tried again (Solid 2.0.4). So here a failure is an answer, which throws when it is read.
+ *
+ * @param seed An answer known already (e.g. of the last visit), to show until the first one is there.
  */
-export const createDeferredFetch = <T>(fetch: (prev: T | undefined) => Promise<T>): Deferred<T> => {
+export const createDeferredFetch = <T>(
+  fetch: (prev: T | undefined) => Promise<T>,
+  seed?: () => T | undefined,
+): Deferred<T> => {
   type Answer = { value: T } | { error: unknown; thrown?: boolean }
-  const answer = createDeferred<Answer>((prev) =>
-    fetch(prev && 'value' in prev ? prev.value : undefined).then(
+  let isFirst = true
+  let refetching: ReturnType<typeof setTimeout> | undefined
+  onCleanup(() => clearTimeout(refetching))
+  const answer = createDeferred<Answer>((prev) => {
+    if (isFirst) {
+      isFirst = false
+      const value = untrack(() => seed?.())
+      if (value !== undefined) {
+        refetching = setTimeout(() => refresh(answer))
+        return Promise.resolve({ value })
+      }
+    }
+    return fetch(prev && 'value' in prev ? prev.value : undefined).then(
       (value) => ({ value }),
       (error) => ({ error }),
-    ),
-  )
+    )
+  })
   const read = createMemo(() => {
     const a = answer()
     if (!('error' in a)) return a.value
@@ -43,19 +59,33 @@ export const createDeferredFetch = <T>(fetch: (prev: T | undefined) => Promise<T
  * - A refetch that fails keeps the last value and is retried (`createKeeper`). With a plain memo, one failed poll would
  *   replace the page, and the input in it. A failure that says something about the resource itself (e.g. it was
  *   deleted) still throws.
+ *
+ * @param known Answers known already, which are shown until the first response. See `known` in `/@/libs/api`.
  */
-export const createLiveQuery = <K, T>(key: Accessor<K>, fetch: (key: K) => Promise<T>): Accessor<T> => {
+export const createLiveQuery = <K, T>(
+  key: Accessor<K>,
+  fetch: (key: K) => Promise<T>,
+  known?: Map<K, T>,
+): Accessor<T> => {
   // a primitive, so that a key read from other live data does not restart the query when that data is refetched
   const currentKey = createMemo(key)
   const result = createMemo(() => {
     const k = currentKey()
     const keep = createKeeper()
     // boxed, to tell an answer of `undefined` from none
-    return createDeferredFetch<{ value: T }>((last) =>
-      keep(
-        fetch(k).then((value) => ({ value })),
-        last,
-      ),
+    return createDeferredFetch<{ value: T }>(
+      (last) =>
+        keep(
+          fetch(k).then((value) => {
+            known?.set(k, value)
+            return { value }
+          }),
+          last,
+        ),
+      () => {
+        const value = known?.get(k)
+        return value === undefined ? undefined : { value }
+      },
     )
   })
   return () => result()().value

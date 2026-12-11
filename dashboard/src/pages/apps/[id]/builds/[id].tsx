@@ -1,8 +1,9 @@
 import { Title } from '@solidjs/meta'
-import { useParams } from '@solidjs/router'
+import { useLocation, useParams } from '@solidjs/router'
 import { For, Show } from 'solid-js'
 import { DataTable } from '/@/components/layouts/DataTable'
 import { MainViewContainer } from '/@/components/layouts/MainView'
+import { Measured } from '/@/components/layouts/Measured'
 import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { SectionBoundary } from '/@/components/layouts/SectionBoundary'
 import { ArtifactRow } from '/@/components/templates/build/ArtifactRow'
@@ -12,15 +13,16 @@ import { RuntimeImageRow } from '/@/components/templates/build/RuntimeImageRow'
 import { List } from '/@/components/templates/List'
 import { LogSkeleton } from '/@/components/templates/Skeletons'
 import { useApplicationData } from '/@/features/application/data'
-import { getBuild, getRepositoryCommits, revalidateBuild } from '/@/libs/api'
+import { getBuild, getRepositoryCommits, known, revalidateBuild } from '/@/libs/api'
 import { createDeferredFetch, createLiveQuery } from '/@/libs/liveQuery'
 import { keepFresh } from '/@/libs/recovery'
 
 export default () => {
+  const location = useLocation()
   const params = useParams<{ buildID: string }>()
   const { app, repo, hasPermission, refetch: refetchApp } = useApplicationData()
 
-  const build = createLiveQuery(() => params.buildID, getBuild)
+  const build = createLiveQuery(() => params.buildID, getBuild, known.build)
   const commits = createDeferredFetch(() => getRepositoryCommits([build().commit]))
 
   const refetch = async () => {
@@ -37,14 +39,16 @@ export default () => {
       <div class="flex w-full flex-col gap-8">
         <DataTable.Container>
           <DataTable.Title>Build Status</DataTable.Title>
-          <BuildStatusTable
-            app={app()}
-            repo={repo()}
-            build={build()}
-            commit={commits()[build().commit]}
-            refetch={refetch}
-            hasPermission={hasPermission()}
-          />
+          <Measured path={location.pathname} name="Build Status">
+            <BuildStatusTable
+              app={app()}
+              repo={repo()}
+              build={build()}
+              commit={commits()[build().commit]}
+              refetch={refetch}
+              hasPermission={hasPermission()}
+            />
+          </Measured>
         </DataTable.Container>
         <Show when={build().artifacts.length > 0}>
           <DataTable.Container>

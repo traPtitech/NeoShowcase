@@ -100,7 +100,7 @@ export default () => {
   keepFresh(refetch, { every: 10000 })
 
   return (
-    <div class="h-full w-full scrollbar-gutter-stable overflow-y-auto">
+    <div class="w-full">
       <MainViewContainer class="bg-ui-background">
         <MainView>
           <SectionBoundary title="Deployment" skeleton={<DeploymentSkeleton />}>

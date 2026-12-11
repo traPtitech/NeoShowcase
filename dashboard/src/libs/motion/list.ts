@@ -48,6 +48,8 @@ export const animateList =
       resizing?.cancel()
       remember()
 
+      if (options.resize && before.size === 0) return // the first rows, e.g. of a form that has just been filled
+
       const added = [...boxes.keys()].filter((el) => !before.has(el))
       const removed = [...before].filter(([el]) => !boxes.has(el))
       if (added.length + removed.length === 0 || Math.max(added.length, removed.length) > maxChanges) return

@@ -1,9 +1,11 @@
+import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { type Component, Errored, Loading, type ParentComponent, Show, untrack } from 'solid-js'
 import { isTransient } from '/@/libs/recovery'
 import { retryAll } from '/@/libs/session'
 import { Button } from '../UI/Button'
 import { DataTable } from './DataTable'
+import { Measured, Reserved } from './Measured'
 import { Recovering } from './PageBoundary'
 
 type ErrorViewProps = {
@@ -82,6 +84,14 @@ export const SectionBoundary: ParentComponent<{
    */
   bare?: boolean
 }> = (props) => {
+  const location = useLocation()
+  const skeleton = () => (
+    <Show when={props.variant !== 'compact'} fallback={props.skeleton}>
+      <Reserved path={location.pathname} name={props.title}>
+        {props.skeleton}
+      </Reserved>
+    </Show>
+  )
   const Frame: ParentComponent = (frame) => (
     <Show when={props.variant !== 'compact' && !props.bare} fallback={frame.children}>
       <DataTable.Container>
@@ -108,13 +118,19 @@ export const SectionBoundary: ParentComponent<{
       fallback={(err, reset) => (
         <Show when={isTransient(err())} fallback={<Failed error={err()} reset={reset} />}>
           <Recovering error={err()} reset={reset}>
-            <Frame>{props.skeleton}</Frame>
+            <Frame>{skeleton()}</Frame>
           </Recovering>
         </Show>
       )}
     >
       <Frame>
-        <Loading fallback={props.skeleton}>{props.children}</Loading>
+        <Loading fallback={skeleton()}>
+          <Show when={props.variant !== 'compact'} fallback={props.children}>
+            <Measured path={location.pathname} name={props.title}>
+              {props.children}
+            </Measured>
+          </Show>
+        </Loading>
       </Frame>
     </Errored>
   )

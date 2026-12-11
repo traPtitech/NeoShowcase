@@ -60,6 +60,34 @@ test('nothing jumps when the data arrives', async ({ page, given, front }) => {
   }
 })
 
+test('on the next visit, the skeleton is as high as what it stands for', async ({ page, given, front }) => {
+  const { app } = await given.runningApp('shop')
+  const top = () => page.getByRole('heading', { name: 'Latest Builds' }).evaluate((h) => h.getBoundingClientRect().top)
+  await page.goto(`/apps/${app.id}`)
+  await expect(page.getByText('Deploy Type')).toBeVisible()
+  await expect(page.locator('.bone, .bone-text')).toHaveCount(0)
+  const loaded = await top()
+  // saved a moment later
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('block-heights'))).toContain('Branch Resolution')
+
+  front.hold('getApplication')
+  await page.reload()
+  await expect(page.locator('.bone-text').first()).toBeVisible()
+  expect(Math.abs((await top()) - loaded)).toBeLessThanOrEqual(1)
+})
+
+test('an app of the list is there at once, as the list has told all about it', async ({ page, given, front }) => {
+  const app = await given.app('shop')
+  await page.goto('/apps')
+  await expect(page.getByRole('link', { name: /^shop / })).toBeVisible()
+  const release = front.hold('getApplication')
+  await page.getByRole('link', { name: /^shop / }).click()
+  await expect(page).toHaveURL(`/apps/${app.id}`)
+  await expect(page).toHaveTitle(/^shop/)
+  await expect(page.getByText('Deploy Type')).toBeVisible()
+  release()
+})
+
 test.describe(() => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
   test('nothing moves for those who do not want it', async ({ page, given }) => {

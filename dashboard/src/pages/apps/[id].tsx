@@ -5,8 +5,8 @@ import { PageBoundary, Recovering } from '/@/components/layouts/PageBoundary'
 import { SlowNavigation } from '/@/components/layouts/SlowNavigation'
 import { WithNav } from '/@/components/layouts/WithNav'
 import { AppNav } from '/@/components/templates/app/AppNav'
+import { AppTabs } from '/@/components/templates/app/AppTabs'
 import { NavSkeleton, TabSkeleton } from '/@/components/templates/Skeletons'
-import { TabIndicator, TabLink } from '/@/components/UI/TabRound'
 import { ApplicationDataProvider, useApplicationData } from '/@/features/application/data'
 import { isTransient } from '/@/libs/recovery'
 
@@ -46,21 +46,7 @@ export default (props: RouteSectionProps) => {
           >
             <NavHeader />
           </Errored>
-          <WithNav.Tabs>
-            <TabLink href={`/apps/${params.id}`} end>
-              <div class="i-material-symbols:insert-chart-outline shrink-0 text-2xl/6" />
-              Info
-            </TabLink>
-            <TabLink href={`/apps/${params.id}/builds`}>
-              <div class="i-material-symbols:history shrink-0 text-2xl/6" />
-              Build History
-            </TabLink>
-            <TabLink href={`/apps/${params.id}/settings`}>
-              <div class="i-material-symbols:settings-outline shrink-0 text-2xl/6" />
-              Settings
-            </TabLink>
-            <TabIndicator />
-          </WithNav.Tabs>
+          <AppTabs id={params.id} />
         </WithNav.Navs>
         <WithNav.Body>
           <PageBoundary skeleton={<TabSkeleton path={location.pathname} />}>

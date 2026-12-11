@@ -1,13 +1,21 @@
-import { Dynamic } from '@solidjs/web'
-import { type Component, type ParentComponent, Repeat, Show } from 'solid-js'
+import { Dynamic, type JSX } from '@solidjs/web'
+import { type Component, For, Match, type ParentComponent, Repeat, Show, Switch } from 'solid-js'
+import { createAppSteps as steps } from '/@/features/application/steps'
 import { DataTable } from '../layouts/DataTable'
 import FormBox from '../layouts/FormBox'
 import { MainViewContainer } from '../layouts/MainView'
+import { Reserved } from '../layouts/Measured'
 import { SideView } from '../layouts/SideView'
 import { WithNav } from '../layouts/WithNav'
 import { Bone, BoneText } from '../UI/Bone'
+import { Progress } from '../UI/StepProgress'
+import { TabRound } from '../UI/TabRound'
+import { AppSettingsMenu } from './app/AppSettingsMenu'
+import { AppTabs } from './app/AppTabs'
 import { List } from './List'
 import { Nav } from './Nav'
+import { RepositorySettingsMenu } from './repo/RepositorySettingsMenu'
+import { RepositoryTabs } from './repo/RepositoryTabs'
 
 /**
  * What is shown in place of data that is loading. Each is made of the layout components of what it stands for, and
@@ -58,9 +66,9 @@ export const RowsSkeleton: Component<{ count: number }> = (props) => (
   </List.Container>
 )
 
-const InfoRow: Component<{ class?: string }> = (props) => (
+const InfoRow: Component<{ class?: string; title?: string }> = (props) => (
   <div class={['bg-ui-primary flex w-full flex-col px-5 py-4', props.class]}>
-    <BoneText class="text-medium w-30" />
+    <List.RowTitle>{props.title ?? <BoneText class="w-30" />}</List.RowTitle>
     <BoneText class="text-regular w-60 max-w-full" />
   </div>
 )
@@ -72,7 +80,10 @@ export const DeploymentSkeleton = () => (
       <BoneText class="w-24" />
     </div>
     <div class="grid w-full gap-0.25">
-      <Repeat count={4}>{() => <InfoRow />}</Repeat>
+      <InfoRow title="Deploy Type" />
+      <InfoRow title="Source Commit" />
+      <InfoRow title="URLs" />
+      <InfoRow />
     </div>
   </div>
 )
@@ -113,7 +124,11 @@ export const MetricsSkeleton = () => (
   </Card>
 )
 
-export const LogSkeleton = () => <Bone class="h-125 w-full rounded" />
+export const LogSkeleton = () => (
+  <Card>
+    <Bone class="h-125 w-full rounded" />
+  </Card>
+)
 
 const BuildStatusSkeleton = () => (
   <List.Container>
@@ -122,16 +137,16 @@ const BuildStatusSkeleton = () => (
       <BoneText class="text-medium w-24" />
     </div>
     <div class="bg-ui-primary flex w-full flex-col px-5 py-4">
-      <BoneText class="text-medium w-30" />
+      <List.RowTitle>Source Commit</List.RowTitle>
       <CommitLinesSkeleton />
     </div>
     <List.Columns>
-      <InfoRow />
-      <InfoRow />
+      <InfoRow title="キュー登録時刻" />
+      <InfoRow title="ビルド開始時刻" />
     </List.Columns>
     <List.Columns>
-      <InfoRow />
-      <InfoRow />
+      <InfoRow title="ビルド終了時刻" />
+      <InfoRow title="ビルド時間" />
     </List.Columns>
   </List.Container>
 )
@@ -236,7 +251,10 @@ const OwnersSkeleton = () => (
 )
 
 /** The panels of the settings, by the path below `/settings/`. */
-const panels: Record<string, { title: string; subtitle?: boolean; body: Component<{ path: string }> }> = {
+const panels: Record<
+  string,
+  { title: string; subtitle?: (path: string) => JSX.Element; body: Component<{ path: string }> }
+> = {
   '': {
     title: 'General',
     body: (props) => (
@@ -246,13 +264,26 @@ const panels: Record<string, { title: string; subtitle?: boolean; body: Componen
       </>
     ),
   },
-  build: { title: 'Build', body: () => <FormSkeleton fields={4} /> },
+  build: { title: 'Build', body: () => <FormSkeleton fields={7} /> },
   urls: { title: 'URLs', body: () => <FormSkeleton fields={2} /> },
-  portForwarding: { title: 'Port Forwarding', subtitle: true, body: () => <FormSkeleton fields={1} /> },
+  portForwarding: {
+    title: 'Port Forwarding',
+    subtitle: () => 'TCP/UDPポート公開設定 (複数設定可能)',
+    body: () => <FormSkeleton fields={1} />,
+  },
   envVars: { title: 'Environment Variables', body: EnvVarsSkeleton },
   authorization: { title: 'Authorization', body: () => <FormSkeleton fields={2} /> },
-  owners: { title: 'Owners', subtitle: true, body: OwnersSkeleton },
+  owners: {
+    title: 'Owners',
+    subtitle: (path) =>
+      path.startsWith('/apps')
+        ? 'オーナーはアプリ設定の変更, アプリログ/メトリクスの閲覧, 環境変数の閲覧, ビルドログの閲覧が可能になります'
+        : 'オーナーはリポジトリ設定の変更が可能になります',
+    body: OwnersSkeleton,
+  },
 }
+
+const idOf = (path: string) => path.split('/')[2] ?? ''
 
 const below = (path: string, parent: string) => path.split(parent)[1]?.replace(/^\//, '') ?? ''
 
@@ -260,24 +291,26 @@ const below = (path: string, parent: string) => path.split(parent)[1]?.replace(/
 export const SettingsPanelSkeleton: Component<{ path: string }> = (props) => {
   const panel = () => panels[below(props.path, '/settings')] ?? panels['']
   return (
-    <DataTable.Container>
-      <DataTable.Title>{panel().title}</DataTable.Title>
-      <Show when={panel().subtitle}>
-        <DataTable.SubTitle>
-          <BoneText class="w-80 max-w-full" />
-        </DataTable.SubTitle>
-      </Show>
-      <Dynamic component={panel().body} path={props.path} />
-    </DataTable.Container>
+    <Reserved path={props.path} name="panel">
+      <DataTable.Container>
+        <DataTable.Title>{panel().title}</DataTable.Title>
+        <Show when={panel().subtitle}>
+          {(subtitle) => <DataTable.SubTitle>{subtitle()(props.path)}</DataTable.SubTitle>}
+        </Show>
+        <Dynamic component={panel().body} path={props.path} />
+      </DataTable.Container>
+    </Reserved>
   )
 }
 
 // --- Pages
 
-const Section: ParentComponent<{ title: string }> = (props) => (
+const Section: ParentComponent<{ title: string; path: string }> = (props) => (
   <DataTable.Container>
     <DataTable.Title>{props.title}</DataTable.Title>
-    {props.children}
+    <Reserved path={props.path} name={props.title}>
+      {props.children}
+    </Reserved>
   </DataTable.Container>
 )
 
@@ -285,14 +318,9 @@ const SettingsSkeleton: Component<{ path: string }> = (props) => (
   <MainViewContainer>
     <SideView.Container>
       <SideView.Side>
-        <Repeat count={props.path.startsWith('/apps') ? 6 : 3}>
-          {() => (
-            <div class="flex h-11 items-center gap-1 px-4">
-              <Bone class="size-6 rounded" />
-              <BoneText class="text-bold w-28" />
-            </div>
-          )}
-        </Repeat>
+        <Show when={props.path.startsWith('/apps')} fallback={<RepositorySettingsMenu id={idOf(props.path)} />}>
+          <AppSettingsMenu id={idOf(props.path)} />
+        </Show>
       </SideView.Side>
       <SideView.Main>
         <SettingsPanelSkeleton path={props.path} />
@@ -310,8 +338,8 @@ export const TabSkeleton: Component<{ path: string }> = (props) => {
       <Show
         when={tab()[0] === 'builds'}
         fallback={
-          <Show when={isApp()} fallback={<RepositoryInfoSkeleton />}>
-            <AppInfoSkeleton />
+          <Show when={isApp()} fallback={<RepositoryInfoSkeleton path={props.path} />}>
+            <AppInfoSkeleton path={props.path} />
           </Show>
         }
       >
@@ -319,12 +347,12 @@ export const TabSkeleton: Component<{ path: string }> = (props) => {
           <Show
             when={tab()[1]}
             fallback={
-              <Section title="Builds">
-                <RowsSkeleton count={6} />
+              <Section path={props.path} title="Builds">
+                <RowsSkeleton count={10} />
               </Section>
             }
           >
-            <Section title="Build Status">
+            <Section path={props.path} title="Build Status">
               <BuildStatusSkeleton />
             </Section>
           </Show>
@@ -334,21 +362,21 @@ export const TabSkeleton: Component<{ path: string }> = (props) => {
   )
 }
 
-const AppInfoSkeleton = () => (
-  <div class="h-full w-full scrollbar-gutter-stable overflow-y-auto">
+const AppInfoSkeleton: Component<{ path: string }> = (props) => (
+  <div class="w-full">
     <div class="bg-ui-background w-full px-8 pt-10 pb-18 max-md:px-4">
       <div class="mx-auto w-full max-w-250">
-        <Section title="Deployment">
+        <Section path={props.path} title="Deployment">
           <DeploymentSkeleton />
         </Section>
       </div>
     </div>
     <div class="bg-ui-primary w-full px-8 pt-10 pb-18 max-md:px-4">
       <div class="mx-auto flex w-full max-w-250 flex-col gap-8">
-        <Section title="Branch Resolution">
+        <Section path={props.path} title="Branch Resolution">
           <BranchSkeleton />
         </Section>
-        <Section title="Latest Builds">
+        <Section path={props.path} title="Latest Builds">
           <RowsSkeleton count={4} />
         </Section>
       </div>
@@ -356,7 +384,7 @@ const AppInfoSkeleton = () => (
   </div>
 )
 
-const RepositoryInfoSkeleton = () => (
+const RepositoryInfoSkeleton: Component<{ path: string }> = (props) => (
   <MainViewContainer>
     <div class="flex w-full flex-col gap-8">
       <DataTable.Container>
@@ -364,12 +392,14 @@ const RepositoryInfoSkeleton = () => (
           Apps
           <Bone class="h-11 w-39 rounded-lg" />
         </DataTable.Title>
-        <RowsSkeleton count={1} />
+        <Reserved path={props.path} name="Apps">
+          <RowsSkeleton count={1} />
+        </Reserved>
       </DataTable.Container>
-      <Section title="Information">
+      <Section path={props.path} title="Information">
         <List.Container>
-          <InfoRow />
-          <InfoRow />
+          <InfoRow title="Name" />
+          <InfoRow title="URL" />
         </List.Container>
       </Section>
     </div>
@@ -385,15 +415,53 @@ export const NavSkeleton: Component<{ app?: boolean }> = (props) => (
   </Nav>
 )
 
-const TabsSkeleton: Component<{ count: number }> = (props) => (
+const AppsTabsSkeleton = () => (
   <WithNav.Tabs>
-    <Repeat count={props.count}>{() => <Bone class="h-11 w-32 rounded-full" />}</Repeat>
+    <For each={['My Apps', 'All Apps']}>
+      {(label) => (
+        <TabRound disabled>
+          <div class="i-material-symbols:deployed-code-outline shrink-0 text-2xl/6" />
+          {label}
+        </TabRound>
+      )}
+    </For>
+    <Bone class="ml-auto h-11 w-39 rounded-lg" />
   </WithNav.Tabs>
+)
+
+const CreateAppSkeleton = () => (
+  <div class="flex w-full flex-col items-center gap-10">
+    <Progress.Container>
+      <For each={steps}>
+        {(step, i) => (
+          <Progress.Step
+            title={step.title}
+            description={step.description}
+            state={i() === 0 ? 'current' : 'incomplete'}
+          />
+        )}
+      </For>
+    </Progress.Container>
+    <div class="bg-ui-primary flex w-full flex-col gap-6 rounded-lg p-6">
+      <div class="border-ui-border h-12 w-full rounded-lg border" />
+      <List.Container>
+        <div class="h-16" />
+        <RepositoryChoicesSkeleton />
+      </List.Container>
+    </div>
+  </div>
 )
 
 /** What is below the header. */
 export const PageSkeleton: Component<{ path: string }> = (props) => {
-  const title = () => ({ '/apps': 'Apps', '/builds': 'Build Queue', '/settings': 'Settings' })[props.path]
+  const title = () =>
+    ({
+      '/apps': 'Apps',
+      '/builds': 'Build Queue',
+      '/settings': 'Settings',
+      '/apps/new': 'Create Application',
+      '/repos/new': 'Register Repository',
+    })[props.path]
   const isResource = () => /^\/(apps|repos)\/(?!new$)/.test(props.path)
   const isApp = () => props.path.startsWith('/apps/')
   return (
@@ -402,9 +470,17 @@ export const PageSkeleton: Component<{ path: string }> = (props) => {
         <Show when={isResource()} fallback={<Nav title={title() ?? <BoneText class="w-60" />} />}>
           <NavSkeleton app={isApp()} />
         </Show>
-        <Show when={isResource() || props.path === '/apps'}>
-          <TabsSkeleton count={isApp() ? 3 : 2} />
-        </Show>
+        <Switch>
+          <Match when={props.path === '/apps'}>
+            <AppsTabsSkeleton />
+          </Match>
+          <Match when={isResource() && isApp()}>
+            <AppTabs id={idOf(props.path)} />
+          </Match>
+          <Match when={isResource()}>
+            <RepositoryTabs id={idOf(props.path)} />
+          </Match>
+        </Switch>
       </WithNav.Navs>
       <WithNav.Body>
         <Show when={!isResource()} fallback={<TabSkeleton path={props.path} />}>
@@ -414,7 +490,16 @@ export const PageSkeleton: Component<{ path: string }> = (props) => {
               <MainViewContainer background={props.path === '/settings' ? 'white' : 'grey'}>
                 <Show
                   when={props.path === '/settings'}
-                  fallback={props.path === '/builds' ? <RowsSkeleton count={8} /> : <FormSkeleton fields={4} />}
+                  fallback={
+                    <Switch fallback={<FormSkeleton fields={4} />}>
+                      <Match when={props.path === '/builds'}>
+                        <RowsSkeleton count={15} />
+                      </Match>
+                      <Match when={props.path === '/apps/new'}>
+                        <CreateAppSkeleton />
+                      </Match>
+                    </Switch>
+                  }
                 >
                   <SshKeysSkeleton />
                 </Show>
@@ -422,7 +507,7 @@ export const PageSkeleton: Component<{ path: string }> = (props) => {
             }
           >
             <div class="bg-ui-background h-full w-full px-[max(calc(50%-500px),32px)] pt-10 max-md:px-4">
-              <Bone class="mb-8 h-12 w-full rounded-lg" />
+              <div class="border-ui-border bg-ui-primary mb-8 h-12 w-full rounded-lg border" />
               <AppsSkeleton />
             </div>
           </Show>

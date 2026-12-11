@@ -8,6 +8,7 @@ import {
   getRepository,
   getRepositoryCommits,
   isOwner,
+  known,
   revalidateApplication,
   revalidateBuilds,
 } from '/@/libs/api'
@@ -34,9 +35,13 @@ const ApplicationContext = createContext<ApplicationData>()
 
 export const ApplicationDataProvider: ParentComponent<{ id: string }> = (props) => {
   const id = () => props.id
-  const app = createLiveQuery(id, getApplication)
-  const repo = createLiveQuery(() => app().repositoryId, getRepository)
-  const builds = createLiveQuery(id, (id) => getBuilds(id).then((builds) => builds.toSorted(byQueuedAtDesc)))
+  const app = createLiveQuery(id, getApplication, known.applications)
+  const repo = createLiveQuery(() => app().repositoryId, getRepository, known.repositories)
+  const builds = createLiveQuery(
+    id,
+    (id) => getBuilds(id).then((builds) => builds.toSorted(byQueuedAtDesc)),
+    known.builds,
+  )
   const commits = createDeferredFetch(() => getRepositoryCommits([app().commit, ...builds().map((b) => b.commit)]))
   const hasPermission = createMemo(() => isOwner(me(), app()))
   const refetch = async () => {

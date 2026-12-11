@@ -5,8 +5,8 @@ import { PageBoundary, Recovering } from '/@/components/layouts/PageBoundary'
 import { SlowNavigation } from '/@/components/layouts/SlowNavigation'
 import { WithNav } from '/@/components/layouts/WithNav'
 import { RepositoryNav } from '/@/components/templates/repo/RepositoryNav'
+import { RepositoryTabs } from '/@/components/templates/repo/RepositoryTabs'
 import { NavSkeleton, TabSkeleton } from '/@/components/templates/Skeletons'
-import { TabIndicator, TabLink } from '/@/components/UI/TabRound'
 import { RepositoryDataProvider, useRepositoryData } from '/@/features/repository/data'
 import { isTransient } from '/@/libs/recovery'
 
@@ -46,17 +46,7 @@ export default (props: RouteSectionProps) => {
           >
             <NavHeader />
           </Errored>
-          <WithNav.Tabs>
-            <TabLink href={`/repos/${params.id}`} end>
-              <div class="i-material-symbols:insert-chart-outline shrink-0 text-2xl/6" />
-              Info
-            </TabLink>
-            <TabLink href={`/repos/${params.id}/settings`}>
-              <div class="i-material-symbols:settings-outline shrink-0 text-2xl/6" />
-              Settings
-            </TabLink>
-            <TabIndicator />
-          </WithNav.Tabs>
+          <RepositoryTabs id={params.id} />
         </WithNav.Navs>
         <WithNav.Body>
           <PageBoundary skeleton={<TabSkeleton path={location.pathname} />}>

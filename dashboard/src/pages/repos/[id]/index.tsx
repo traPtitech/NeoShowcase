@@ -1,7 +1,8 @@
-import { useNavigate } from '@solidjs/router'
+import { useLocation, useNavigate } from '@solidjs/router'
 import { Show } from 'solid-js'
 import { DataTable } from '/@/components/layouts/DataTable'
 import { MainViewContainer } from '/@/components/layouts/MainView'
+import { Measured } from '/@/components/layouts/Measured'
 import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { AppsList, List } from '/@/components/templates/List'
 import { Button } from '/@/components/UI/Button'
@@ -37,6 +38,7 @@ const AddNewAppButton = () => {
 }
 
 export default () => {
+  const location = useLocation()
   const { repo, apps, commits } = useRepositoryData()
   const isEmpty = () => apps().length === 0
 
@@ -52,17 +54,19 @@ export default () => {
               </OptionalBoundary>
             </Show>
           </DataTable.Title>
-          <Show when={isEmpty()} fallback={<AppsList apps={apps()} commits={commits()} />}>
-            <List.Container>
-              <List.PlaceHolder>
-                <div class="i-material-symbols:deployed-code-outline text-20/20 shrink-0" />
-                No Apps
-                <OptionalBoundary>
-                  <AddNewAppButton />
-                </OptionalBoundary>
-              </List.PlaceHolder>
-            </List.Container>
-          </Show>
+          <Measured path={location.pathname} name="Apps">
+            <Show when={isEmpty()} fallback={<AppsList apps={apps()} commits={commits()} />}>
+              <List.Container>
+                <List.PlaceHolder>
+                  <div class="i-material-symbols:deployed-code-outline text-20/20 shrink-0" />
+                  No Apps
+                  <OptionalBoundary>
+                    <AddNewAppButton />
+                  </OptionalBoundary>
+                </List.PlaceHolder>
+              </List.Container>
+            </Show>
+          </Measured>
         </DataTable.Container>
         <DataTable.Container>
           <DataTable.Title>Information</DataTable.Title>

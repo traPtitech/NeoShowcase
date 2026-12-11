@@ -72,14 +72,16 @@ export const BuildRow: Component<Props> = (props) => {
             <OptionalBoundary fallback={shortSha(props.build.commit)}>{commitDetails()}</OptionalBoundary>
           </div>
           <div class="grow-1" />
-          <Show when={props.app} keyed>
-            {(app) => (
-              <div class="ml-auto flex w-fit items-center truncate text-right">
-                <div class="i-material-symbols:deployed-code-outline shrink-0 text-xl/5" />
-                {app.name}
-              </div>
-            )}
-          </Show>
+          <OptionalBoundary>
+            <Show when={props.app} keyed>
+              {(app) => (
+                <div class="ml-auto flex w-fit items-center truncate text-right">
+                  <div class="i-material-symbols:deployed-code-outline shrink-0 text-xl/5" />
+                  {app.name}
+                </div>
+              )}
+            </Show>
+          </OptionalBoundary>
         </div>
       </div>
     </a>

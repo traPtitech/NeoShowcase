@@ -65,7 +65,9 @@ export const AppsList: Component<{
 }
 
 export const BuildList: Component<{
-  builds: { build: Build; app?: Application }[]
+  builds: { build: Build }[]
+  /** May be pending. */
+  appOf?: (build: Build) => Application | undefined
   currentBuild?: Build['id']
   commits?: CommitsMap
 }> = (props) => {
@@ -76,7 +78,7 @@ export const BuildList: Component<{
           <BuildRow
             build={b().build}
             commits={props.commits}
-            app={b().app}
+            app={props.appOf?.(b().build)}
             isCurrent={b().build.id === props.currentBuild}
           />
         )}

@@ -4,6 +4,7 @@ import { type Application, type Build, DeployType } from '/@/api/neoshowcase/pro
 import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { styled } from '/@/components/styled-components'
 import Badge from '/@/components/UI/Badge'
+import { BoneText } from '/@/components/UI/Bone'
 import { Button } from '/@/components/UI/Button'
 import Code from '/@/components/UI/Code'
 import JumpButton from '/@/components/UI/JumpButton'
@@ -122,17 +123,21 @@ const AppDeployInfo: Component<{
           <List.RowContent class="min-w-0 shrink-0 grow-1 basis-0">
             <List.RowTitle>Source Commit</List.RowTitle>
             <List.RowData>
-              <OptionalBoundary fallback={deployedHash()}>{deployedCommitDisplay()}</OptionalBoundary>
-              <Show when={props.deployedBuild?.id === props.latestBuildId}>
-                <ToolTip content="最新のビルドがデプロイされています">
-                  <Badge variant="success">Latest</Badge>
-                </ToolTip>
-              </Show>
+              <OptionalBoundary skeleton={<BoneText class="w-40" />}>
+                <OptionalBoundary fallback={deployedHash()}>{deployedCommitDisplay()}</OptionalBoundary>
+                <Show when={props.deployedBuild?.id === props.latestBuildId}>
+                  <ToolTip content="最新のビルドがデプロイされています">
+                    <Badge variant="success">Latest</Badge>
+                  </ToolTip>
+                </Show>
+              </OptionalBoundary>
             </List.RowData>
           </List.RowContent>
-          <Show when={props.deployedBuild}>
-            <JumpButton href={`/apps/${props.app.id}/builds/${props.deployedBuild?.id}`} tooltip="ビルドの詳細" />
-          </Show>
+          <OptionalBoundary>
+            <Show when={props.deployedBuild}>
+              <JumpButton href={`/apps/${props.app.id}/builds/${props.deployedBuild?.id}`} tooltip="ビルドの詳細" />
+            </Show>
+          </OptionalBoundary>
         </DeployInfoContainer>
         <DeployInfoContainer class={'col-span-2'}>
           <List.RowContent>

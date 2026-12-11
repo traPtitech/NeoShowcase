@@ -90,6 +90,12 @@ Solid holds an update until all the data it needs is there, so the default is a 
 - Nothing jumps when the data arrives. Skeletons (`templates/Skeletons.tsx`) are the real layout components with
   `Bone` / `BoneText` in place of the data, and headings that are known are already there. Change them along with what
   they stand for (`e2e/motion.spec.ts` compares them).
+- What depends on the data (how many rows?) is remembered from the last visit: `SectionBoundary` does so, elsewhere
+  wrap the content in `<Measured>` and its skeleton in `<Reserved>` (`layouts/Measured.tsx`).
+- What is known needs no skeleton: `known` / `learn` (`/@/libs/api`) keep what lists and earlier visits have told, which
+  `createLiveQuery` shows while it fetches.
+- Pages do not scroll within themselves: the element below the header does (`pageScroller`), and keeps the place of its
+  scrollbar.
 - An unreachable server is no error view: the boundaries keep the skeleton (or the last data) and `/@/libs/recovery`
   retries in the background, at once when the window is focused. Only what stays broken gets a snackbar
   (`ConnectionNotice`). The error view is for what a retry will not solve (not found, forbidden, a bug).

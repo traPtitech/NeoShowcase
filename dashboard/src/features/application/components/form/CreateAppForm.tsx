@@ -2,6 +2,7 @@ import { createForm, Form, handleSubmit, setInput, validate } from '@formisch/so
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { type Component, createEffect, createSignal, For, Match, Show, Switch } from 'solid-js'
 import { Progress } from '/@/components/UI/StepProgress'
+import { createAppSteps as steps } from '/@/features/application/steps'
 import { client, getRepository, handleAPIError } from '/@/libs/api'
 import { createLiveQuery } from '/@/libs/liveQuery'
 import { toast } from '/@/libs/toast'
@@ -14,12 +15,6 @@ import { envVarSchema, envVarsMessageToSchema } from '../../schema/envVarSchema'
 import GeneralStep from './GeneralStep'
 import RepositoryStep from './RepositoryStep'
 import WebsiteStep from './WebsiteStep'
-
-const steps = [
-  { id: 'repository', title: '1. Repository', description: 'リポジトリの選択' },
-  { id: 'general', title: '2. Build Settings', description: 'ビルド設定' },
-  { id: 'website', title: '3. URLs', description: 'アクセスURLの設定' },
-] as const
 
 type StepId = (typeof steps)[number]['id']
 
