@@ -1,0 +1,11 @@
+prometheus.scrape "cadvisor" {
+  targets = [{
+    "__address__" = "cadvisor:8080",
+    "instance"    = "cadvisor",
+  }]
+  job_name        = "cadvisor"
+  scrape_interval = "1m"
+  scrape_timeout  = "10s"
+  body_size_limit = "256MiB"
+  forward_to      = [prometheus.remote_write.victoria_metrics.receiver]
+}

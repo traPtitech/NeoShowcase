@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: victoria-metrics
+
+spec:
+  serviceName: victoria-metrics
+  replicas: 1
+  selector:
+    matchLabels:
+      app: victoria-metrics
+
+  template:
+    metadata:
+      labels:
+        app: victoria-metrics
+    spec:
+      enableServiceLinks: false
+
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: victoria-metrics-data
+
+      containers:
+        - name: victoria-metrics
+          image: victoriametrics/victoria-metrics:v1.102.1
+          imagePullPolicy: IfNotPresent
+          args:
+            - --maxLabelsPerTimeseries=128
+            - --storageDataPath=/data
+            - --retentionPeriod=7d
+          ports:
+            - name: http
+              containerPort: 8428
+          volumeMounts:
+            - name: data
+              mountPath: /data

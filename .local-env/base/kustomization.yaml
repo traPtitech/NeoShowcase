@@ -1,0 +1,70 @@
+resources:
+  - alloy
+  - auth
+  - db
+  # Uncomment this line if you want to try gitea integration
+  # - gitea
+  - monitor
+  - ns-apps
+  - ns-system
+  - registry
+  - traefik
+  - db-aliases.yaml
+
+configMapGenerator:
+  - name: buildkit-local
+    namespace: ns-system
+    files:
+      - ns-system/buildkitd.toml
+
+patches:
+  - patch: |-
+      apiVersion: batch/v1
+      kind: Job
+      metadata:
+        name: ns-migrate
+        namespace: ns-system
+      spec:
+        ttlSecondsAfterFinished: 600
+        activeDeadlineSeconds: 900
+        template:
+          spec:
+            initContainers:
+              - name: wait-for-db
+                command: ["sh", "-ec", "until mariadb-admin ping --skip-ssl -h mariadb.db.svc.cluster.local --silent; do sleep 2; done"]
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: buildkit
+        namespace: ns-system
+      $patch: delete
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ns-builder
+        namespace: ns-system
+      spec:
+        template:
+          spec:
+            volumes:
+              - name: buildkit-config
+                configMap:
+                  name: buildkit-local
+
+replacements:
+  - source:
+      kind: ConfigMap
+      name: fixture-values
+      namespace: db
+      fieldPath: data.NS_DEV_MARIADB_IMAGE
+    targets:
+      - select:
+          kind: Job
+          name: ns-migrate
+          namespace: ns-system
+        fieldPaths:
+          - spec.template.spec.initContainers.[name=wait-for-db].image
+        options:
+          create: true
