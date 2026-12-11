@@ -31,8 +31,8 @@ DB の場所は `NS_DB_HOST` と `NS_DB_PORT` で変えられます。WSL のミ
 
 ジャーニーによらず成り立つべきことは、次の2つが全ページで確かめます。ページを足したら `support/scenario.ts` の `givenEveryPage` に加えてください。
 
-- `pages.spec.ts`: オーナー、他人、管理者のそれぞれで、どのページも URL から直接開ける
-- `mobile.spec.ts`: スマートフォンの画面幅で横にはみ出さない
+- `pages.spec.ts`: オーナー、他人、管理者のそれぞれで、どのページも URL から直接開け、何も枠からはみ出さない
+- `mobile.spec.ts`: スマートフォンの画面幅でも、何も枠からはみ出さない (はみ出しの判定は `support/overflow.ts`)
 
 ## 自動で検査されること
 

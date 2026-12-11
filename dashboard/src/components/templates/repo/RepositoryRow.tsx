@@ -7,7 +7,7 @@ import { isOwner } from '/@/libs/api'
 import { originToIcon, repositoryURLToOrigin } from '/@/libs/application'
 import { me } from '/@/libs/session'
 
-const Container = styled('div', 'flex h-19 w-full items-center gap-8 bg-ui-primary p-4 pl-5')
+const Container = styled('div', 'flex h-19 w-full items-center gap-8 bg-ui-primary p-4 pl-5 max-md:gap-3')
 
 const TitleContainer = styled('div', 'flex w-full items-center gap-2 overflow-hidden')
 
@@ -35,9 +35,11 @@ export const RepositoryRow: Component<Props> = (props) => {
               <Button
                 variants="border"
                 size="medium"
+                aria-label="Add New App"
                 tooltip={{ content: 'このリポジトリからアプリケーションを作成します' }}
               >
-                Add New App
+                <span class="max-md:hidden">Add New App</span>
+                <div class="i-material-symbols:add text-2xl/6 md:hidden" />
               </Button>
             </a>
           </div>

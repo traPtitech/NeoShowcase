@@ -10,7 +10,12 @@ import { inputToNumber, numberToInput } from '/@/libs/schemaUtil'
 import { systemInfo } from '/@/libs/session'
 import type { ApplicationFormStore } from '../../../schema/applicationSchema'
 
-const URLContainer = styled('div', 'flex items-start gap-2')
+// the parts go to the next line where there is no room for them
+const URLContainer = styled('div', 'flex flex-wrap items-start gap-2')
+
+const URLGroup = styled('div', 'flex items-start gap-2')
+
+const URLInput = styled('div', 'min-w-0 grow basis-40')
 
 const URLItem: ParentComponent<ComponentProps<'div'> & { fixedWidth?: boolean }> = (props) => {
   const extraProps = omit(props, 'fixedWidth', 'class')
@@ -47,34 +52,70 @@ const UrlField: Component<Props> = (props) => {
   return (
     <FormItem title="URL" required>
       <URLContainer>
-        <URLItem fixedWidth>
-          <Field of={props.form} path={['form', 'websites', props.index, 'https']}>
+        <URLGroup>
+          <URLItem fixedWidth>
+            <Field of={props.form} path={['form', 'websites', props.index, 'https']}>
+              {(field) => (
+                <SingleSelect
+                  tooltip={{
+                    content: (
+                      <>
+                        <div>スキーム</div>
+                        <div>通常はhttpsが推奨です</div>
+                      </>
+                    ),
+                  }}
+                  {...field.props}
+                  options={schemeOptions}
+                  value={field.input}
+                  setValue={(v) => field.onInput(v)}
+                  readOnly={props.readonly}
+                />
+              )}
+            </Field>
+          </URLItem>
+          <URLItem>://</URLItem>
+        </URLGroup>
+        <div class="flex min-w-0 grow basis-85 flex-wrap gap-2 max-md:basis-full">
+          <Show when={selectedDomain()?.startsWith('*')}>
+            <Field of={props.form} path={['form', 'websites', props.index, 'subdomain']}>
+              {(field) => (
+                <URLInput>
+                  <TextField
+                    placeholder="subdomain"
+                    tooltip={{ content: 'サブドメイン名' }}
+                    {...field.props}
+                    value={field.input ?? ''}
+                    error={field.errors?.[0]}
+                    readOnly={props.readonly}
+                  />
+                </URLInput>
+              )}
+            </Field>
+          </Show>
+          <Field of={props.form} path={['form', 'websites', props.index, 'domain']}>
             {(field) => (
-              <SingleSelect
-                tooltip={{
-                  content: (
-                    <>
-                      <div>スキーム</div>
-                      <div>通常はhttpsが推奨です</div>
-                    </>
-                  ),
-                }}
-                {...field.props}
-                options={schemeOptions}
-                value={field.input}
-                setValue={(v) => field.onInput(v)}
-                readOnly={props.readonly}
-              />
+              <URLInput>
+                <SingleSelect
+                  tooltip={{ content: 'ドメイン名' }}
+                  {...field.props}
+                  options={domainOptions()}
+                  value={field.input}
+                  setValue={(v) => field.onInput(v)}
+                  readOnly={props.readonly}
+                />
+              </URLInput>
             )}
           </Field>
-        </URLItem>
-        <URLItem>://</URLItem>
-        <Show when={selectedDomain()?.startsWith('*')}>
-          <Field of={props.form} path={['form', 'websites', props.index, 'subdomain']}>
+        </div>
+      </URLContainer>
+      <URLContainer>
+        <URLGroup class="min-w-0 grow basis-60">
+          <URLItem>/</URLItem>
+          <Field of={props.form} path={['form', 'websites', props.index, 'pathPrefix']}>
             {(field) => (
               <TextField
-                placeholder="subdomain"
-                tooltip={{ content: 'サブドメイン名' }}
+                tooltip={{ content: '(Advanced) 指定Prefixが付いていたときのみアプリへルーティング' }}
                 {...field.props}
                 value={field.input ?? ''}
                 error={field.errors?.[0]}
@@ -82,53 +123,29 @@ const UrlField: Component<Props> = (props) => {
               />
             )}
           </Field>
-        </Show>
-        <Field of={props.form} path={['form', 'websites', props.index, 'domain']}>
-          {(field) => (
-            <SingleSelect
-              tooltip={{ content: 'ドメイン名' }}
-              {...field.props}
-              options={domainOptions()}
-              value={field.input}
-              setValue={(v) => field.onInput(v)}
-              readOnly={props.readonly}
-            />
-          )}
-        </Field>
-      </URLContainer>
-      <URLContainer>
-        <URLItem>/</URLItem>
-        <Field of={props.form} path={['form', 'websites', props.index, 'pathPrefix']}>
-          {(field) => (
-            <TextField
-              tooltip={{ content: '(Advanced) 指定Prefixが付いていたときのみアプリへルーティング' }}
-              {...field.props}
-              value={field.input ?? ''}
-              error={field.errors?.[0]}
-              readOnly={props.readonly}
-            />
-          )}
-        </Field>
+        </URLGroup>
         <Show when={props.showHttpPort}>
-          <URLItem> → </URLItem>
-          <URLItem fixedWidth>
-            <Field of={props.form} path={['form', 'websites', props.index, 'httpPort']}>
-              {(field) => (
-                <TextField
-                  placeholder="80"
-                  type="number"
-                  min="0"
-                  tooltip={{ content: 'アプリのHTTP Port番号' }}
-                  {...field.props}
-                  onInput={(e) => field.onInput(inputToNumber(e.currentTarget.value))}
-                  value={numberToInput(field.input)}
-                  error={field.errors?.[0]}
-                  readOnly={props.readonly}
-                />
-              )}
-            </Field>
-          </URLItem>
-          <URLItem>/TCP</URLItem>
+          <URLGroup>
+            <URLItem> → </URLItem>
+            <URLItem fixedWidth>
+              <Field of={props.form} path={['form', 'websites', props.index, 'httpPort']}>
+                {(field) => (
+                  <TextField
+                    placeholder="80"
+                    type="number"
+                    min="0"
+                    tooltip={{ content: 'アプリのHTTP Port番号' }}
+                    {...field.props}
+                    onInput={(e) => field.onInput(inputToNumber(e.currentTarget.value))}
+                    value={numberToInput(field.input)}
+                    error={field.errors?.[0]}
+                    readOnly={props.readonly}
+                  />
+                )}
+              </Field>
+            </URLItem>
+            <URLItem>/TCP</URLItem>
+          </URLGroup>{' '}
         </Show>
       </URLContainer>
       <Show when={warnings().length > 0}>

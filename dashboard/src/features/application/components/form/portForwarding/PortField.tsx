@@ -47,7 +47,7 @@ type Props = {
 }
 
 const PortField: Component<Props> = (props) => (
-  <div class="flex w-full items-center gap-6">
+  <div class="flex w-full items-center gap-6 max-md:flex-col max-md:items-end max-md:gap-2">
     <PortVisualContainer variant="wrapper">
       <PortVisualContainer variant="from">
         <Field of={props.form} path={['form', 'portPublications', props.index, 'internetPort']}>

@@ -15,7 +15,7 @@ const Row = styled('div', 'flex w-full items-center gap-2 bg-ui-primary px-5 py-
 
 const Columns = styled('div', 'flex w-full gap-0.25')
 
-const RowContent = styled('div', 'flex w-full flex-col items-start')
+const RowContent = styled('div', 'flex w-full min-w-0 flex-col items-start')
 
 const RowTitle = styled('h3', 'flex items-center gap-1 text-medium text-text-grey')
 

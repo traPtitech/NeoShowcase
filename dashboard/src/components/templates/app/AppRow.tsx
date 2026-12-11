@@ -18,9 +18,9 @@ const darkContainerStyle = 'bg-ui-secondary hover:bg-color-overlay-ui-secondary-
 
 const TitleContainer = styled('div', 'flex w-full items-center gap-2')
 
-const AppName = styled('div', 'h4-regular w-full truncate text-text-black')
+const AppName = styled('div', 'h4-regular grow truncate text-text-black')
 
-const UpdatedAt = styled('div', 'caption-regular shrink-0 text-text-grey')
+const UpdatedAt = styled('div', 'caption-regular whitespace-nowrap text-text-grey')
 
 const MetaContainer = styled('div', 'caption-regular flex w-full items-center gap-1 p-0 pl-8 text-text-grey')
 
@@ -62,7 +62,7 @@ export const AppRow: Component<Props> = (props) => {
               const date = timestampDate(updatedAt)
               const diff = diffHuman(date)
               return (
-                <ToolTip content={date.toLocaleString()}>
+                <ToolTip content={date.toLocaleString()} class="shrink-0">
                   <UpdatedAt>{diff()}</UpdatedAt>
                 </ToolTip>
               )
@@ -71,13 +71,13 @@ export const AppRow: Component<Props> = (props) => {
         </TitleContainer>
         <MetaContainer>
           <div class="i-mdi:source-branch shrink-0 text-base" />
-          <OptionalBoundary fallback={<div class="w-fit truncate">{props.app.refName}</div>}>
-            <ToolTip content={commitTooltip()} style="left">
-              <div class="w-fit truncate">{commitDisplay()}</div>
+          <OptionalBoundary fallback={<div class="truncate">{props.app.refName}</div>}>
+            <ToolTip content={commitTooltip()} style="left" class="min-w-0">
+              <div class="truncate">{commitDisplay()}</div>
             </ToolTip>
           </OptionalBoundary>
           <Show when={props.app.websites.length > 0}>
-            <div class="ml-auto w-fit truncate text-right">{getWebsiteURL(props.app.websites[0])}</div>
+            <div class="ml-auto max-w-1/2 shrink-0 truncate text-right">{getWebsiteURL(props.app.websites[0])}</div>
             <Show when={props.app.websites.length > 1}>
               <Badge variant="text">{`+${props.app.websites.length - 1}`}</Badge>
             </Show>

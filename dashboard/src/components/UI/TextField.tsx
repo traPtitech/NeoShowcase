@@ -66,7 +66,7 @@ export const TextField: Component<Props> = (props) => {
     >
       <Show when={props.label}>
         <TitleContainer>
-          <KTextField.Label class="text-bold text-text-black whitespace-nowrap">{props.label}</KTextField.Label>
+          <KTextField.Label class="text-bold text-text-black">{props.label}</KTextField.Label>
           <Show when={props.required}>
             <RequiredMark>*</RequiredMark>
           </Show>

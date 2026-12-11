@@ -26,7 +26,7 @@ export const Nav: ParentComponent<Props> = (props) => {
           </a>
         )}
       </Show>
-      <div class="w-full overflow-x-clip">
+      <div class="w-full min-w-0 overflow-x-clip">
         <div class="sticky left-[calc(75%-250px)] h-auto w-full max-w-250 overflow-x-hidden">
           <div class="flex items-center gap-2 overflow-x-hidden">
             <Show when={props.icon}>{props.icon}</Show>

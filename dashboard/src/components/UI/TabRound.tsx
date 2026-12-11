@@ -5,7 +5,7 @@ import { Indicator, useIndicatedLink } from './Indicator'
 type Variant = 'primary' | 'ghost'
 
 const tabClass = (active: boolean, variant: Variant = 'primary') => [
-  'motion-press h4-medium inline-flex h-11 w-fit cursor-pointer items-center gap-1 rounded-full border px-4 whitespace-nowrap',
+  'motion-press h4-medium inline-flex h-11 w-fit shrink-0 cursor-pointer items-center gap-1 rounded-full border px-4 whitespace-nowrap max-md:px-3 max-md:text-base',
   active
     ? '!border-2 !border-primary-main !text-primary-main bg-transparency-primary-hover'
     : 'border-1 border-ui-border bg-inherit text-text-grey',

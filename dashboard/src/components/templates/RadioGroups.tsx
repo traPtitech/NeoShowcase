@@ -64,7 +64,7 @@ export const RadioGroup = <T extends string>(props: Props<T>): JSX.Element => {
     >
       <Show when={props.label}>
         <TitleContainer>
-          <KRadioGroup.Label class="text-bold text-text-black whitespace-nowrap">{props.label}</KRadioGroup.Label>
+          <KRadioGroup.Label class="text-bold text-text-black">{props.label}</KRadioGroup.Label>
           <Show when={props.required}>
             <RequiredMark>*</RequiredMark>
           </Show>

@@ -48,7 +48,7 @@ const useModal = (options?: { showCloseButton?: boolean; closeOnClickOutside?: b
       <Dialog open={isOpen()} onOpenChange={setIsOpen}>
         <Dialog.Portal>
           <Dialog.Overlay class="motion-fade bg-black-alpha-600 fixed inset-0" />
-          <div class="fixed inset-0 grid place-items-center p-8">
+          <div class="fixed inset-0 grid place-items-center p-8 max-md:p-4">
             <Dialog.Content
               onPointerDownOutside={(e) => {
                 if (!config.closeOnClickOutside) e.preventDefault()
@@ -70,7 +70,7 @@ const useModal = (options?: { showCloseButton?: boolean; closeOnClickOutside?: b
 
   const Header: ParentComponent = (props) => {
     return (
-      <div class="dialog-header relative flex h-18 w-full shrink-0 items-center px-8 py-2">
+      <div class="dialog-header relative flex h-18 w-full shrink-0 items-center px-8 py-2 max-md:px-5">
         <Dialog.Title class="h2-medium text-text-black">{props.children}</Dialog.Title>
         <Show when={config.showCloseButton}>
           <Dialog.CloseButton
@@ -94,9 +94,9 @@ const useModal = (options?: { showCloseButton?: boolean; closeOnClickOutside?: b
       <Dialog.Description
         as="div"
         class={[
-          'description flex h-auto max-h-full w-full overflow-y-hidden px-8 py-6',
+          'description flex min-h-0 w-full px-8 py-6 max-md:px-5',
           '[.dialog-header~&]:border-ui-border [.dialog-header~&]:border-t-2',
-          (props.fit ?? true) ? 'h-auto' : 'h-full',
+          (props.fit ?? true) ? 'h-auto items-start overflow-y-auto' : 'h-full overflow-y-hidden',
         ]}
       >
         {props.children}
@@ -106,7 +106,7 @@ const useModal = (options?: { showCloseButton?: boolean; closeOnClickOutside?: b
 
   const Footer = styled(
     'div',
-    'flex h-18 w-full items-center justify-end gap-2 px-8 py-2 [.description~&]:border-ui-border [.description~&]:border-t-2',
+    'flex h-18 w-full shrink-0 items-center justify-end gap-2 px-8 py-2 max-md:px-5 [.description~&]:border-ui-border [.description~&]:border-t-2',
   )
 
   return {

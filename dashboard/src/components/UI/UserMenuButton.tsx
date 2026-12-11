@@ -30,20 +30,20 @@ export const UserMenuButton: Component<{
     <DropdownMenu placement="top-end">
       <DropdownMenu.Trigger
         class={[
-          'motion-press w-fit-content relative flex h-11 cursor-pointer items-center gap-2 rounded-lg border-none bg-inherit px-2',
+          'motion-press relative flex h-11 max-w-full cursor-pointer items-center gap-2 rounded-lg border-none bg-inherit px-2',
           'hover:bg-transparency-primary-hover active:bg-transparency-primary-selected',
         ]}
       >
         <UserAvatar user={props.user} size={32} />
-        <span class="text-bold text-text-black max-md:hidden">{props.user.name}</span>
-        <DropdownMenu.Icon class="data-[expanded]:rotate-180deg size-6 transition-transform duration-200">
+        <span class="text-bold text-text-black truncate max-md:hidden">{props.user.name}</span>
+        <DropdownMenu.Icon class="data-[expanded]:rotate-180deg size-6 shrink-0 transition-transform duration-200">
           <div class="i-material-symbols:arrow-drop-down shrink-0 text-2xl/6" />
         </DropdownMenu.Icon>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           class={[
-            'motion-pop bg-ui-primary shadow-default z-1 flex origin-[--kb-menu-content-transform-origin] flex-col rounded-md p-1.5',
+            'motion-pop bg-ui-primary shadow-default z-1 flex max-w-[calc(100vw-16px)] origin-[--kb-menu-content-transform-origin] flex-col rounded-md p-1.5',
           ]}
         >
           <DropdownMenu.Item>

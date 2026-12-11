@@ -1,20 +1,17 @@
+import { overflowing } from './support/overflow'
 import { givenEveryPage } from './support/scenario'
 import { expect, test } from './support/test'
 import { button, dialog, toast } from './support/ui'
 
 /** Runs on a phone (the `mobile` project of playwright.config.ts). */
 
-test('no page has to be scrolled sideways', async ({ page, given, outside }) => {
+test('nothing sticks out of its place on any page', async ({ page, given, outside }) => {
   test.slow()
   for (const { url, shows } of await givenEveryPage(given, outside)) {
     await test.step(url, async () => {
       await page.goto(url)
       await expect(page.locator('#root').getByText(shows).filter({ visible: true }).first()).toBeVisible()
-      const { width, content } = await page.evaluate(() => ({
-        width: window.innerWidth,
-        content: document.documentElement.scrollWidth,
-      }))
-      expect.soft(content, `${url} is wider than the screen`).toBeLessThanOrEqual(width)
+      await expect.soft.poll(() => overflowing(page), { message: url }).toEqual([])
     })
   }
 })

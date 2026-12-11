@@ -100,6 +100,17 @@ Solid holds an update until all the data it needs is there, so the default is a 
   retries in the background, at once when the window is focused. Only what stays broken gets a snackbar
   (`ConnectionNotice`). The error view is for what a retry will not solve (not found, forbidden, a bug).
 
+## Overflow
+
+Names, URLs, refs and commit messages are of any length and without a place to break. On a phone, everything is long.
+
+- A flex item does not get narrower than its content unless told to: `min-w-0` on what may shrink (then `truncate` or let
+  it wrap), `shrink-0` on what must stay whole (dates, badges, icons). `w-full` is neither. In a grid: `minmax(0,1fr)`.
+- A `ToolTip` is an element of its own: in a row, those classes go to `<ToolTip class=...>`, not to what is inside.
+- Text wraps anywhere if it must (`body`), but that does not make a flex item narrower. `overflow-wrap-anywhere` does.
+- Inputs in a row need a way out: `flex-wrap` with a `basis`, or `max-md:flex-col`.
+- E2E fails on whatever sticks out of its box on any page (`e2e/support/overflow.ts`), on a desktop and a phone.
+
 ## Motion
 
 Motion answers what the user did, and is over before it gets in the way. Plain CSS in `src/animate.css` (durations and

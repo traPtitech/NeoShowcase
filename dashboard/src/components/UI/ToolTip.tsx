@@ -10,7 +10,10 @@ export type TooltipProps = {
   /** Text alignment inside the tooltip. @default "center" */
   style?: 'left' | 'center'
   placement?: 'top' | 'bottom' | 'left' | 'right'
-  /** Extra classes for the wrapper element that acts as the hover target. */
+  /**
+   * Extra classes for the wrapper element that acts as the hover target. In a row, it is the wrapper that is the flex item:
+   * `min-w-0` if the children truncate, `shrink-0` if they must stay whole.
+   */
   class?: string
 }
 
@@ -36,7 +39,7 @@ export const ToolTip: ParentComponent<TooltipProps> = (props) => {
         <Tooltip.Portal>
           <Tooltip.Content
             class={[
-              'text-3.5 text-text-white shadow-default z-50 flex max-w-250 flex-col rounded bg-gray-800 px-2.5 py-1.5 leading-5',
+              'overflow-wrap-anywhere text-3.5 text-text-white shadow-default z-50 flex max-w-[min(1000px,calc(100vw-16px))] flex-col rounded bg-gray-800 px-2.5 py-1.5 leading-5',
               'motion-pop origin-[--kb-tooltip-content-transform-origin]',
               (props.style ?? 'center') === 'center' ? 'items-center text-center' : 'items-start text-left',
             ]}

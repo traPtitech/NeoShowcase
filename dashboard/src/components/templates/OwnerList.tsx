@@ -17,7 +17,7 @@ const UsersContainer = styled('div', 'h-auto max-h-full w-full overflow-y-auto r
 
 const UserRowContainer = styled('div', 'flex w-full items-center gap-2 px-5 py-4')
 
-const UserName = styled('div', 'w-full text-medium text-text-black')
+const UserName = styled('div', 'w-full min-w-0 text-medium text-text-black')
 
 const AddOwners: Component<{
   nonOwners: User[]

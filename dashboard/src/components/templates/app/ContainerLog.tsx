@@ -159,7 +159,7 @@ export const ContainerLog: Component<ContainerLogProps> = (props) => {
           atBottom = isScrolledToBottom(e.currentTarget)
         }}
       >
-        <div class="mb-1.5 flex items-center gap-2">
+        <div class="sticky left-0 mb-1.5 flex flex-wrap items-center gap-2 whitespace-normal">
           Loaded until {timestampDate(loadedUntil()).toLocaleString()}
           <Show when={!loadDisabled()} fallback={<span>(reached load limit)</span>}>
             <Button

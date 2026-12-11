@@ -19,7 +19,6 @@ export const filterMenuContentStyle = [
 export const FilterMenu: ParentComponent<{
   filtered: boolean
   contentClass?: string
-  contentStyle?: JSX.CSSProperties
 }> = (props) => (
   <DropdownMenu>
     <DropdownMenu.Trigger
@@ -37,9 +36,7 @@ export const FilterMenu: ParentComponent<{
       </DropdownMenu.Icon>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
-      <DropdownMenu.Content class={[filterMenuContentStyle, props.contentClass]} style={props.contentStyle}>
-        {props.children}
-      </DropdownMenu.Content>
+      <DropdownMenu.Content class={[filterMenuContentStyle, props.contentClass]}>{props.children}</DropdownMenu.Content>
     </DropdownMenu.Portal>
   </DropdownMenu>
 )

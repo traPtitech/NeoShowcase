@@ -26,7 +26,7 @@ export const Header: Component = () => {
       <div class="flex items-center md:hidden">
         <MobileNavigation />
       </div>
-      <a href="/">
+      <a href="/" class="shrink-0">
         {/* 画面幅が768px以下の時はSmallLogoImageを表示する */}
         <picture>
           <source srcset={SmallLogoImage} media="(max-width: 768px)" />
@@ -58,7 +58,7 @@ export const Header: Component = () => {
           </Button>
         </a>
       </div>
-      <div class="ml-auto">
+      <div class="ml-auto min-w-0">
         <SectionBoundary title="User Info" variant="compact" skeleton={<UserMenuSkeleton />}>
           <UserMenuButton user={me()} />
         </SectionBoundary>

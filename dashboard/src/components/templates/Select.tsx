@@ -8,7 +8,7 @@ import { TooltipInfoIcon } from '../UI/TooltipInfoIcon'
 import { RequiredMark, TitleContainer } from './FormItem'
 
 const itemStyleBase = [
-  'cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border-none bg-inherit text-bold text-text-black',
+  'cursor-pointer items-center gap-2 rounded-lg border-none bg-inherit text-bold text-text-black',
   'hover:bg-transparency-primary-hover data-[highlighted]:bg-transparency-primary-hover',
   'data-[disabled]:!bg-text-disabled data-[disabled]:!text-text-black data-[disabled]:cursor-not-allowed',
 ]
@@ -22,7 +22,7 @@ const singleItemStyle = [
 const multiItemStyle = [itemStyleBase, 'p-2']
 
 const triggerStyle = [
-  'motion-tint grid h-12 w-full max-w-72 cursor-pointer grid-cols-[1fr_24px] content-center items-center gap-1 rounded-lg border-none bg-ui-primary px-4 py-2.5 text-text-black outline outline-1 outline-ui-border',
+  'motion-tint grid h-12 w-full max-w-72 cursor-pointer grid-cols-[minmax(0,1fr)_24px] content-center items-center gap-1 rounded-lg border-none bg-ui-primary px-4 py-2.5 text-text-black outline outline-1 outline-ui-border',
   'focus-visible:outline-2 focus-visible:outline-primary-main',
   'data-[expanded]:outline-2 data-[expanded]:outline-primary-main',
   'data-[disabled]:!bg-ui-tertiary data-[disabled]:!text-text-disabled data-[disabled]:cursor-not-allowed',
@@ -34,7 +34,7 @@ const iconStyle = 'size-6 shrink-0'
 const expandIconStyle = [iconStyle, 'transition-transform duration-200 data-[expanded]:rotate-180']
 
 const contentStyleBase = 'motion-pop rounded-md bg-ui-primary shadow-default'
-const selectContentStyle = [contentStyleBase, 'origin-[--kb-select-content-transform-origin]']
+const selectContentStyle = [contentStyleBase, 'max-w-[calc(100vw-16px)] origin-[--kb-select-content-transform-origin]']
 const comboBoxContentStyle = [contentStyleBase, 'max-w-72 origin-[--kb-combobox-content-transform-origin]']
 
 const listBoxStyle = 'max-h-100 overflow-y-auto p-1.5'
@@ -84,7 +84,7 @@ const FieldTitle = (props: {
 }): JSX.Element => (
   <Show when={props.label}>
     <TitleContainer>
-      <props.Label class="text-bold text-text-black whitespace-nowrap">{props.label}</props.Label>
+      <props.Label class="text-bold text-text-black">{props.label}</props.Label>
       <Show when={props.required}>
         <RequiredMark>*</RequiredMark>
       </Show>

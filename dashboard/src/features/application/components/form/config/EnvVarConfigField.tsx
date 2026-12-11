@@ -30,7 +30,7 @@ const EnvVarConfigField: Component<Props> = (props) => {
   return (
     <div
       ref={animateList({ resize: true })}
-      class="gap-col-6 gap-row-2 text-bold text-text-black grid w-full grid-cols-2"
+      class="gap-col-6 max-md:gap-col-2 gap-row-2 text-bold text-text-black grid w-full grid-cols-2"
     >
       <div>Key</div>
       <div>Value</div>

@@ -60,9 +60,9 @@ const SshKeyRow: Component<{ key: UserKey }> = (props) => {
         <Modal.Header>Delete SSH Key</Modal.Header>
         <Modal.Body>
           <ModalDeleteConfirm>
-            <div class="flex w-full flex-col">
+            <div class="flex w-full min-w-0 flex-col">
               <SshKeyName>{props.key.name === '' ? '(Name not set)' : props.key.name}</SshKeyName>
-              {props.key.publicKey}
+              <div class="line-clamp-4">{props.key.publicKey}</div>
               <AddedOn key={props.key} />
             </div>
           </ModalDeleteConfirm>
@@ -132,7 +132,7 @@ export default () => {
           <MainViewContainer>
             <SectionBoundary title="SSH Public Keys" skeleton={<SshKeysSkeleton />} bare>
               <DataTable.Container>
-                <div class="flex w-full items-end justify-between">
+                <div class="flex w-full flex-wrap items-end justify-between gap-2">
                   <DataTable.Titles>
                     <DataTable.Title>SSH Public Keys</DataTable.Title>
                     <DataTable.SubTitle>
@@ -167,7 +167,7 @@ export default () => {
         </WithNav.Body>
       </WithNav.Container>
       <AddNewKeyModal.Container>
-        <Form of={form} onSubmit={handleSubmit}>
+        <Form of={form} onSubmit={handleSubmit} class="flex min-h-0 flex-col">
           <AddNewKeyModal.Header>Add New SSH Key</AddNewKeyModal.Header>
           <AddNewKeyModal.Body>
             <div class="flex w-full flex-col gap-2">

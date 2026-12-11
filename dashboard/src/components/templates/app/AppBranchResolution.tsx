@@ -24,7 +24,7 @@ const AppBranchResolution: Component<{
   const branch = () => (
     <div class="flex w-full items-center gap-1">
       <div class="i-mdi:source-branch shrink-0 text-xl/5" />
-      <div class="flex w-full items-center gap-1">
+      <div class="overflow-wrap-anywhere flex min-w-0 flex-wrap items-center gap-1">
         {`${props.app.refName} → `}
         <Show when={isErrorCommit()} fallback={shortSha(props.app.commit)}>
           <AppStatusIcon state={ApplicationState.Error} size={20} />
@@ -40,7 +40,7 @@ const AppBranchResolution: Component<{
     const diff = diffHuman(timestampDate(c.commitDate))
     const localeString = timestampDate(c.commitDate).toLocaleString()
     return (
-      <div>
+      <div class="w-full">
         <For each={c.message.split('\n')}>{(line) => <div class="truncate">{line}</div>}</For>
         <div class="caption-regular text-text-grey">
           {c.authorName}
@@ -57,8 +57,8 @@ const AppBranchResolution: Component<{
 
   return (
     <List.Container>
-      <List.Row>
-        <List.RowContent class="min-w-0 shrink-0 grow-1 basis-0 gap-1">
+      <List.Row class="max-md:flex-wrap max-md:justify-end">
+        <List.RowContent class="gap-1">
           {branch()}
           <OptionalBoundary skeleton={<CommitLinesSkeleton />}>{commitDetail()}</OptionalBoundary>
         </List.RowContent>

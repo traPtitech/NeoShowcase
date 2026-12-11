@@ -23,6 +23,7 @@
 body {
   font-family: Lato, "Lato Fallback", sans-serif;
   background-color: #ffffff; /* ui-primary */
+  overflow-wrap: break-word; /* names, URLs and commit messages may have no place to break */
 }
 
 #root {

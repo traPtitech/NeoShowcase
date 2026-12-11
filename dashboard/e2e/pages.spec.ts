@@ -1,3 +1,4 @@
+import { overflowing } from './support/overflow'
 import { givenEveryPage } from './support/scenario'
 import { expect, test } from './support/test'
 
@@ -12,7 +13,11 @@ for (const user of ['alice', 'bob', 'admin']) {
   test.describe(`as ${role}`, () => {
     test.use({ user })
 
-    test('every page can be opened by its URL, and has a title', async ({ page, given, outside }) => {
+    test('every page can be opened by its URL, has a title, and keeps everything in its place', async ({
+      page,
+      given,
+      outside,
+    }) => {
       test.slow()
       const pages = await givenEveryPage(given, outside)
       // not among "My Apps" for the others
@@ -23,6 +28,7 @@ for (const user of ['alice', 'bob', 'admin']) {
           await expect(page.locator('#root').getByText(shows).filter({ visible: true }).first()).toBeVisible()
           await expect(page).toHaveTitle(/NeoShowcase/)
           await expect(page.getByText(/An error has occurred|Failed to load/)).toHaveCount(0)
+          await expect.soft.poll(() => overflowing(page), { message: url }).toEqual([])
         })
       }
     })

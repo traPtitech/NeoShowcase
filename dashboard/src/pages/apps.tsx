@@ -128,13 +128,14 @@ export default () => {
               </Show>
             </OptionalBoundary>
             <TabIndicator />
-            <a href="/apps/new" class="ml-auto">
+            <a href="/apps/new" class="right-0 ml-auto max-md:sticky">
               <Button
                 variants="primary"
                 size="medium"
+                aria-label="Add New App"
                 leftIcon={<div class="i-material-symbols:add shrink-0 text-2xl/6" />}
               >
-                Add New App
+                <span class="max-md:hidden">Add New App</span>
               </Button>
             </a>
           </WithNav.Tabs>

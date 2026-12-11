@@ -11,7 +11,7 @@ const ErrorView: Component<{
       <div class="i-material-symbols:error text-16/16 text-accent-error shrink-0" />
       <h2 class="h2-bold text-accent-error">An error has occurred</h2>
       <Show when={props.error instanceof Error}>
-        <p class="caption-medium text-text-grey">{(props.error as Error).message}</p>
+        <p class="caption-medium text-text-grey max-w-full text-center">{(props.error as Error).message}</p>
       </Show>
       <div class="flex flex-col gap-2">
         <Show when={props.reset}>

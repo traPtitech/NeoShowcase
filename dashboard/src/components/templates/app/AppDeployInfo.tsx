@@ -52,7 +52,7 @@ const AppDeployInfo: Component<{
       </div>
     )
     return (
-      <ToolTip content={tooltip}>
+      <ToolTip content={tooltip} class="min-w-0">
         <div class="truncate">{firstLine}</div>
       </ToolTip>
     )
@@ -61,7 +61,7 @@ const AppDeployInfo: Component<{
   const sshAccessCommand = () => `ssh -p ${systemInfo().ssh?.port} ${props.app.id}@${systemInfo().ssh?.host}`
 
   return (
-    <div class="border-ui-border bg-ui-border grid w-full grid-cols-[1fr_2fr] gap-0.25 overflow-hidden rounded-lg border max-md:grid-cols-1">
+    <div class="border-ui-border bg-ui-border grid w-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-0.25 overflow-hidden rounded-lg border max-md:grid-cols-1">
       <div
         class={[
           'motion-tint h3-medium text-text-black relative grid w-full cursor-pointer grid-rows-[1fr_2fr_1fr] justify-center',
@@ -104,7 +104,7 @@ const AppDeployInfo: Component<{
         </OptionalBoundary>
       </div>
       <div class="grid h-full w-full grid-cols-2 gap-0.25">
-        <DeployInfoContainer class={props.app.containerMessage === '' && 'col-span-2'}>
+        <DeployInfoContainer class={props.app.containerMessage === '' ? 'col-span-2' : 'max-md:col-span-2'}>
           <List.RowContent>
             <List.RowTitle>Deploy Type</List.RowTitle>
             <List.RowData>{titleCase(DeployType[props.app.deployType])}</List.RowData>
@@ -112,7 +112,7 @@ const AppDeployInfo: Component<{
           <JumpButton href={`/apps/${props.app.id}/settings/build`} tooltip="設定を変更" />
         </DeployInfoContainer>
         <Show when={props.app.containerMessage !== ''}>
-          <DeployInfoContainer>
+          <DeployInfoContainer class="max-md:col-span-2">
             <List.RowContent>
               <List.RowTitle>Container Status</List.RowTitle>
               <List.RowData>{props.app.containerMessage}</List.RowData>
@@ -120,13 +120,13 @@ const AppDeployInfo: Component<{
           </DeployInfoContainer>
         </Show>
         <DeployInfoContainer class={'col-span-2'}>
-          <List.RowContent class="min-w-0 shrink-0 grow-1 basis-0">
+          <List.RowContent>
             <List.RowTitle>Source Commit</List.RowTitle>
             <List.RowData>
               <OptionalBoundary skeleton={<BoneText class="w-40" />}>
                 <OptionalBoundary fallback={deployedHash()}>{deployedCommitDisplay()}</OptionalBoundary>
                 <Show when={props.deployedBuild?.id === props.latestBuildId}>
-                  <ToolTip content="最新のビルドがデプロイされています">
+                  <ToolTip content="最新のビルドがデプロイされています" class="shrink-0">
                     <Badge variant="success">Latest</Badge>
                   </ToolTip>
                 </Show>

@@ -11,7 +11,7 @@ const Badge: ParentComponent<ComponentProps<'div'> & VariantProps> = (props) => 
     <div
       {...rest}
       class={[
-        'caption-regular h-5 rounded-full px-2 whitespace-nowrap',
+        'caption-regular h-5 shrink-0 rounded-full px-2 whitespace-nowrap',
         {
           'bg-black-alpha-200 text-text-black': props.variant === 'text',
           'bg-transparency-success-hover text-accent-success': props.variant === 'success',

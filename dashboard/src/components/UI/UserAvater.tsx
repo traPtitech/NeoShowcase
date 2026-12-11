@@ -11,10 +11,11 @@ const UserAvatar: Component<UserAvatarProps> = (props) => {
   const imgProps = omit(props, 'user', 'size')
   return (
     <img
-      class="aspect-square h-auto rounded-full"
+      class="bg-ui-tertiary aspect-square shrink-0 overflow-hidden rounded-full object-cover"
       src={props.user.avatarUrl}
       style={{
         width: props.size ? `${props.size}px` : '100%',
+        height: props.size ? `${props.size}px` : 'auto',
       }}
       width={props.size}
       height={props.size}

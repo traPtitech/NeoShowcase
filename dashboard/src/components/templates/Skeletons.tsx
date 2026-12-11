@@ -74,7 +74,7 @@ const InfoRow: Component<{ class?: string; title?: string }> = (props) => (
 )
 
 export const DeploymentSkeleton = () => (
-  <div class="border-ui-border bg-ui-border grid w-full grid-cols-[1fr_2fr] gap-0.25 overflow-hidden rounded-lg border max-md:grid-cols-1">
+  <div class="border-ui-border bg-ui-border grid w-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-0.25 overflow-hidden rounded-lg border max-md:grid-cols-1">
     <div class="h3-medium bg-ui-primary flex min-h-59 flex-col items-center justify-center gap-2">
       <Bone class="size-16 rounded-full" />
       <BoneText class="w-24" />
@@ -97,7 +97,7 @@ export const CommitLinesSkeleton = () => (
 
 export const BranchSkeleton = () => (
   <List.Container>
-    <List.Row>
+    <List.Row class="max-md:flex-wrap max-md:justify-end">
       <div class="text-regular flex w-full flex-col gap-1">
         <BoneText class="w-40" />
         <CommitLinesSkeleton />
@@ -153,7 +153,7 @@ const BuildStatusSkeleton = () => (
 
 export const SshKeysSkeleton = () => (
   <DataTable.Container>
-    <div class="flex w-full items-end justify-between">
+    <div class="flex w-full flex-wrap items-end justify-between gap-2">
       <DataTable.Titles>
         <DataTable.Title>SSH Public Keys</DataTable.Title>
         <DataTable.SubTitle>SSH鍵はruntimeアプリケーションのコンテナにssh接続するときに使います</DataTable.SubTitle>
@@ -219,7 +219,7 @@ const DeleteSkeleton = () => (
 const EnvVarsSkeleton = () => (
   <FormBox.Container>
     <FormBox.Forms>
-      <div class="grid w-full grid-cols-2 gap-x-6 gap-y-2">
+      <div class="grid w-full grid-cols-2 gap-x-6 gap-y-2 max-md:gap-x-2">
         <BoneText class="text-bold w-10" />
         <BoneText class="text-bold w-12" />
         <Repeat count={6}>{() => <Bone class="h-12 rounded-lg" />}</Repeat>
@@ -425,7 +425,7 @@ const AppsTabsSkeleton = () => (
         </TabRound>
       )}
     </For>
-    <Bone class="ml-auto h-11 w-39 rounded-lg" />
+    <Bone class="right-0 ml-auto h-11 w-39 shrink-0 rounded-lg max-md:sticky max-md:w-15" />
   </WithNav.Tabs>
 )
 

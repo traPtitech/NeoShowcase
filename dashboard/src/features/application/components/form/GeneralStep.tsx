@@ -22,10 +22,12 @@ const GeneralStep: Component<{
 }> = (props) => (
   <div class="flex w-full flex-col items-center gap-10">
     <div class="bg-ui-primary flex w-full flex-col gap-5 rounded-lg p-6">
-      <h2 class="overflow-wrap-anywhere h2-medium text-text-black flex items-center gap-1">
-        Create Application from
-        {originToIcon(repositoryURLToOrigin(props.repo.url), 24)}
-        {props.repo.name}
+      <h2 class="overflow-wrap-anywhere h2-medium text-text-black flex flex-wrap items-center gap-x-2">
+        <span>Create Application from</span>
+        <span class="flex items-center gap-1">
+          {originToIcon(repositoryURLToOrigin(props.repo.url), 24)}
+          {props.repo.name}
+        </span>
       </h2>
       <NameField form={props.form} />
       <BranchField form={props.form} repo={props.repo} />

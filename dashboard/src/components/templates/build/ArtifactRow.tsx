@@ -21,7 +21,7 @@ const downloadArtifact = async (id: string) => {
 export const ArtifactRow: Component<Props> = (props) => {
   return (
     <div class="bg-ui-primary flex w-full items-center gap-2 p-4 pl-5">
-      <div class="flex w-full flex-col">
+      <div class="flex w-full min-w-0 flex-col">
         <div class="flex w-full items-center gap-2">
           <div class="h4-regular text-text-black w-full truncate">{props.artifact.name}</div>
         </div>
