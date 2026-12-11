@@ -32,14 +32,14 @@ for (const user of ['alice', 'bob', 'admin']) {
 test('the header shows where one is', async ({ page }) => {
   const entry = (name: string) => page.getByRole('link', { name }).getByRole('button')
   await page.goto('/apps')
-  const highlighted = await entry('Apps').evaluate((e) => getComputedStyle(e).backgroundColor)
-  await expect(entry('Queue')).not.toHaveCSS('background-color', highlighted)
+  const highlighted = await entry('Apps').evaluate((e) => getComputedStyle(e).color)
+  await expect(entry('Queue')).not.toHaveCSS('color', highlighted)
 
   await entry('Queue').click()
   await page.mouse.move(0, 500) // hovering has a color of its own
-  await expect(entry('Queue')).toHaveCSS('background-color', highlighted)
-  await expect(entry('Apps')).not.toHaveCSS('background-color', highlighted)
+  await expect(entry('Queue')).toHaveCSS('color', highlighted)
+  await expect(entry('Apps')).not.toHaveCSS('color', highlighted)
 
   await page.goBack()
-  await expect(entry('Apps')).toHaveCSS('background-color', highlighted)
+  await expect(entry('Apps')).toHaveCSS('color', highlighted)
 })

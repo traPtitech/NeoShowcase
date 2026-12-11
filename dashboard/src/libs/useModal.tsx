@@ -3,11 +3,27 @@ import { useLocation } from '@solidjs/router'
 import { createEffect, createMemo, createSignal, merge, type ParentComponent, Show } from 'solid-js'
 import { styled } from '/@/components/styled-components'
 
+/**
+ * The `transform-origin` with which a dialog, which is in the center of the screen, comes out of the button that opens it.
+ */
+const focusedPosition = () => {
+  const button = document.activeElement
+  if (!button || button === document.body) return 'center'
+  const { left, top, width, height } = button.getBoundingClientRect()
+  const x = left + width / 2 - window.innerWidth / 2
+  const y = top + height / 2 - window.innerHeight / 2
+  return `calc(50% + ${x}px) calc(50% + ${y}px)`
+}
+
 const useModal = (options?: { showCloseButton?: boolean; closeOnClickOutside?: boolean }) => {
   const config = merge({ showCloseButton: false, closeOnClickOutside: true }, options)
   const [isOpen, setIsOpen] = createSignal(false)
+  const [origin, setOrigin] = createSignal('center')
   // モーダルを開くときはopen()を呼ぶ
-  const open = () => setIsOpen(true)
+  const open = () => {
+    setOrigin(focusedPosition())
+    setIsOpen(true)
+  }
   // モーダルを閉じるときはclose()を呼ぶ
   const close = () => {
     setIsOpen(false)
@@ -31,15 +47,16 @@ const useModal = (options?: { showCloseButton?: boolean; closeOnClickOutside?: b
       // ESC・外側クリック・閉じるボタンはすべて onOpenChange 経由で閉じる
       <Dialog open={isOpen()} onOpenChange={setIsOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay class="animate-duration-200 animate-name-fade-hide bg-black-alpha-600 data-[expanded]:animate-name-fade-show fixed inset-0" />
+          <Dialog.Overlay class="motion-fade bg-black-alpha-600 fixed inset-0" />
           <div class="fixed inset-0 grid place-items-center p-8">
             <Dialog.Content
               onPointerDownOutside={(e) => {
                 if (!config.closeOnClickOutside) e.preventDefault()
               }}
               as="div"
+              style={{ 'transform-origin': origin() }}
               class={[
-                'animate-duration-300 animate-name-pop-hide bg-ui-primary data-[expanded]:animate-name-pop-show relative flex max-h-full w-full max-w-142 flex-col overflow-hidden rounded-xl',
+                'motion-dialog bg-ui-primary relative flex max-h-full w-full max-w-142 flex-col overflow-hidden rounded-xl',
                 (props.fit ?? true) ? 'h-auto' : 'h-full',
               ]}
             >

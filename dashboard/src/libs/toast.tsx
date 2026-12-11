@@ -1,6 +1,7 @@
 import { Toast, toaster } from '@kobalte/core/toast'
 import { type JSX, Portal } from '@solidjs/web'
 import type { Component } from 'solid-js'
+import { animateList } from '/@/libs/motion/list'
 
 /**
  * Thin wrapper around Kobalte's toaster.
@@ -22,7 +23,7 @@ const ToastItem: Component<{ toastId: number; variant: Variant; message: JSX.Ele
   <Toast
     toastId={props.toastId}
     persistent={props.persistent}
-    class="animate-duration-200 bg-ui-primary text-regular text-text-black shadow-default data-[closed]:animate-name-fade-hide data-[opened]:animate-name-fade-show pointer-events-auto flex w-90 max-w-[calc(100vw-32px)] items-start gap-2 rounded-lg px-4 py-3"
+    class="motion-toast bg-ui-primary text-regular text-text-black shadow-default pointer-events-auto flex w-90 max-w-[calc(100vw-32px)] items-start gap-2 rounded-lg px-4 py-3"
   >
     <div class={['mt-0.5 shrink-0 text-xl/5', variantIcon[props.variant]]} />
     <Toast.Description class="overflow-wrap-anywhere min-w-0 grow whitespace-pre-wrap">
@@ -59,7 +60,10 @@ export const toast = {
 export const Toaster: Component = () => (
   <Portal>
     <Toast.Region duration={10000} swipeDirection="left" limit={5}>
-      <Toast.List class="pointer-events-none fixed bottom-0 left-0 z-100 m-0 flex list-none flex-col gap-2 p-4" />
+      <Toast.List
+        ref={animateList({ anchor: 'bottom' })}
+        class="pointer-events-none fixed bottom-0 left-0 z-100 m-0 flex list-none flex-col gap-2 p-4"
+      />
     </Toast.Region>
   </Portal>
 )

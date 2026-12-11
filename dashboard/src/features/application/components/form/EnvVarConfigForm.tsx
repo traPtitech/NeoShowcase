@@ -65,9 +65,11 @@ const EnvVarConfigForm: Component<Props> = (props) => {
         </FormBox.Forms>
         <FormBox.Actions>
           <Show when={form.isDirty && !form.isSubmitting}>
-            <Button variants="ghost" size="small" type="button" onClick={sync.discard}>
-              Discard Changes
-            </Button>
+            <div class="motion-reveal">
+              <Button variants="ghost" size="small" type="button" onClick={sync.discard}>
+                Discard Changes
+              </Button>
+            </div>
           </Show>
           <Button
             variants="primary"

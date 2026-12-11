@@ -10,7 +10,7 @@ import { AppsNav } from '/@/components/templates/AppsNav'
 import AppsFilter from '/@/components/templates/app/AppsFilter'
 import { RepositoryList } from '/@/components/templates/List'
 import { Button } from '/@/components/UI/Button'
-import { TabRound } from '/@/components/UI/TabRound'
+import { TabIndicator, TabRound } from '/@/components/UI/TabRound'
 import { TextField } from '/@/components/UI/TextField'
 import { client, getRepositoryCommits } from '/@/libs/api'
 import {
@@ -112,6 +112,7 @@ export default () => {
                 <ScopeTab scope={GetRepositoriesRequest_Scope.ALL} label="All Apps (admin)" />
               </Show>
             </OptionalBoundary>
+            <TabIndicator />
             <a href="/apps/new" class="ml-auto">
               <Button
                 variants="primary"

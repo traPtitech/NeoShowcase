@@ -4,6 +4,7 @@ import { type Application, PortPublicationProtocol } from '/@/api/neoshowcase/pr
 import FormBox from '/@/components/layouts/FormBox'
 import { Button } from '/@/components/UI/Button'
 import { client, handleAPIError } from '/@/libs/api'
+import { animateList } from '/@/libs/motion/list'
 import { pickRandom, randIntN } from '/@/libs/random'
 import { syncFormWithServer } from '/@/libs/serverForm'
 import { systemInfo } from '/@/libs/session'
@@ -61,7 +62,7 @@ const PortForwardingForm: Component<Props> = (props) => {
     >
       <FormBox.Container>
         <FormBox.Forms>
-          <div class="flex w-full flex-col items-center gap-4">
+          <div class="flex w-full flex-col items-center gap-4" ref={animateList({ resize: true })}>
             <FieldArray of={form} path={['form', 'portPublications']}>
               {(fieldArray) => (
                 <For

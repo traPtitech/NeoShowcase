@@ -13,7 +13,7 @@ import { AppStatusIcon } from './AppStatusIcon'
 
 const Container = styled(
   'div',
-  'w-full cursor-pointer bg-ui-primary p-4 pl-5 hover:bg-color-overlay-ui-primary-to-black-alpha-50',
+  'motion-tint w-full cursor-pointer bg-ui-primary p-4 pl-5 hover:bg-color-overlay-ui-primary-to-black-alpha-50',
 )
 const darkContainerStyle = 'bg-ui-secondary hover:bg-color-overlay-ui-secondary-to-black-alpha-50'
 

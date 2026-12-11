@@ -9,6 +9,7 @@ import AppLatestBuilds from '/@/components/templates/app/AppLatestBuilds'
 import { AppMetrics } from '/@/components/templates/app/AppMetrics'
 import { ContainerLog } from '/@/components/templates/app/ContainerLog'
 import { Button } from '/@/components/UI/Button'
+import { Indicator } from '/@/components/UI/Indicator'
 import { useApplicationData } from '/@/features/application/data'
 import { client } from '/@/libs/api'
 import { createMutation } from '/@/libs/mutation'
@@ -26,7 +27,8 @@ const Metrics = (props: { app: Application }) => {
 
   return (
     <div class="border-ui-border flex w-full flex-col gap-4 rounded-lg border px-5 py-4">
-      <div class="flex">
+      <div class="indicator-group flex">
+        <Indicator class="bg-transparency-primary-selected rounded-lg" />
         <For each={availableMetrics()}>
           {(metrics) => (
             <Button
@@ -34,6 +36,7 @@ const Metrics = (props: { app: Application }) => {
               size="medium"
               onClick={() => setSelected(metrics)}
               active={currentView() === metrics}
+              data-indicated={currentView() === metrics ? 'active' : undefined}
             >
               {metrics}
             </Button>

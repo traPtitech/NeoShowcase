@@ -1,11 +1,11 @@
-import { useLinkState } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { omit, type ParentComponent } from 'solid-js'
+import { Indicator, useIndicatedLink } from './Indicator'
 
 type Variant = 'primary' | 'ghost'
 
 const tabClass = (active: boolean, variant: Variant = 'primary') => [
-  'h4-medium inline-flex h-11 w-fit cursor-pointer items-center gap-1 rounded-full border px-4 whitespace-nowrap',
+  'motion-press h4-medium inline-flex h-11 w-fit cursor-pointer items-center gap-1 rounded-full border px-4 whitespace-nowrap',
   active
     ? '!border-2 !border-primary-main !text-primary-main bg-transparency-primary-hover'
     : 'border-1 border-ui-border bg-inherit text-text-grey',
@@ -28,7 +28,12 @@ export interface Props extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
 export const TabRound: ParentComponent<Props> = (props) => {
   const buttonProps = omit(props, 'state', 'variant', 'children')
   return (
-    <button class={tabClass(props.state === 'active', props.variant)} type="button" {...buttonProps}>
+    <button
+      class={tabClass(props.state === 'active', props.variant)}
+      type="button"
+      data-indicated={props.state === 'active' ? 'active' : undefined}
+      {...buttonProps}
+    >
       <TabContent active={props.state === 'active'}>{props.children}</TabContent>
     </button>
   )
@@ -36,10 +41,15 @@ export const TabRound: ParentComponent<Props> = (props) => {
 
 /** Same look as `TabRound`, but navigates: a real anchor whose active state follows the router. */
 export const TabLink: ParentComponent<{ href: string; end?: boolean }> = (props) => {
-  const link = useLinkState(() => props.href, { end: props.end })
+  const link = useIndicatedLink(() => props.href, { end: props.end })
   return (
-    <a href={props.href} class={tabClass(link.active())}>
-      <TabContent active={link.active()}>{props.children}</TabContent>
+    <a href={props.href} data-indicated={link.indicated()} class={tabClass(link.selected())}>
+      <TabContent active={link.selected()}>{props.children}</TabContent>
     </a>
   )
 }
+
+/** Marks the active one of the tabs next to it. */
+export const TabIndicator = () => (
+  <Indicator class="border-primary-main bg-transparency-primary-hover rounded-full border-2" />
+)

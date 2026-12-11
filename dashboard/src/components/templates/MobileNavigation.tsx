@@ -25,8 +25,8 @@ const MobileNavigation: Component = () => {
         <div class="i-material-symbols:menu shrink-0 text-2xl/6" />
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay class="animate-duration-200 animate-name-fade-hide bg-black-alpha-600 data-[expanded]:animate-name-fade-show fixed inset-0" />
-        <Dialog.Content class="animate-duration-200 animate-ease-out animate-name-slide-hide-left bg-primary-white data-[expanded]:animate-name-slide-show-right fixed inset-0 flex max-w-fit flex-col gap-4 p-4">
+        <Dialog.Overlay class="motion-fade bg-black-alpha-600 fixed inset-0" />
+        <Dialog.Content class="motion-drawer bg-primary-white fixed inset-0 flex max-w-fit flex-col gap-4 p-4">
           <div class="flex w-full items-center justify-between gap-4">
             <a href="/">
               <picture>

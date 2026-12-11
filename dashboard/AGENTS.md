@@ -86,6 +86,21 @@ Solid holds an update until all the data it needs is there, so the default is a 
   permissions) must not be read next to the primary data: wrap the detail in `OptionalBoundary`
   (`/@/components/layouts`). Data a block is about goes under `SectionBoundary`.
 
+## Motion
+
+Motion answers what the user did, and is over before it gets in the way. Plain CSS in `src/animate.css` (durations and
+easing: the `--motion-*` variables), and `src/libs/motion` for what CSS cannot do.
+
+- Reacts at once: highlights and pressed states appear without a transition and fade out (`motion-tint`,
+  `motion-press`). Ease-out only, up to 350ms, no bounce.
+- Never blocks input: prefer transitions, which turn around midway. A layer that is closed or a row that is removed is
+  gone at once; what fades out is an inert copy (`leave`). Kobalte does not wait for exit animations, so a
+  `data-[closed]:` animation would never be seen: style `[data-leaving]` instead.
+- Things move from where they were: `Indicator` (selected tab), `createOutlet` (pages come from the side of their tab),
+  `animateList` (rows added and removed).
+- What the user did not touch does not move: no motion for polling, first load, or rows replaced by a search.
+- `prefers-reduced-motion`: fades stay, movement goes. Use the variables, or check `prefersReducedMotion()`.
+
 ## Routing
 
 - Routes are config objects in `src/router.tsx`. Pages live in `src/pages/` (file names mirror the URL).

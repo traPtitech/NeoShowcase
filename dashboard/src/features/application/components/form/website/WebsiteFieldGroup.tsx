@@ -57,12 +57,12 @@ const WebsiteFieldGroup: Component<Props> = (props) => {
         </div>
       </Show>
       <UrlField form={props.form} index={props.index} readonly={props.readonly} showHttpPort={props.isRuntimeApp} />
-      <details class="group">
+      <details class="motion-details group">
         <summary class="text-medium text-text-black flex w-full cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
           詳細
           <div class="i-material-symbols:expand-more size-6 shrink-0 text-2xl/6 transition-transform duration-200 group-open:rotate-180" />
         </summary>
-        <div class="flex w-full flex-col gap-2 pt-2">
+        <div class="flex w-full flex-col gap-2 pt-2 pb-1">
           <Field of={props.form} path={['form', 'websites', props.index, 'authentication']}>
             {(field) => (
               <RadioGroup<`${AuthenticationType}`>

@@ -43,7 +43,7 @@ export const BuildRow: Component<Props> = (props) => {
 
   return (
     <a href={`/apps/${props.build.applicationId}/builds/${props.build.id}`}>
-      <div class="bg-ui-primary hover:bg-color-overlay-ui-primary-to-black-alpha-50 w-full cursor-pointer p-4 pl-5">
+      <div class="motion-tint bg-ui-primary hover:bg-color-overlay-ui-primary-to-black-alpha-50 w-full cursor-pointer p-4 pl-5">
         <div class="flex w-full items-center gap-2">
           <BuildStatusIcon state={props.build.status} />
           <div class="h4-regular text-text-black w-auto truncate">

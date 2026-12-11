@@ -1,5 +1,5 @@
 import { Title } from '@solidjs/meta'
-import { type RouteSectionProps, useIsRouting, useParams } from '@solidjs/router'
+import { type RouteSectionProps, useIsRouting, useLocation, useParams } from '@solidjs/router'
 import { Errored, Loading } from 'solid-js'
 import { MainViewContainer } from '/@/components/layouts/MainView'
 import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
@@ -10,8 +10,9 @@ import { AppNav } from '/@/components/templates/app/AppNav'
 import SectionSkeleton from '/@/components/templates/SectionSkeleton'
 import { StaleNotice } from '/@/components/templates/StaleNotice'
 import Skeleton from '/@/components/UI/Skeleton'
-import { TabLink } from '/@/components/UI/TabRound'
+import { TabIndicator, TabLink } from '/@/components/UI/TabRound'
 import { ApplicationDataProvider, useApplicationData } from '/@/features/application/data'
+import { createOutlet } from '/@/libs/motion/outlet'
 
 const NavHeader = () => {
   const { app, repo } = useApplicationData()
@@ -32,9 +33,14 @@ const Stale = () => {
   )
 }
 
+const tabPosition = (path: string) =>
+  [/^$/, /^\/builds$/, /^\/builds\//, /^\/settings/].findIndex((tab) => tab.test(path))
+
 export default (props: RouteSectionProps) => {
   const params = useParams<{ id: string }>()
   const isRouting = useIsRouting()
+  const location = useLocation()
+  const outlet = createOutlet(() => tabPosition(location.pathname.slice(`/apps/${params.id}`.length)))
 
   return (
     <ApplicationDataProvider id={params.id}>
@@ -56,6 +62,7 @@ export default (props: RouteSectionProps) => {
               <div class="i-material-symbols:settings-outline shrink-0 text-2xl/6" />
               Settings
             </TabLink>
+            <TabIndicator />
           </WithNav.Tabs>
           <OptionalBoundary>
             <Stale />
@@ -69,7 +76,9 @@ export default (props: RouteSectionProps) => {
               </MainViewContainer>
             }
           >
-            <PendingContainer isPending={isRouting()}>{props.children}</PendingContainer>
+            <PendingContainer isPending={isRouting()} {...outlet()}>
+              {props.children}
+            </PendingContainer>
           </PageBoundary>
         </WithNav.Body>
       </WithNav.Container>

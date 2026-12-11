@@ -10,19 +10,17 @@ const StepProgress: Component<{
 }> = (props) => {
   return (
     <div class="flex w-full flex-col gap-2">
+      <div class="bg-ui-tertiary h-1 w-full overflow-hidden rounded-sm">
+        <div
+          class={[
+            'bg-primary-main h-full w-full origin-left transition-transform duration-[--motion-slow] ease-[--motion-ease]',
+            { 'scale-x-0': props.state === 'incomplete' },
+          ]}
+        />
+      </div>
       <div
         class={[
-          'h-1 w-full rounded-sm',
-          {
-            complete: 'bg-primary-main',
-            current: 'bg-primary-main',
-            incomplete: 'bg-ui-tertiary',
-          }[props.state],
-        ]}
-      />
-      <div
-        class={[
-          'flex w-full flex-col rounded px-3 pt-1.5 pb-2',
+          'motion-tint flex w-full flex-col rounded px-3 pt-1.5 pb-2',
           {
             complete: 'text-primary-main',
             current: 'bg-transparency-primary-hover text-primary-main',

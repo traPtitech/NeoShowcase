@@ -52,7 +52,7 @@ const RepositoryStep: Component<{
           href="/repos/new"
           class={[
             'border-ui-border bg-ui-primary text-bold text-text-black flex h-auto w-full cursor-pointer items-center gap-2 border-b p-5',
-            'hover:bg-color-overlay-ui-primary-to-transparency-primary-hover',
+            'motion-tint hover:bg-color-overlay-ui-primary-to-transparency-primary-hover',
           ]}
         >
           <div class="i-material-symbols:add shrink-0 text-2xl/6" />
@@ -82,7 +82,7 @@ const RepositoryStep: Component<{
                 <button
                   class={[
                     'bg-ui-primary w-full cursor-pointer',
-                    'hover:bg-color-overlay-ui-primary-to-transparency-primary-hover',
+                    'motion-tint hover:bg-color-overlay-ui-primary-to-transparency-primary-hover',
                   ]}
                   onClick={() => {
                     props.onSelect(repo.repo)

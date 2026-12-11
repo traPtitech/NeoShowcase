@@ -37,7 +37,7 @@ export const ToolTip: ParentComponent<TooltipProps> = (props) => {
           <Tooltip.Content
             class={[
               'text-3.5 text-text-white shadow-default z-50 flex max-w-250 flex-col rounded bg-gray-800 px-2.5 py-1.5 leading-5',
-              'animate-duration-150 animate-name-fade-hide data-[expanded]:animate-name-fade-show origin-[--kb-tooltip-content-transform-origin]',
+              'motion-pop origin-[--kb-tooltip-content-transform-origin]',
               (props.style ?? 'center') === 'center' ? 'items-center text-center' : 'items-start text-left',
             ]}
           >

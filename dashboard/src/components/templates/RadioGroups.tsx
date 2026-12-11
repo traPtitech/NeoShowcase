@@ -88,7 +88,7 @@ export const RadioGroup = <T extends string>(props: Props<T>): JSX.Element => {
                 <KRadioGroup.ItemInput {...inputProps} />
                 <KRadioGroup.ItemLabel
                   class={[
-                    'border-ui-border bg-ui-primary text-regular text-text-black flex h-full w-full cursor-pointer flex-col gap-2 rounded-lg border p-4',
+                    'motion-tint border-ui-border bg-ui-primary text-regular text-text-black flex h-full w-full cursor-pointer flex-col gap-2 rounded-lg border p-4',
                     'hover:[&:not([data-disabled]):not([data-readonly])]:bg-color-overlay-ui-primary-to-transparency-primary-hover',
                     'data-[readonly]:cursor-not-allowed',
                     'data-[checked]:outline-primary-main data-[checked]:outline data-[checked]:outline-2',
@@ -115,7 +115,9 @@ export const RadioGroup = <T extends string>(props: Props<T>): JSX.Element => {
           </For>
         </div>
       </ToolTip>
-      <KRadioGroup.ErrorMessage class="text-accent-error text-regular w-full">{props.error}</KRadioGroup.ErrorMessage>
+      <KRadioGroup.ErrorMessage class="motion-reveal text-accent-error text-regular w-full">
+        {props.error}
+      </KRadioGroup.ErrorMessage>
     </KRadioGroup>
   )
 }

@@ -30,7 +30,7 @@ export const UserMenuButton: Component<{
     <DropdownMenu placement="top-end">
       <DropdownMenu.Trigger
         class={[
-          'w-fit-content relative flex h-11 cursor-pointer items-center gap-2 rounded-lg border-none bg-inherit px-2',
+          'motion-press w-fit-content relative flex h-11 cursor-pointer items-center gap-2 rounded-lg border-none bg-inherit px-2',
           'hover:bg-transparency-primary-hover active:bg-transparency-primary-selected',
         ]}
       >
@@ -43,8 +43,7 @@ export const UserMenuButton: Component<{
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           class={[
-            'transform-origin-[var(--kb-menu-content-transform-origin)] bg-ui-primary shadow-default z-1 flex flex-col rounded-md p-1.5',
-            'animate-duration-200 animate-ease-in-out animate-name-wipe-hide-up data-[expanded]:animate-name-wipe-show-down',
+            'motion-pop bg-ui-primary shadow-default z-1 flex origin-[--kb-menu-content-transform-origin] flex-col rounded-md p-1.5',
           ]}
         >
           <DropdownMenu.Item>

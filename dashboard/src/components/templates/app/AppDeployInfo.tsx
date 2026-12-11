@@ -63,7 +63,7 @@ const AppDeployInfo: Component<{
     <div class="border-ui-border bg-ui-border grid w-full grid-cols-[1fr_2fr] gap-0.25 overflow-hidden rounded-lg border max-md:grid-cols-1">
       <div
         class={[
-          'h3-medium text-text-black relative grid w-full cursor-pointer grid-rows-[1fr_2fr_1fr] justify-center',
+          'motion-tint h3-medium text-text-black relative grid w-full cursor-pointer grid-rows-[1fr_2fr_1fr] justify-center',
           deploymentState(props.app) === ApplicationState.Running &&
             'bg-color-overlay-ui-primary-to-transparency-success-selected hover:bg-color-overlay-ui-primary-to-transparency-success-hover',
           deploymentState(props.app) === ApplicationState.Serving &&

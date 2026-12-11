@@ -1,19 +1,25 @@
-import { type RouteSectionProps, useParams } from '@solidjs/router'
+import { type RouteSectionProps, useLocation, useParams } from '@solidjs/router'
 import { MainViewContainer } from '/@/components/layouts/MainView'
 import { PageBoundary } from '/@/components/layouts/PageBoundary'
 import { SideView } from '/@/components/layouts/SideView'
 import SettingSkeleton from '/@/components/templates/SettingSkeleton'
-import { SideLink } from '/@/components/UI/SideLink'
+import { SideLink, SideMenu } from '/@/components/UI/SideLink'
+import { createOutlet } from '/@/libs/motion/outlet'
+
+/** The panels in the order of the menu, after the one at its top. */
+const panels = ['authorization', 'owners']
 
 export default (props: RouteSectionProps) => {
   const params = useParams()
   const base = () => `/repos/${params.id}/settings`
+  const location = useLocation()
+  const outlet = createOutlet(() => panels.indexOf(location.pathname.slice(base().length + 1)), 'y')
 
   return (
     <MainViewContainer>
       <SideView.Container>
         <SideView.Side>
-          <div class="sticky top-0 flex w-full flex-col">
+          <SideMenu>
             <SideLink
               href={base()}
               end
@@ -33,9 +39,9 @@ export default (props: RouteSectionProps) => {
             >
               Owners
             </SideLink>
-          </div>
+          </SideMenu>
         </SideView.Side>
-        <SideView.Main>
+        <SideView.Main {...outlet()}>
           <PageBoundary fallback={<SettingSkeleton />}>{props.children}</PageBoundary>
         </SideView.Main>
       </SideView.Container>

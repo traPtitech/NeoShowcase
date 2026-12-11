@@ -58,7 +58,7 @@ const Option: Component<Props> = (props) => {
       <ToolTip {...props.tooltip}>
         <KCheckbox.Label
           class={[
-            'border-ui-border bg-ui-primary text-regular text-text-black grid h-auto w-fit min-w-[min(200px,100%)] cursor-pointer grid-cols-[1fr_24px] items-center justify-start gap-2 rounded-lg border p-4',
+            'motion-tint border-ui-border bg-ui-primary text-regular text-text-black grid h-auto w-fit min-w-[min(200px,100%)] cursor-pointer grid-cols-[1fr_24px] items-center justify-start gap-2 rounded-lg border p-4',
             'hover:[&:not([data-disabled]):not([data-readonly])]:bg-color-overlay-ui-primary-to-transparency-primary-hover',
             'data-[readonly]:cursor-not-allowed',
             'data-[checked]:outline-primary-main data-[checked]:outline data-[checked]:outline-2',

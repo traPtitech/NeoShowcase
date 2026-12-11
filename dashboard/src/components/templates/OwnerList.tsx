@@ -3,6 +3,7 @@ import type { User } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { styled } from '/@/components/styled-components'
 import { Button } from '/@/components/UI/Button'
 import UserAvatar from '/@/components/UI/UserAvater'
+import { animateList } from '/@/libs/motion/list'
 import useModal from '/@/libs/useModal'
 import ModalDeleteConfirm from '../UI/ModalDeleteConfirm'
 import { TextField } from '../UI/TextField'
@@ -47,7 +48,7 @@ const AddOwners: Component<{
           </UserPlaceholder>
         }
       >
-        <div class="border-ui-border min-h-0 flex-1 overflow-y-auto rounded-lg border">
+        <div ref={animateList()} class="border-ui-border min-h-0 flex-1 overflow-y-auto rounded-lg border">
           <For each={filteredUsers()} keyed={(user) => user.id}>
             {(user) => (
               <div class="border-ui-border w-full [&:not(:last-child)]:border-b">
@@ -163,7 +164,7 @@ const OwnerList: Component<{
           </AddUserModal.Body>
         </AddUserModal.Container>
       </div>
-      <UsersContainer>
+      <UsersContainer ref={animateList({ resize: true })}>
         <For each={filteredOwners()} keyed={(owner) => owner.id}>
           {(owner) => (
             <OwnerRow user={owner()} deleteOwner={props.hasPermission ? props.handleDeleteOwner : undefined} />

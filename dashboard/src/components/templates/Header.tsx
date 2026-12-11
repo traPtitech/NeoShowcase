@@ -1,15 +1,16 @@
-import { useLocation } from '@solidjs/router'
 import type { Component } from 'solid-js'
 import LogoImage from '/@/assets/logo.svg?url'
 import SmallLogoImage from '/@/assets/logo_small.svg?url'
 import { SectionBoundary } from '/@/components/layouts/SectionBoundary'
 import { me } from '/@/libs/session'
 import { Button } from '../UI/Button'
+import { Indicator, useIndicatedLink } from '../UI/Indicator'
 import { UserMenuButton } from '../UI/UserMenuButton'
 import MobileNavigation from './MobileNavigation'
 
 export const Header: Component = () => {
-  const location = useLocation()
+  const apps = useIndicatedLink(() => '/apps')
+  const builds = useIndicatedLink(() => '/builds')
 
   return (
     <div class="border-ui-border flex h-16 w-full shrink-0 items-center justify-start gap-3 border-b px-6 py-2.5">
@@ -23,14 +24,27 @@ export const Header: Component = () => {
           <img src={LogoImage} alt="NeoShowcase logo" />
         </picture>
       </a>
-      <div class="flex items-center gap-2 max-md:hidden">
+      <div class="indicator-group flex items-center gap-2 max-md:hidden">
+        <Indicator class="bg-transparency-primary-selected rounded-lg" />
         <a href="/apps">
-          <Button size="medium" variants="text" active={location.pathname.startsWith('/apps')} tabindex={-1}>
+          <Button
+            size="medium"
+            variants="text"
+            active={apps.selected()}
+            data-indicated={apps.indicated()}
+            tabindex={-1}
+          >
             Apps
           </Button>
         </a>
         <a href="/builds">
-          <Button size="medium" variants="text" active={location.pathname.startsWith('/builds')} tabindex={-1}>
+          <Button
+            size="medium"
+            variants="text"
+            active={builds.selected()}
+            data-indicated={builds.indicated()}
+            tabindex={-1}
+          >
             Queue
           </Button>
         </a>
