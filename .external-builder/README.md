@@ -44,3 +44,13 @@ and given to the builder at [here](https://github.com/traPtitech/manifest/blob/2
 ### Spin down
 
 Run `mise run down` to delete the k3d cluster.
+
+### E2E test
+
+Run `mise run test:external-builder` from the repository root. The same task runs
+in [CI](../.github/workflows/test-builder-e2e.yaml). It starts the controller
+and external builder in separate Compose projects and networks. It checks that the
+builder cannot reach the unpublished MySQL port, builds the Go Dockerfile fixture
+through the published controller and registry endpoints, and checks the resulting
+image. It removes the test containers and volumes afterward.
+It requires Docker and free host ports 10000, 10001, 15000, 18080, and 19418.

@@ -1,0 +1,38 @@
+services:
+  ns-gateway:
+    volumes:
+      - "${NS_E2E_DIR:?}/known_hosts:/root/.ssh/known_hosts:ro"
+      - e2e-data:/data
+    ports:
+      - "18080:8080"
+    extra_hosts:
+      - "host.k3d.internal:host-gateway"
+  ns-controller:
+    volumes:
+      - "${NS_E2E_DIR:?}/known_hosts:/root/.ssh/known_hosts:ro"
+      - e2e-data:/data
+      - e2e-traefik:/opt/traefik/conf
+    environment:
+      NS_IMAGE_REGISTRY_ADDR: registry.local:15000
+    extra_hosts:
+      - "host.k3d.internal:host-gateway"
+      - "registry.local:host-gateway"
+  registry:
+    volumes:
+      - e2e-registry:/var/lib/registry
+    ports:
+      - "15000:80"
+  mysql:
+    ports: !reset []
+    volumes:
+      - e2e-mysql:/var/lib/mysql
+networks:
+  default:
+    name: "${COMPOSE_PROJECT_NAME:?}_default"
+  apps:
+    name: "${COMPOSE_PROJECT_NAME:?}_apps"
+volumes:
+  e2e-data:
+  e2e-traefik:
+  e2e-registry:
+  e2e-mysql:
