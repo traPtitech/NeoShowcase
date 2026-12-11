@@ -16,12 +16,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/klauspost/compress/zstd"
 	buildkit "github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/client/llb/sourceresolver"
 	gateway "github.com/moby/buildkit/frontend/gateway/client"
 	dockerclient "github.com/moby/moby/client"
 	ocispecs "github.com/opencontainers/image-spec/specs-go/v1"
+	"github.com/regclient/regclient"
+	"github.com/regclient/regclient/config"
+	"github.com/regclient/regclient/types/manifest"
+	"github.com/regclient/regclient/types/ref"
 	"github.com/stretchr/testify/require"
 
 	"github.com/traPtitech/neoshowcase/pkg/domain"
@@ -199,6 +204,83 @@ func launch(t *testing.T, s *ServiceImpl, st *state, cmd ...string) (string, err
 	return output.String(), err
 }
 
+func assertImageHasNoSecrets(t *testing.T, s *ServiceImpl, app *domain.Application, build *domain.Build, env map[string]string) {
+	t.Helper()
+	ctx := context.Background()
+	host := config.HostNewName(s.imageConfig.Registry.Scheme + "://" + s.imageConfig.Registry.Addr)
+	client := regclient.New(regclient.WithConfigHost(*host))
+	image, err := ref.New(s.destImage(app, build))
+	require.NoError(t, err)
+	m, err := client.ManifestGet(ctx, image)
+	require.NoError(t, err)
+	imager, ok := m.(manifest.Imager)
+	require.True(t, ok)
+	desc, err := imager.GetConfig()
+	require.NoError(t, err)
+	configBlob, err := client.BlobGet(ctx, image, desc)
+	require.NoError(t, err)
+	defer configBlob.Close()
+	configBytes, err := io.ReadAll(configBlob)
+	require.NoError(t, err)
+	for key, value := range env {
+		require.NotContains(t, string(configBytes), key+"=")
+		if value != "" {
+			require.NotContains(t, string(configBytes), value)
+		}
+	}
+
+	layers, err := imager.GetLayers()
+	require.NoError(t, err)
+	for _, layer := range layers {
+		blob, err := client.BlobGet(ctx, image, layer)
+		require.NoError(t, err)
+		var reader io.Reader = blob
+		switch {
+		case strings.Contains(layer.MediaType, "zstd"):
+			decoder, err := zstd.NewReader(reader)
+			require.NoError(t, err)
+			defer decoder.Close()
+			reader = decoder
+		case strings.Contains(layer.MediaType, "gzip"):
+			decoder, err := gzip.NewReader(reader)
+			require.NoError(t, err)
+			defer decoder.Close()
+			reader = decoder
+		}
+		forKey := make(map[string][]byte, len(env))
+		for key, value := range env {
+			if value != "" {
+				forKey[key] = []byte(value)
+			}
+		}
+		scanner := &secretScanner{secrets: forKey}
+		_, err = io.Copy(scanner, reader)
+		require.NoError(t, err)
+		require.NoError(t, blob.Close())
+		require.Empty(t, scanner.found, "image layer contains an environment variable value")
+	}
+}
+
+type secretScanner struct {
+	secrets map[string][]byte
+	tail    []byte
+	found   []string
+}
+
+func (s *secretScanner) Write(p []byte) (int, error) {
+	data := append(s.tail, p...)
+	maxLen := 0
+	for key, secret := range s.secrets {
+		if bytes.Contains(data, secret) {
+			s.found = append(s.found, key)
+		}
+		maxLen = max(maxLen, len(secret))
+	}
+	keep := min(len(data), max(0, maxLen-1))
+	s.tail = append(s.tail[:0], data[len(data)-keep:]...)
+	return len(p), nil
+}
+
 // savedArtifactFiles returns the file names in the artifact saved for the build.
 func savedArtifactFiles(t *testing.T, s *ServiceImpl, buildID string) []string {
 	t.Helper()
@@ -328,6 +410,32 @@ func TestBuild_RuntimeCmd(t *testing.T) {
 			}, nil)
 		})
 	}
+}
+
+func TestBuild_RuntimeCmd_Secrets(t *testing.T) {
+	s := prepareService(t)
+	env := map[string]string{"BUILD_SECRET": "space ' quote $ literal", "EMPTY_SECRET": ""}
+	st := runBuild(t, s, "secrets", &domain.BuildConfigRuntimeCmd{
+		BaseImage: firstBaseImage(t, "secrets"),
+		BuildCmd:  `test "$(printf %s "$BUILD_SECRET" | base64)" = "c3BhY2UgJyBxdW90ZSAkIGxpdGVyYWw=" && test "${EMPTY_SECRET+x}" = x && test -z "$EMPTY_SECRET"`,
+	}, env)
+	assertImageHasNoSecrets(t, s, st.app, st.build, env)
+}
+
+func TestBuild_RuntimeDockerfile_Secrets(t *testing.T) {
+	s := prepareService(t)
+	env := map[string]string{"BUILD_SECRET": "test-secret-value"}
+	st := runBuild(t, s, "secrets", &domain.BuildConfigRuntimeDockerfile{DockerfileName: "Dockerfile"}, env)
+	assertImageHasNoSecrets(t, s, st.app, st.build, env)
+}
+
+func TestBuild_StaticCmd_Secrets(t *testing.T) {
+	s := prepareService(t)
+	runBuild(t, s, staticFixture, &domain.BuildConfigStaticCmd{
+		StaticConfig: domain.StaticConfig{ArtifactPath: "dist"},
+		BaseImage:    firstBaseImage(t, staticFixture),
+		BuildCmd:     `test "$(printf %s "$BUILD_SECRET" | base64)" = "dGVzdC1zZWNyZXQtdmFsdWU=" && mkdir dist && touch dist/index.html`,
+	}, map[string]string{"BUILD_SECRET": "test-secret-value"})
 }
 
 func TestBuild_StaticBuildpack(t *testing.T) {
