@@ -82,6 +82,12 @@ depends_post = ["test:down-k8s"]
 run = "go test -shuffle=on -v ./..."
 env = { ENABLE_DOCKER_TESTS = "true", ENABLE_K8S_TESTS = "true", K8S_TESTS_CLUSTER_CONTEXT = "k3d-ns-test" }
 
+[tasks."test:e2e"]
+description = "Run end-to-end tests against the actual gateway and controller"
+depends = ["ensure:db"]
+dir = "dashboard"
+run = "pnpm test:e2e"
+
 # ---- Global Commands ----
 
 [tasks.build]

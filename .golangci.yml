@@ -1,4 +1,7 @@
 version: "2"
+run:
+  build-tags:
+    - e2e # cmd/e2e.go
 linters:
   default: none
   enable:

@@ -105,8 +105,10 @@ Biome's `noRestrictedImports` enforces this.
   `revalidateApplication`) with `await import(...)` after mount — a top-level import targets a stale instance.
 - Race scenarios: `backend.holdNext(method)` delays the next unary call, `backend.holdMethod(method)` every call,
   until the returned `release()`.
+- E2E (Playwright): critical user journeys in `e2e/`, against the actual Go backend; read `e2e/README.md` before
+  writing one. A new RPC needs a journey that calls it, a new page an entry in `e2e/support/scenario.ts`.
 - `backend.dropOutputStream(n)` makes the next `n` container log streams break after their lines.
 
 ## Commands
 
-`pnpm typecheck` · `pnpm lint` · `pnpm test --run` · `pnpm build`
+`pnpm typecheck` · `pnpm lint` · `pnpm test --run` · `pnpm build` · `pnpm test:e2e` (needs the database: `mise run test:e2e`)
