@@ -1,14 +1,14 @@
 import { Title } from '@solidjs/meta'
-import { createMemo, For, isPending, Loading, Show } from 'solid-js'
+import { type Component, createMemo, isPending, Loading, Show } from 'solid-js'
 import { Virtualizer } from 'virtua/solid'
 import { GetApplicationsRequest_Scope, GetRepositoriesRequest_Scope } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import PendingContainer from '/@/components/layouts/PendingContainer'
 import { WithNav } from '/@/components/layouts/WithNav'
 import { styled } from '/@/components/styled-components'
 import { AppsNav } from '/@/components/templates/AppsNav'
 import AppsFilter from '/@/components/templates/app/AppsFilter'
 import { RepositoryList } from '/@/components/templates/List'
-import type { SelectOption } from '/@/components/templates/Select'
 import { Button } from '/@/components/UI/Button'
 import { TabRound } from '/@/components/UI/TabRound'
 import { TextField } from '/@/components/UI/TextField'
@@ -20,21 +20,11 @@ import {
   type RepositoryOrigin,
   sortItems,
 } from '/@/libs/application'
+import { createDeferredFetch } from '/@/libs/liveQuery'
 import { me } from '/@/libs/session'
 import { createSessionSignal } from '/@/libs/storage'
 
 const FilterContainer = styled('div', 'z-1 flex w-full items-center justify-center pt-10 pb-8')
-
-const scopeItems = (admin: boolean) => {
-  const items: SelectOption<GetRepositoriesRequest_Scope>[] = [
-    { value: GetRepositoriesRequest_Scope.MINE, label: 'My Apps' },
-    { value: GetRepositoriesRequest_Scope.PUBLIC, label: 'All Apps' },
-  ]
-  if (admin) {
-    items.push({ value: GetRepositoriesRequest_Scope.ALL, label: 'All Apps (admin)' })
-  }
-  return items
-}
 
 const Skeletons = () => (
   <div class="flex w-full flex-col gap-4">
@@ -59,19 +49,24 @@ export default () => {
   const [sort, setSort] = createSessionSignal<keyof typeof sortItems>('apps-sort', sortItems.desc.value)
   const [includeNoApp, setIncludeNoApp] = createSessionSignal('apps-include-no-app', false)
 
-  const repos = createMemo(() => client.getRepositories({ scope: scope() }).then((res) => res.repositories))
-  const apps = createMemo(() =>
-    client
-      .getApplications({
-        scope:
-          scope() === GetRepositoriesRequest_Scope.MINE
-            ? GetApplicationsRequest_Scope.MINE
-            : GetApplicationsRequest_Scope.ALL,
-      })
-      .then((res) => res.applications),
-  )
+  // Deferred: switching the scope takes effect at once, and the list follows when its data is there. Meanwhile the
+  // search and the filters keep working on the list on screen.
+  const list = createDeferredFetch(async () => {
+    const repoScope = scope()
+    const appScope =
+      repoScope === GetRepositoriesRequest_Scope.MINE
+        ? GetApplicationsRequest_Scope.MINE
+        : GetApplicationsRequest_Scope.ALL
+    const [repos, apps] = await Promise.all([
+      client.getRepositories({ scope: repoScope }),
+      client.getApplications({ scope: appScope }),
+    ])
+    return { repos: repos.repositories, apps: apps.applications }
+  })
+  const repos = () => list().repos
+  const apps = () => list().apps
   // Commits of all apps (not only the filtered ones) so that changing filters does not refetch.
-  const commits = createMemo(() => getRepositoryCommits(apps().map((a) => a.commit)))
+  const commits = createDeferredFetch(() => getRepositoryCommits(apps().map((a) => a.commit)))
 
   const allRepoWithApps = createMemo(() =>
     filterRepositoriesWithApps(
@@ -91,7 +86,14 @@ export default () => {
       (r) => r.repo.name.toLowerCase().includes(q) || r.apps.some((a) => a.name.toLowerCase().includes(q)),
     )
   })
-  const scopeChanging = () => isPending(() => repos())
+  const scopeChanging = () => isPending(() => list())
+
+  const ScopeTab: Component<{ scope: GetRepositoriesRequest_Scope; label: string }> = (props) => (
+    <TabRound state={props.scope === scope() ? 'active' : 'default'} onClick={() => setScope(props.scope)}>
+      <div class="i-material-symbols:deployed-code-outline shrink-0 text-2xl/6" />
+      {props.label}
+    </TabRound>
+  )
 
   let scrollRef!: HTMLDivElement
 
@@ -103,14 +105,13 @@ export default () => {
         <WithNav.Navs>
           <AppsNav />
           <WithNav.Tabs>
-            <For each={scopeItems(me().admin)}>
-              {(s) => (
-                <TabRound state={s.value === scope() ? 'active' : 'default'} onClick={() => setScope(s.value)}>
-                  <div class="i-material-symbols:deployed-code-outline shrink-0 text-2xl/6" />
-                  {s.label}
-                </TabRound>
-              )}
-            </For>
+            <ScopeTab scope={GetRepositoriesRequest_Scope.MINE} label="My Apps" />
+            <ScopeTab scope={GetRepositoriesRequest_Scope.PUBLIC} label="All Apps" />
+            <OptionalBoundary>
+              <Show when={me().admin}>
+                <ScopeTab scope={GetRepositoriesRequest_Scope.ALL} label="All Apps (admin)" />
+              </Show>
+            </OptionalBoundary>
             <a href="/apps/new" class="ml-auto">
               <Button
                 variants="primary"

@@ -65,9 +65,26 @@ Biome's `noRestrictedImports` enforces this.
   `revalidateXxx(id)`. Consume with `createMemo(() => getApplication(id))`.
 - Route-scoped data: the `/apps/:id` layout provides `useApplicationData()` and `/repos/:id` provides
   `useRepositoryData()` (`/@/features/*/data.tsx`). Child pages read from context — they do not refetch.
-- Mutations: call `client.xxx()` in an event handler, `toast.success(...)`, then `refetch()`/`revalidateXxx()`.
-  Errors: `handleAPIError(e, 'メッセージ')`.
+- Data that is refetched while on screen (polled, or revalidated after a mutation): `createLiveQuery(key, fetch)`
+  (`/@/libs/liveQuery`) instead of a plain `createMemo`. A refetch then neither freezes the page nor, when it fails,
+  replaces it with the error view.
+- Mutations: `createMutation(request, failureMessage)` (`/@/libs/mutation`) → `onClick={m.run}`
+  `loading={m.pending()}`. `request` calls `client.xxx()`, `toast.success(...)`, then awaits the refetch. Settings forms
+  use `form.isSubmitting` and `handleAPIError(e, 'メッセージ')` instead.
+- A change whose result is known beforehand (e.g. the owner list) is shown before it is saved, see `/@/libs/owners`. An update that replaces a whole list is built from what the server has, not from what is on screen.
 - Polling: `onSettled(() => { const t = setInterval(refetch, 10000); return () => clearInterval(t) })`.
+
+## Waiting
+
+Solid holds an update until all the data it needs is there, so the default is a click that visibly does nothing.
+
+- Every action gets a reaction at once. An independent widget whose data follows the input (a list by scope, a chart
+  by metric): `createDeferredFetch` (`/@/libs/liveQuery`), and fade the old content meanwhile. A control
+  whose own value is held: `latest(value)`. A button: `loading`. Navigation is covered by `NavigationProgress`.
+- Fetch high, wait low: start requests in the route's provider or `preload`, read the result where it is displayed.
+- A `<Loading>` shows its fallback for everything in it, so a secondary request (commit messages, the current user's
+  permissions) must not be read next to the primary data: wrap the detail in `OptionalBoundary`
+  (`/@/components/layouts`). Data a block is about goes under `SectionBoundary`.
 
 ## Routing
 
@@ -98,8 +115,10 @@ Biome's `noRestrictedImports` enforces this.
 ## Tests
 
 - `src/testing/mockBackend.ts` is an in-memory Connect transport with fixtures; `src/testing/harness.tsx` renders
-  the real `App` at a URL and fails on console errors, error views and Solid diagnostics.
-- `src/app.smoke.test.tsx` renders every route; `src/app.interaction.test.tsx` covers key flows.
+  the real `App` at a URL and fails on console errors, error views and Solid diagnostics, including `SILENT_HOLD`
+  (a click without a visible reaction: see Waiting).
+- `src/app.smoke.test.tsx` renders every route; `src/app.interaction.test.tsx` covers key flows;
+  `src/app.async.test.tsx` a slow or failing backend.
   Add a route → add a smoke case. Fix a runtime bug → add a test that reproduces it.
 - The harness calls `vi.resetModules()` per scenario: import app modules a scenario drives directly (e.g.
   `revalidateApplication`) with `await import(...)` after mount — a top-level import targets a stale instance.

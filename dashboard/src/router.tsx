@@ -9,25 +9,28 @@ import {
   getRepositoryCommits,
 } from '/@/libs/api'
 
-// Preloads only warm the query cache; the route components read the same queries.
+// Preloads only warm the query cache; the route components read the same queries, and report their failures.
+const warm = (request: Promise<unknown>) => void request.catch(() => {})
+
 const preloadApplication: RoutePreloadFunc = ({ params }) => {
   if (!params.id) return
-  void getBuilds(params.id)
-  void getApplication(params.id).then((app) => {
-    void getRepository(app.repositoryId)
-    void getRepositoryCommits([app.commit])
-  })
+  warm(getBuilds(params.id))
+  warm(
+    getApplication(params.id).then((app) =>
+      Promise.all([getRepository(app.repositoryId), getRepositoryCommits([app.commit])]),
+    ),
+  )
 }
 
 const preloadRepository: RoutePreloadFunc = ({ params }) => {
   if (!params.id) return
-  void getRepository(params.id)
-  void getRepositoryApps(params.id).then((apps) => getRepositoryCommits(apps.map((app) => app.commit)))
+  warm(getRepository(params.id))
+  warm(getRepositoryApps(params.id).then((apps) => getRepositoryCommits(apps.map((app) => app.commit))))
 }
 
 const preloadBuild: RoutePreloadFunc = ({ params }) => {
   if (!params.buildID) return
-  void getBuild(params.buildID).then((build) => getRepositoryCommits([build.commit]))
+  warm(getBuild(params.buildID).then((build) => getRepositoryCommits([build.commit])))
 }
 
 export const Router = createRouter({

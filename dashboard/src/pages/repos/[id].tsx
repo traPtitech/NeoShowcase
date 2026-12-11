@@ -1,10 +1,14 @@
 import { Title } from '@solidjs/meta'
 import { type RouteSectionProps, useIsRouting, useParams } from '@solidjs/router'
 import { Errored, Loading } from 'solid-js'
+import { MainViewContainer } from '/@/components/layouts/MainView'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { PageBoundary } from '/@/components/layouts/PageBoundary'
 import PendingContainer from '/@/components/layouts/PendingContainer'
 import { WithNav } from '/@/components/layouts/WithNav'
 import { RepositoryNav } from '/@/components/templates/repo/RepositoryNav'
+import SectionSkeleton from '/@/components/templates/SectionSkeleton'
+import { StaleNotice } from '/@/components/templates/StaleNotice'
 import Skeleton from '/@/components/UI/Skeleton'
 import { TabLink } from '/@/components/UI/TabRound'
 import { RepositoryDataProvider, useRepositoryData } from '/@/features/repository/data'
@@ -16,6 +20,15 @@ const NavHeader = () => {
       <Title>{`${repo().name} - Repository - NeoShowcase`}</Title>
       <RepositoryNav repository={repo()} />
     </Loading>
+  )
+}
+
+const Stale = () => {
+  const { stale, refetch } = useRepositoryData()
+  return (
+    <div class="mx-auto w-full max-w-250 px-8 [&:not(:empty)]:pb-4">
+      <StaleNotice stale={stale()} onRetry={refetch} />
+    </div>
   )
 }
 
@@ -40,9 +53,18 @@ export default (props: RouteSectionProps) => {
               Settings
             </TabLink>
           </WithNav.Tabs>
+          <OptionalBoundary>
+            <Stale />
+          </OptionalBoundary>
         </WithNav.Navs>
         <WithNav.Body>
-          <PageBoundary>
+          <PageBoundary
+            fallback={
+              <MainViewContainer>
+                <SectionSkeleton />
+              </MainViewContainer>
+            }
+          >
             <PendingContainer isPending={isRouting()}>{props.children}</PendingContainer>
           </PageBoundary>
         </WithNav.Body>

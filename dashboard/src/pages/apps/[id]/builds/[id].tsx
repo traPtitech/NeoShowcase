@@ -1,27 +1,31 @@
 import { Title } from '@solidjs/meta'
 import { useParams } from '@solidjs/router'
-import { createMemo, For, Show } from 'solid-js'
+import { For, Show } from 'solid-js'
 import { DataTable } from '/@/components/layouts/DataTable'
 import { MainViewContainer } from '/@/components/layouts/MainView'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { SectionBoundary } from '/@/components/layouts/SectionBoundary'
 import { ArtifactRow } from '/@/components/templates/build/ArtifactRow'
 import { BuildLog } from '/@/components/templates/build/BuildLog'
 import BuildStatusTable from '/@/components/templates/build/BuildStatusTable'
 import { RuntimeImageRow } from '/@/components/templates/build/RuntimeImageRow'
 import { List } from '/@/components/templates/List'
+import { StaleNotice } from '/@/components/templates/StaleNotice'
 import { useApplicationData } from '/@/features/application/data'
 import { getBuild, getRepositoryCommits, revalidateBuild } from '/@/libs/api'
+import { createDeferredFetch, createLiveQuery } from '/@/libs/liveQuery'
 
 export default () => {
   const params = useParams<{ buildID: string }>()
   const { app, repo, hasPermission, refetch: refetchApp } = useApplicationData()
 
-  const build = createMemo(() => getBuild(params.buildID))
-  const commits = createMemo(() => getRepositoryCommits([build().commit]))
+  const build = createLiveQuery(() => params.buildID, getBuild)
+  const commits = createDeferredFetch(() => getRepositoryCommits([build().commit]))
 
-  const refetch = () => {
-    revalidateBuild(params.buildID)
-    refetchApp()
+  const refetch = async () => {
+    const id = params.buildID
+    revalidateBuild(id)
+    await Promise.allSettled([getBuild(id), refetchApp()])
   }
 
   return (
@@ -30,6 +34,7 @@ export default () => {
       <div class="flex w-full flex-col gap-8">
         <DataTable.Container>
           <DataTable.Title>Build Status</DataTable.Title>
+          <StaleNotice stale={build.stale()} onRetry={refetch} />
           <BuildStatusTable
             app={app()}
             repo={repo()}
@@ -59,13 +64,15 @@ export default () => {
             </DataTable.Container>
           )}
         </Show>
-        <Show when={hasPermission()}>
-          <SectionBoundary title="Build Log">
-            <div class="border-ui-border w-full rounded-lg border px-5 py-4">
-              <BuildLog buildID={build().id} finished={build().finishedAt?.valid ?? false} refetch={refetch} />
-            </div>
-          </SectionBoundary>
-        </Show>
+        <OptionalBoundary>
+          <Show when={hasPermission()}>
+            <SectionBoundary title="Build Log">
+              <div class="border-ui-border w-full rounded-lg border px-5 py-4">
+                <BuildLog buildID={build().id} finished={build().finishedAt?.valid ?? false} refetch={refetch} />
+              </div>
+            </SectionBoundary>
+          </Show>
+        </OptionalBoundary>
       </div>
     </MainViewContainer>
   )

@@ -1,5 +1,6 @@
 import { createSignal, For, onSettled, Show } from 'solid-js'
 import { type Application, DeployType } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { SectionBoundary } from '/@/components/layouts/SectionBoundary'
 import { styled } from '/@/components/styled-components'
 import AppBranchResolution from '/@/components/templates/app/AppBranchResolution'
@@ -9,8 +10,10 @@ import { AppMetrics } from '/@/components/templates/app/AppMetrics'
 import { ContainerLog } from '/@/components/templates/app/ContainerLog'
 import { Button } from '/@/components/UI/Button'
 import { useApplicationData } from '/@/features/application/data'
-import { client, handleAPIError } from '/@/libs/api'
+import { client } from '/@/libs/api'
+import { createMutation } from '/@/libs/mutation'
 import { availableMetrics } from '/@/libs/session'
+import { sleep } from '/@/libs/sleep'
 import { toast } from '/@/libs/toast'
 
 const MainViewContainer = styled('div', 'w-full bg-ui-primary px-8 pt-10 pb-18 max-md:px-4')
@@ -38,48 +41,47 @@ const Metrics = (props: { app: Application }) => {
         </For>
       </div>
       <div class="aspect-ratio-[960/464] bg-ui-secondary h-auto w-full rounded-lg">
-        <Show when={currentView()} keyed>
-          {(metrics) => <AppMetrics appID={props.app.id} metricsName={metrics} />}
-        </Show>
+        <Show when={currentView()}>{(metrics) => <AppMetrics appID={props.app.id} metricsName={metrics()} />}</Show>
       </div>
     </div>
   )
 }
 
 export default () => {
-  const { app, builds, commits, refetch, repo, hasPermission } = useApplicationData()
+  const { app, builds, refetch, repo, hasPermission } = useApplicationData()
 
   const deployedBuild = () => builds().find((b) => b.id === app().currentBuild)
 
-  const startApp = async () => {
-    const wasRunning = app().running
-    try {
-      await client.startApplication({ id: app().id })
-      refetch()
-      // 非同期でビルドが開始されるので1秒程度待ってから再度リロード
-      setTimeout(refetch, 1000)
-      toast.success(`アプリケーションを${wasRunning ? '再' : ''}起動しました`)
-    } catch (e) {
-      handleAPIError(e, `アプリケーションの${wasRunning ? '再' : ''}起動に失敗しました`)
-    }
-  }
+  // 起動と停止は互いに打ち消し合うので、一方の実行中はもう一方も受け付けない
+  const toggle = createMutation(
+    async (to: 'start' | 'stop') => {
+      const id = app().id
+      const wasRunning = app().running
+      if (to === 'stop') {
+        await client.stopApplication({ id })
+        toast.success('アプリケーションを停止しました')
+      } else {
+        await client.startApplication({ id })
+        toast.success(`アプリケーションを${wasRunning ? '再' : ''}起動しました`)
+        // 非同期でビルドが開始されるので1秒程度待ってから再度リロード
+        setTimeout(refetch, 1000)
+      }
+      await refetch()
+    },
+    (to) => `アプリケーションの${to === 'stop' ? '停止' : app().running ? '再起動' : '起動'}に失敗しました`,
+    () => app().id,
+  )
 
-  const [disableRefreshCommit, setDisableRefreshCommit] = createSignal(false)
-  const refreshCommit = async () => {
-    setDisableRefreshCommit(true)
-    try {
+  const refreshCommit = createMutation(
+    async () => {
       await client.refreshRepository({ repositoryId: repo().id })
-    } catch (e) {
-      handleAPIError(e, 'コミットの更新に失敗しました')
-      setDisableRefreshCommit(false)
-      return
-    }
-    // バックエンド側で非同期で取得されるので1秒程度待ってからリロード
-    setTimeout(() => {
-      setDisableRefreshCommit(false)
-      refetch()
-    }, 1000)
-  }
+      // バックエンド側で非同期で取得されるので1秒程度待ってからリロード
+      await sleep(1000)
+      await refetch()
+    },
+    'コミットの更新に失敗しました',
+    () => app().id,
+  )
 
   onSettled(() => {
     const timer = setInterval(refetch, 10000)
@@ -93,8 +95,9 @@ export default () => {
           <SectionBoundary title="Deployment">
             <AppDeployInfo
               app={app()}
-              refetch={refetch}
-              startApp={startApp}
+              startApp={() => toggle.run('start')}
+              stopApp={() => toggle.run('stop')}
+              busy={toggle.pending()}
               deployedBuild={deployedBuild()}
               latestBuildId={builds()[0]?.id}
               hasPermission={hasPermission()}
@@ -107,24 +110,32 @@ export default () => {
           <SectionBoundary title="Branch Resolution">
             <AppBranchResolution
               app={app()}
-              commits={commits()}
-              refreshCommit={refreshCommit}
-              disableRefreshCommit={disableRefreshCommit()}
+              refreshCommit={refreshCommit.run}
+              refreshing={refreshCommit.pending()}
               hasPermission={hasPermission()}
             />
           </SectionBoundary>
           <SectionBoundary title="Latest Builds">
-            <AppLatestBuilds app={app()} startApp={startApp} hasPermission={hasPermission()} sortedBuilds={builds()} />
+            <AppLatestBuilds
+              app={app()}
+              startApp={() => toggle.run('start')}
+              busy={toggle.pending()}
+              sortedBuilds={builds()}
+            />
           </SectionBoundary>
-          <Show when={app().deployType === DeployType.RUNTIME && hasPermission()}>
-            <SectionBoundary title="Usage">
-              <Metrics app={app()} />
-            </SectionBoundary>
-            <SectionBoundary title="Container Log">
-              <div class="border-ui-border w-full rounded-lg border px-5 py-4">
-                <ContainerLog appID={app().id} />
-              </div>
-            </SectionBoundary>
+          <Show when={app().deployType === DeployType.RUNTIME}>
+            <OptionalBoundary>
+              <Show when={hasPermission()}>
+                <SectionBoundary title="Usage">
+                  <Metrics app={app()} />
+                </SectionBoundary>
+                <SectionBoundary title="Container Log">
+                  <div class="border-ui-border w-full rounded-lg border px-5 py-4">
+                    <ContainerLog appID={app().id} />
+                  </div>
+                </SectionBoundary>
+              </Show>
+            </OptionalBoundary>
           </Show>
         </MainView>
       </MainViewContainer>

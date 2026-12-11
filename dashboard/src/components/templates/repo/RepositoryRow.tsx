@@ -1,5 +1,6 @@
 import { type Component, Show } from 'solid-js'
 import type { Repository } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { styled } from '/@/components/styled-components'
 import { Button } from '/@/components/UI/Button'
 import Skeleton from '/@/components/UI/Skeleton'
@@ -40,19 +41,21 @@ export const RepositoryRow: Component<Props> = (props) => {
           </a>
           <div class="caption-regular text-text-grey whitespace-nowrap">{`${props.appCount} apps`}</div>
         </TitleContainer>
-        <Show when={canEdit()}>
-          <div class="shrink-0">
-            <a href={`/apps/new?repositoryID=${props.repository!.id}`}>
-              <Button
-                variants="border"
-                size="medium"
-                tooltip={{ content: 'このリポジトリからアプリケーションを作成します' }}
-              >
-                Add New App
-              </Button>
-            </a>
-          </div>
-        </Show>
+        <OptionalBoundary>
+          <Show when={canEdit()}>
+            <div class="shrink-0">
+              <a href={`/apps/new?repositoryID=${props.repository!.id}`}>
+                <Button
+                  variants="border"
+                  size="medium"
+                  tooltip={{ content: 'このリポジトリからアプリケーションを作成します' }}
+                >
+                  Add New App
+                </Button>
+              </a>
+            </div>
+          </Show>
+        </OptionalBoundary>
       </Container>
     </Show>
   )

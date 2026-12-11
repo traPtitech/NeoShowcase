@@ -8,11 +8,14 @@ import {
   type Repository,
   type SimpleCommit,
 } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { Button } from '/@/components/UI/Button'
 import { ToolTip } from '/@/components/UI/ToolTip'
-import { client, handleAPIError } from '/@/libs/api'
+import { client } from '/@/libs/api'
 import { buildStatusStr } from '/@/libs/application'
 import { diffHuman, durationHuman, shortSha } from '/@/libs/format'
+import { createMutation } from '/@/libs/mutation'
+import { sleep } from '/@/libs/sleep'
 import { toast } from '/@/libs/toast'
 import { List } from '../List'
 import { BuildStatusIcon } from './BuildStatusIcon'
@@ -21,60 +24,46 @@ const BuildStatusTable: Component<{
   app: Application
   repo: Repository
   build: Build
-  commit?: SimpleCommit
-  refetch: () => void
+  commit: SimpleCommit | undefined
+  refetch: () => Promise<void>
   hasPermission: boolean
 }> = (props) => {
   const navigate = useNavigate()
 
   // 再ビルド後の遷移は、このビルドを表示している間だけ行う (離れた後や別のビルドに移った後に引き戻さない)
-  let redirect: ReturnType<typeof setTimeout> | undefined
-  let disposed = false
-  const cancelRedirect = () => clearTimeout(redirect)
-  onSettled(() => () => {
-    disposed = true
-    cancelRedirect()
-  })
   const buildID = createMemo(() => props.build.id)
-  createEffect(
-    buildID,
-    () => {
-      cancelRedirect()
-    },
-    { defer: true },
-  )
+  let visit = 0
+  const leave = () => {
+    visit++
+  }
+  createEffect(buildID, leave, { defer: true })
+  onSettled(() => leave)
 
-  const rebuild = async () => {
-    const applicationId = props.app.id
-    const rebuiltID = buildID()
-    try {
-      await client.retryCommitBuild({
-        applicationId,
-        commit: props.build.commit,
-      })
+  const rebuild = createMutation(
+    async () => {
+      const applicationId = props.app.id
+      const startedIn = visit
+      await client.retryCommitBuild({ applicationId, commit: props.build.commit })
       toast.success('再ビルドを開始しました')
       // 非同期でビルドが開始されるので1秒程度待ってから遷移
-      cancelRedirect()
-      if (disposed || buildID() !== rebuiltID) return
-      redirect = setTimeout(() => {
-        props.refetch()
-        navigate(`/apps/${applicationId}`)
-      }, 1000)
-    } catch (e) {
-      handleAPIError(e, '再ビルドに失敗しました')
-    }
-  }
-  const cancelBuild = async () => {
-    try {
-      await client.cancelBuild({
-        buildId: props.build?.id,
-      })
-      props.refetch()
+      await sleep(1000)
+      if (visit !== startedIn) return
+      void props.refetch()
+      navigate(`/apps/${applicationId}`)
+    },
+    '再ビルドに失敗しました',
+    buildID,
+  )
+
+  const cancelBuild = createMutation(
+    async () => {
+      await client.cancelBuild({ buildId: props.build.id })
       toast.success('ビルドをキャンセルしました')
-    } catch (e) {
-      handleAPIError(e, 'ビルドのキャンセルに失敗しました')
-    }
-  }
+      await props.refetch()
+    },
+    'ビルドのキャンセルに失敗しました',
+    buildID,
+  )
 
   const commitDisplay = () => {
     const c = props.commit
@@ -107,26 +96,36 @@ const BuildStatusTable: Component<{
           <BuildStatusIcon state={props.build.status} size={24} />
           {buildStatusStr[props.build.status]}
         </div>
-        <Show when={!props.build.retriable && props.hasPermission}>
-          <Button variants="borderError" size="small" onClick={rebuild} tooltip={{ content: '同じコミットで再ビルド' }}>
-            Rebuild
-          </Button>
-        </Show>
-        <Show
-          when={
-            (props.build.status === BuildStatus.QUEUED || props.build.status === BuildStatus.BUILDING) &&
-            props.hasPermission
-          }
-        >
-          <Button variants="borderError" size="small" onClick={cancelBuild}>
-            Cancel Build
-          </Button>
-        </Show>
+        <OptionalBoundary>
+          <Show when={!props.build.retriable && props.hasPermission}>
+            <Button
+              variants="borderError"
+              size="small"
+              onClick={rebuild.run}
+              loading={rebuild.pending()}
+              tooltip={{ content: '同じコミットで再ビルド' }}
+            >
+              Rebuild
+            </Button>
+          </Show>
+          <Show
+            when={
+              (props.build.status === BuildStatus.QUEUED || props.build.status === BuildStatus.BUILDING) &&
+              props.hasPermission
+            }
+          >
+            <Button variants="borderError" size="small" onClick={cancelBuild.run} loading={cancelBuild.pending()}>
+              Cancel Build
+            </Button>
+          </Show>
+        </OptionalBoundary>
       </div>
       <List.Row>
         <List.RowContent>
           <List.RowTitle>Source Commit</List.RowTitle>
-          <List.RowData>{commitDisplay()}</List.RowData>
+          <List.RowData>
+            <OptionalBoundary fallback={shortSha(props.build.commit)}>{commitDisplay()}</OptionalBoundary>
+          </List.RowData>
         </List.RowContent>
       </List.Row>
       <List.Columns>

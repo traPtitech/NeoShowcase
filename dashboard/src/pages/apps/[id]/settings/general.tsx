@@ -8,7 +8,8 @@ import { Button } from '/@/components/UI/Button'
 import ModalDeleteConfirm from '/@/components/UI/ModalDeleteConfirm'
 import GeneralConfigForm from '/@/features/application/components/form/GeneralConfigForm'
 import { useApplicationData } from '/@/features/application/data'
-import { client, handleAPIError } from '/@/libs/api'
+import { client } from '/@/libs/api'
+import { createMutation } from '/@/libs/mutation'
 import { toast } from '/@/libs/toast'
 import useModal from '/@/libs/useModal'
 
@@ -26,18 +27,14 @@ const DeleteApp: Component<{
     open()
   }
 
-  const deleteApplication = async () => {
+  const deleteApplication = createMutation(async () => {
     const id = target()
     if (id !== props.app.id) return close()
-    try {
-      await client.deleteApplication({ id })
-      toast.success('アプリケーションを削除しました')
-      close()
-      navigate('/apps')
-    } catch (e) {
-      handleAPIError(e, 'アプリケーションの削除に失敗しました')
-    }
-  }
+    await client.deleteApplication({ id })
+    toast.success('アプリケーションを削除しました')
+    close()
+    navigate('/apps')
+  }, 'アプリケーションの削除に失敗しました')
 
   return (
     <>
@@ -74,7 +71,13 @@ const DeleteApp: Component<{
           <Button variants="text" size="medium" onClick={close} type="button">
             No, Cancel
           </Button>
-          <Button variants="primaryError" size="medium" onClick={deleteApplication} type="button">
+          <Button
+            variants="primaryError"
+            size="medium"
+            onClick={deleteApplication.run}
+            loading={deleteApplication.pending()}
+            type="button"
+          >
             Yes, Delete
           </Button>
         </Modal.Footer>

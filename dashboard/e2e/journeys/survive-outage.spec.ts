@@ -21,8 +21,6 @@ test('when a page cannot be loaded, it says so, and comes back with a retry', as
 })
 
 test('when all of a page is down, one retry brings all of it back', async ({ page, given, front }) => {
-  // Known bug: Solid's `reset` only re-runs the failure it caught first, so every failed source takes one more click.
-  test.fail()
   await given.app('shop')
   for (const method of ['getRepositories', 'getApplications'] as const) front.fail(method)
   await page.goto('/apps')
