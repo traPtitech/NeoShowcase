@@ -48,7 +48,8 @@ export const animateList =
       resizing?.cancel()
       remember()
 
-      if (options.resize && before.size === 0) return // the first rows, e.g. of a form that has just been filled
+      // the first rows, e.g. of a form that has just been filled, or that was kept out of the document while loading
+      if (options.resize && heightBefore === 0) return
 
       const added = [...boxes.keys()].filter((el) => !before.has(el))
       const removed = [...before].filter(([el]) => !boxes.has(el))

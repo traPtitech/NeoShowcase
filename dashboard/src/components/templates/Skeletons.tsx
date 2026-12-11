@@ -75,7 +75,7 @@ const InfoRow: Component<{ class?: string; title?: string }> = (props) => (
 
 export const DeploymentSkeleton = () => (
   <div class="border-ui-border bg-ui-border grid w-full grid-cols-[1fr_2fr] gap-0.25 overflow-hidden rounded-lg border max-md:grid-cols-1">
-    <div class="h3-medium bg-ui-primary flex min-h-50 flex-col items-center justify-center gap-2">
+    <div class="h3-medium bg-ui-primary flex min-h-59 flex-col items-center justify-center gap-2">
       <Bone class="size-16 rounded-full" />
       <BoneText class="w-24" />
     </div>
