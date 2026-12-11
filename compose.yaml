@@ -321,7 +321,7 @@ services:
       - apps
 
   mongo:
-    image: mongo:7@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
+    image: mongo:9@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5
     restart: always
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
