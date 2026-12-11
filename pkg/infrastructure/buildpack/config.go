@@ -15,4 +15,12 @@ type Config struct {
 	// RunAs is the build user of Image.
 	RunAs       builder.UIDGID
 	PlatformAPI string
+	HarborRobot HarborRobot
+}
+
+// HarborRobot is the builder-local robot used to obtain a scoped token for export.
+type HarborRobot struct {
+	Enabled  bool   `mapstructure:"enabled" yaml:"enabled"`
+	Username string `mapstructure:"username" yaml:"username"`
+	Password string `mapstructure:"password" yaml:"password"`
 }
