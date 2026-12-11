@@ -10,12 +10,11 @@ import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import PendingContainer from '/@/components/layouts/PendingContainer'
 import { WithNav } from '/@/components/layouts/WithNav'
 import { styled } from '/@/components/styled-components'
-import { AppsNav } from '/@/components/templates/AppsNav'
+import { AddNewAppButton, AppsNav } from '/@/components/templates/AppsNav'
 import AppsFilter from '/@/components/templates/app/AppsFilter'
 import { VirtualList } from '/@/components/templates/app/VirtualList'
 import { RepositoryList } from '/@/components/templates/List'
 import { AppsSkeleton } from '/@/components/templates/Skeletons'
-import { Button } from '/@/components/UI/Button'
 import { TabIndicator, TabRound } from '/@/components/UI/TabRound'
 import { TextField } from '/@/components/UI/TextField'
 import { client, getRepositoryCommits, learn } from '/@/libs/api'
@@ -128,16 +127,9 @@ export default () => {
               </Show>
             </OptionalBoundary>
             <TabIndicator />
-            <a href="/apps/new" class="right-0 ml-auto max-md:sticky">
-              <Button
-                variants="primary"
-                size="medium"
-                aria-label="Add New App"
-                leftIcon={<div class="i-material-symbols:add shrink-0 text-2xl/6" />}
-              >
-                <span class="max-md:hidden">Add New App</span>
-              </Button>
-            </a>
+            <div class="ml-auto max-md:hidden">
+              <AddNewAppButton />
+            </div>
           </WithNav.Tabs>
         </WithNav.Navs>
         <WithNav.Body>

@@ -13,7 +13,7 @@ export interface Props {
 export const Nav: ParentComponent<Props> = (props) => {
   return (
     <div class="flex w-full gap-2 overflow-x-hidden p-8 pr-[max(calc(50%-500px),32px)] max-md:px-4 max-md:py-8">
-      <Show when={props.backTo} fallback={<div />}>
+      <Show when={props.backTo}>
         {(nonNullBackTo) => (
           <a href={nonNullBackTo()}>
             <Button

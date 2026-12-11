@@ -23,24 +23,35 @@ export const RepositoryRow: Component<Props> = (props) => {
     <Container>
       <TitleContainer>
         {originToIcon(repositoryURLToOrigin(props.repository.url), 24)}
-        <a href={`/repos/${props.repository.id}`} class="overflow-hidden">
-          <div class="h4-bold text-text-black truncate">{props.repository.name}</div>
-        </a>
-        <div class="caption-regular text-text-grey whitespace-nowrap">{`${props.appCount} apps`}</div>
+        <div class="flex min-w-0 items-center gap-2 max-md:flex-col max-md:items-start max-md:gap-0">
+          <a href={`/repos/${props.repository.id}`} class="max-w-full min-w-0">
+            <div class="h4-bold text-text-black truncate">{props.repository.name}</div>
+          </a>
+          <div class="caption-regular text-text-grey whitespace-nowrap">{`${props.appCount} apps`}</div>
+        </div>
       </TitleContainer>
       <OptionalBoundary>
         <Show when={canEdit()}>
           <div class="shrink-0">
             <a href={`/apps/new?repositoryID=${props.repository.id}`}>
-              <Button
-                variants="border"
-                size="medium"
-                aria-label="Add New App"
-                tooltip={{ content: 'このリポジトリからアプリケーションを作成します' }}
-              >
-                <span class="max-md:hidden">Add New App</span>
-                <div class="i-material-symbols:add text-2xl/6 md:hidden" />
-              </Button>
+              <div class="max-md:hidden">
+                <Button
+                  variants="border"
+                  size="medium"
+                  tooltip={{ content: 'このリポジトリからアプリケーションを作成します' }}
+                >
+                  Add New App
+                </Button>
+              </div>
+              <div class="md:hidden">
+                <Button
+                  variants="border"
+                  size="small"
+                  tooltip={{ content: 'このリポジトリからアプリケーションを作成します' }}
+                >
+                  Add New App
+                </Button>
+              </div>
             </a>
           </div>
         </Show>

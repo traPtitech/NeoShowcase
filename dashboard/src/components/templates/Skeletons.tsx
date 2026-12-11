@@ -10,6 +10,7 @@ import { WithNav } from '../layouts/WithNav'
 import { Bone, BoneText } from '../UI/Bone'
 import { Progress } from '../UI/StepProgress'
 import { TabRound } from '../UI/TabRound'
+import { AddNewAppButton, AppsNav } from './AppsNav'
 import { AppSettingsMenu } from './app/AppSettingsMenu'
 import { AppTabs } from './app/AppTabs'
 import { List } from './List'
@@ -425,7 +426,9 @@ const AppsTabsSkeleton = () => (
         </TabRound>
       )}
     </For>
-    <Bone class="right-0 ml-auto h-11 w-39 shrink-0 rounded-lg max-md:sticky max-md:w-15" />
+    <div class="ml-auto max-md:hidden">
+      <AddNewAppButton />
+    </div>
   </WithNav.Tabs>
 )
 
@@ -456,7 +459,6 @@ const CreateAppSkeleton = () => (
 export const PageSkeleton: Component<{ path: string }> = (props) => {
   const title = () =>
     ({
-      '/apps': 'Apps',
       '/builds': 'Build Queue',
       '/settings': 'Settings',
       '/apps/new': 'Create Application',
@@ -467,7 +469,14 @@ export const PageSkeleton: Component<{ path: string }> = (props) => {
   return (
     <WithNav.Container>
       <WithNav.Navs>
-        <Show when={isResource()} fallback={<Nav title={title() ?? <BoneText class="w-60" />} />}>
+        <Show
+          when={isResource()}
+          fallback={
+            <Show when={props.path === '/apps'} fallback={<Nav title={title() ?? <BoneText class="w-60" />} />}>
+              <AppsNav />
+            </Show>
+          }
+        >
           <NavSkeleton app={isApp()} />
         </Show>
         <Switch>
