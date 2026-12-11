@@ -41,7 +41,7 @@ run = '''
 #!/usr/bin/env bash
 set -euo pipefail
 volumes_path=$(cd -- "${NS_DEV_K3D_VOLUMES_DIR:-./.local-env/volumes/k3d}" && pwd -P)
-mounts=$(docker container inspect --format '{% raw %}{{range .Mounts}}{{printf "%s\t%s\t%t\t%s\n" .Destination .Type .RW .Source}}{{end}}{{end}}{% endraw %}' "k3d-$CLUSTER_NAME-server-0")
+mounts=$(docker container inspect --format '{% raw %}{{range .Mounts}}{{printf "%s\t%s\t%t\t%s\n" .Destination .Type .RW .Source}}{{end}}{% endraw %}' "k3d-$CLUSTER_NAME-server-0")
 storage_source=""
 legacy_source=""
 has_direct_mount=false
