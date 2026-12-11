@@ -1,10 +1,14 @@
 import { Title } from '@solidjs/meta'
 import { type RouteSectionProps, useIsRouting, useParams } from '@solidjs/router'
 import { Errored, Loading } from 'solid-js'
+import { MainViewContainer } from '/@/components/layouts/MainView'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { PageBoundary } from '/@/components/layouts/PageBoundary'
 import PendingContainer from '/@/components/layouts/PendingContainer'
 import { WithNav } from '/@/components/layouts/WithNav'
 import { AppNav } from '/@/components/templates/app/AppNav'
+import SectionSkeleton from '/@/components/templates/SectionSkeleton'
+import { StaleNotice } from '/@/components/templates/StaleNotice'
 import Skeleton from '/@/components/UI/Skeleton'
 import { TabLink } from '/@/components/UI/TabRound'
 import { ApplicationDataProvider, useApplicationData } from '/@/features/application/data'
@@ -17,6 +21,11 @@ const NavHeader = () => {
       <AppNav app={app()} repository={repo()} />
     </Loading>
   )
+}
+
+const Stale = () => {
+  const { stale } = useApplicationData()
+  return <StaleNotice stale={stale()} />
 }
 
 export default (props: RouteSectionProps) => {
@@ -44,9 +53,18 @@ export default (props: RouteSectionProps) => {
               Settings
             </TabLink>
           </WithNav.Tabs>
+          <OptionalBoundary>
+            <Stale />
+          </OptionalBoundary>
         </WithNav.Navs>
         <WithNav.Body>
-          <PageBoundary>
+          <PageBoundary
+            fallback={
+              <MainViewContainer>
+                <SectionSkeleton />
+              </MainViewContainer>
+            }
+          >
             <PendingContainer isPending={isRouting()}>{props.children}</PendingContainer>
           </PageBoundary>
         </WithNav.Body>

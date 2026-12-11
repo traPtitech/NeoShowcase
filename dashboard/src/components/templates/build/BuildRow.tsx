@@ -1,6 +1,7 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { type Component, Show } from 'solid-js'
 import type { Application, Build } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import Badge from '/@/components/UI/Badge'
 import { ToolTip } from '/@/components/UI/ToolTip'
 import type { CommitsMap } from '/@/libs/api'
@@ -16,9 +17,10 @@ export interface Props {
 
 export const BuildRow: Component<Props> = (props) => {
   const commit = () => props.commits?.[props.build.commit]
+  const hash = () => `Build at ${shortSha(props.build.commit)}`
   const commitHeadline = () => {
     const c = commit()
-    if (!c) return `Build at ${shortSha(props.build.commit)}`
+    if (!c) return hash()
     return c.message.split('\n')[0]
   }
   const commitDetails = () => {
@@ -44,7 +46,9 @@ export const BuildRow: Component<Props> = (props) => {
       <div class="bg-ui-primary hover:bg-color-overlay-ui-primary-to-black-alpha-50 w-full cursor-pointer p-4 pl-5">
         <div class="flex w-full items-center gap-2">
           <BuildStatusIcon state={props.build.status} />
-          <div class="h4-regular text-text-black w-auto truncate">{commitHeadline()}</div>
+          <div class="h4-regular text-text-black w-auto truncate">
+            <OptionalBoundary fallback={hash()}>{commitHeadline()}</OptionalBoundary>
+          </div>
           <Show when={props.isCurrent}>
             <ToolTip content="このビルドがデプロイされています">
               <Badge variant="success">Current</Badge>
@@ -64,7 +68,9 @@ export const BuildRow: Component<Props> = (props) => {
           </Show>
         </div>
         <div class="caption-regular text-text-grey flex w-full items-center gap-1 pl-8">
-          <div class="w-fit truncate">{commitDetails()}</div>
+          <div class="w-fit truncate">
+            <OptionalBoundary fallback={shortSha(props.build.commit)}>{commitDetails()}</OptionalBoundary>
+          </div>
           <div class="grow-1" />
           <Show when={props.app} keyed>
             {(app) => (

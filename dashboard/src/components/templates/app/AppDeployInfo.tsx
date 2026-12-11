@@ -1,6 +1,7 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { type Component, For, Show } from 'solid-js'
 import { type Application, type Build, DeployType } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { styled } from '/@/components/styled-components'
 import Badge from '/@/components/UI/Badge'
 import { Button } from '/@/components/UI/Button'
@@ -9,12 +10,10 @@ import JumpButton from '/@/components/UI/JumpButton'
 import { ToolTip } from '/@/components/UI/ToolTip'
 import { URLText } from '/@/components/UI/URLText'
 import { useApplicationData } from '/@/features/application/data'
-import { client, handleAPIError } from '/@/libs/api'
 import { ApplicationState, deploymentState, getWebsiteURL } from '/@/libs/application'
 import { titleCase } from '/@/libs/casing'
 import { diffHuman, shortSha } from '/@/libs/format'
 import { systemInfo } from '/@/libs/session'
-import { toast } from '/@/libs/toast'
 import { List } from '../List'
 import { AppStatusIcon } from './AppStatusIcon'
 
@@ -22,32 +21,24 @@ const DeployInfoContainer = styled('div', 'flex w-full items-center gap-2 bg-ui-
 
 const AppDeployInfo: Component<{
   app: Application
-  refetch: () => void
-  startApp: () => Promise<void>
+  startApp: () => void
+  stopApp: () => void
+  /** Starting or stopping the app is in progress. */
+  busy: boolean
   deployedBuild: Build | undefined
   latestBuildId: string | undefined
   hasPermission: boolean
 }> = (props) => {
   const { commits } = useApplicationData()
 
-  const stopApp = async () => {
-    try {
-      await client.stopApplication({ id: props.app.id })
-      props.refetch()
-      toast.success('アプリケーションを停止しました')
-    } catch (e) {
-      handleAPIError(e, 'アプリケーションの停止に失敗しました')
-    }
-  }
-
   const deployedCommit = () => commits()[props.deployedBuild?.commit || '']
+  const deployedHash = () => {
+    const hash = props.deployedBuild?.commit
+    return hash ? `Build at ${shortSha(hash)}` : '<no build>'
+  }
   const deployedCommitDisplay = () => {
     const c = deployedCommit()
-    if (!c?.commitDate) {
-      const hash = props.deployedBuild?.commit
-      if (!hash) return '<no build>'
-      return `Build at ${shortSha(hash)}`
-    }
+    if (!c?.commitDate) return deployedHash()
 
     const firstLine = c.message.split('\n')[0]
     const diff = diffHuman(timestampDate(c.commitDate))
@@ -92,16 +83,24 @@ const AppDeployInfo: Component<{
           <AppStatusIcon state={deploymentState(props.app)} size={80} />
           {deploymentState(props.app)}
         </div>
-        <Show when={props.hasPermission}>
-          <div class="flex items-center gap-2">
-            <Button variants="primary" size="small" onClick={props.startApp}>
-              {props.app.running ? 'Restart App' : 'Start App'}
-            </Button>
-            <Button variants="primary" size="small" onClick={stopApp} disabled={!props.app.running}>
-              Stop App
-            </Button>
-          </div>
-        </Show>
+        <OptionalBoundary>
+          <Show when={props.hasPermission}>
+            <div class="flex items-center gap-2">
+              <Button variants="primary" size="small" onClick={props.startApp} loading={props.busy}>
+                {props.app.running ? 'Restart App' : 'Start App'}
+              </Button>
+              <Button
+                variants="primary"
+                size="small"
+                onClick={props.stopApp}
+                disabled={!props.app.running}
+                loading={props.busy}
+              >
+                Stop App
+              </Button>
+            </div>
+          </Show>
+        </OptionalBoundary>
       </div>
       <div class="grid h-full w-full grid-cols-2 gap-0.25">
         <DeployInfoContainer class={props.app.containerMessage === '' && 'col-span-2'}>
@@ -123,7 +122,7 @@ const AppDeployInfo: Component<{
           <List.RowContent class="min-w-0 shrink-0 grow-1 basis-0">
             <List.RowTitle>Source Commit</List.RowTitle>
             <List.RowData>
-              {deployedCommitDisplay()}
+              <OptionalBoundary fallback={deployedHash()}>{deployedCommitDisplay()}</OptionalBoundary>
               <Show when={props.deployedBuild?.id === props.latestBuildId}>
                 <ToolTip content="最新のビルドがデプロイされています">
                   <Badge variant="success">Latest</Badge>

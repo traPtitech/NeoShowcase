@@ -1,12 +1,14 @@
 import { createForm, Field, Form, reset } from '@formisch/solid/v2'
 import { Title } from '@solidjs/meta'
-import { type Component, createMemo, For, Show } from 'solid-js'
+import { type Component, For, Show } from 'solid-js'
 import * as v from 'valibot'
 import { styled } from '/@/components/styled-components'
 import { Button } from '/@/components/UI/Button'
 import { client, getUserKeys, handleAPIError, revalidateUserKeys } from '/@/libs/api'
+import { createLiveQuery } from '/@/libs/liveQuery'
+import { createMutation } from '/@/libs/mutation'
 import { toast } from '/@/libs/toast'
-import type { DeleteUserKeyRequest, UserKey } from '../api/neoshowcase/protobuf/gateway_pb'
+import type { UserKey } from '../api/neoshowcase/protobuf/gateway_pb'
 import { DataTable } from '../components/layouts/DataTable'
 import { MainViewContainer } from '../components/layouts/MainView'
 import { SectionBoundary } from '../components/layouts/SectionBoundary'
@@ -33,15 +35,12 @@ const AddedOn: Component<{ key: UserKey }> = (props) => (
 
 const SshKeyRow: Component<{ key: UserKey }> = (props) => {
   const { Modal, open, close } = useModal()
-  const handleDeleteKey = async (keyID: DeleteUserKeyRequest['keyId']) => {
-    try {
-      await client.deleteUserKey({ keyId: keyID })
-      toast.success('公開鍵を削除しました')
-      revalidateUserKeys()
-    } catch (e) {
-      handleAPIError(e, '公開鍵の削除に失敗しました')
-    }
-  }
+  const deleteKey = createMutation(async () => {
+    await client.deleteUserKey({ keyId: props.key.id })
+    toast.success('公開鍵を削除しました')
+    revalidateUserKeys()
+    await Promise.allSettled([getUserKeys()])
+  }, '公開鍵の削除に失敗しました')
 
   return (
     <>
@@ -70,7 +69,7 @@ const SshKeyRow: Component<{ key: UserKey }> = (props) => {
           <Button variants="text" size="medium" onClick={close}>
             No, Cancel
           </Button>
-          <Button variants="primaryError" size="medium" onClick={() => handleDeleteKey(props.key.id)}>
+          <Button variants="primaryError" size="medium" onClick={deleteKey.run} loading={deleteKey.pending()}>
             Yes, Delete
           </Button>
         </Modal.Footer>
@@ -85,7 +84,10 @@ const userKeyRequestSchema = v.object({
 })
 
 export default () => {
-  const keys = createMemo(() => getUserKeys())
+  const keys = createLiveQuery(
+    () => true,
+    () => getUserKeys(),
+  )
   const { Modal: AddNewKeyModal, open: newKeyOpen, close: newKeyClose } = useModal()
 
   const form = createForm({

@@ -6,7 +6,9 @@ import { MainViewContainer } from '/@/components/layouts/MainView'
 import { WithNav } from '/@/components/layouts/WithNav'
 import { BuildList, List } from '/@/components/templates/List'
 import { Nav } from '/@/components/templates/Nav'
+import SectionSkeleton from '/@/components/templates/SectionSkeleton'
 import { client, getRepositoryCommits } from '/@/libs/api'
+import { createDeferredFetch } from '/@/libs/liveQuery'
 
 const queuedAtMillis = (b: Build) => (b.queuedAt ? timestampDate(b.queuedAt).getTime() : 0)
 
@@ -19,7 +21,7 @@ export default () => {
       .getAllBuilds({ limit: 100 })
       .then((res) => res.builds.toSorted((a, b) => queuedAtMillis(b) - queuedAtMillis(a))),
   )
-  const commits = createMemo(() => getRepositoryCommits(builds().map((b) => b.commit)))
+  const commits = createDeferredFetch(() => getRepositoryCommits(builds().map((b) => b.commit)))
 
   const rows = createMemo(() => {
     const appMap = new Map(apps().map((a) => [a.id, a]))
@@ -34,7 +36,7 @@ export default () => {
       </WithNav.Navs>
       <WithNav.Body>
         <MainViewContainer background="grey">
-          <Loading>
+          <Loading fallback={<SectionSkeleton />}>
             <Show
               when={rows().length > 0}
               fallback={

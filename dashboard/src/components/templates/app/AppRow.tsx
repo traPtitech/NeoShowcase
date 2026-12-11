@@ -1,6 +1,7 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { type Component, For, Show } from 'solid-js'
 import type { Application } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { styled } from '/@/components/styled-components'
 import Badge from '/@/components/UI/Badge'
 import Skeleton from '/@/components/UI/Skeleton'
@@ -58,12 +59,8 @@ export const AppRow: Component<Props> = (props) => {
   const commit = () => props.commits?.[props.app?.commit || '']
   const commitLine = () => commit()?.message.split('\n')[0]
   const commitDisplay = () => {
-    const base = `${props.app!.refName}`
     const message = commitLine()
-    if (message) {
-      return `${base} | ${message}`
-    }
-    return base
+    return message ? `${props.app!.refName} | ${message}` : props.app!.refName
   }
   const commitTooltip = () => {
     const c = commit()
@@ -100,9 +97,11 @@ export const AppRow: Component<Props> = (props) => {
           </TitleContainer>
           <MetaContainer>
             <div class="i-mdi:source-branch shrink-0 text-base" />
-            <ToolTip content={commitTooltip()} style="left">
-              <div class="w-fit truncate">{commitDisplay()}</div>
-            </ToolTip>
+            <OptionalBoundary fallback={<div class="w-fit truncate">{props.app!.refName}</div>}>
+              <ToolTip content={commitTooltip()} style="left">
+                <div class="w-fit truncate">{commitDisplay()}</div>
+              </ToolTip>
+            </OptionalBoundary>
             <Show when={props.app!.websites.length > 0}>
               <div class="ml-auto w-fit truncate text-right">{getWebsiteURL(props.app!.websites[0])}</div>
               <Show when={props.app!.websites.length > 1}>

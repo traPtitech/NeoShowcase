@@ -2,6 +2,7 @@ import { useNavigate } from '@solidjs/router'
 import { Show } from 'solid-js'
 import { DataTable } from '/@/components/layouts/DataTable'
 import { MainViewContainer } from '/@/components/layouts/MainView'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { AppsList, List } from '/@/components/templates/List'
 import { Button } from '/@/components/UI/Button'
 import { URLText } from '/@/components/UI/URLText'
@@ -46,7 +47,9 @@ export default () => {
           <DataTable.Title>
             Apps
             <Show when={!isEmpty()}>
-              <AddNewAppButton />
+              <OptionalBoundary>
+                <AddNewAppButton />
+              </OptionalBoundary>
             </Show>
           </DataTable.Title>
           <Show when={isEmpty()} fallback={<AppsList apps={apps()} commits={commits()} />}>
@@ -54,7 +57,9 @@ export default () => {
               <List.PlaceHolder>
                 <div class="i-material-symbols:deployed-code-outline text-20/20 shrink-0" />
                 No Apps
-                <AddNewAppButton />
+                <OptionalBoundary>
+                  <AddNewAppButton />
+                </OptionalBoundary>
               </List.PlaceHolder>
             </List.Container>
           </Show>

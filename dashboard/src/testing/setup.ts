@@ -12,6 +12,10 @@ vi.mock('chart.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('chart.js')>()
   class FakeChart {
     static register() {}
+    constructor(canvas: HTMLCanvasElement) {
+      // as the real one does, which reads the computed style of its canvas
+      if (!canvas.ownerDocument.defaultView) throw new Error('the chart was created before its canvas was mounted')
+    }
     update() {}
     destroy() {}
   }

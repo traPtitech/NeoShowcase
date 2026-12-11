@@ -5,6 +5,7 @@ import { ToolTip, type TooltipProps } from './ToolTip'
 export interface Props extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
   variants: 'primary' | 'ghost' | 'border' | 'text' | 'primaryError' | 'borderError' | 'textError'
   size: 'medium' | 'small'
+  /** The action of the button is in progress: shows it, and ignores further clicks. */
   loading?: boolean
   active?: boolean
   hasCheckbox?: boolean
@@ -93,7 +94,9 @@ export const Button: ParentComponent<Props> = (props) => {
         // Solid 2 renders a boolean as a bare attribute (`data-active=""`), which the `=true` variants do not match
         data-active={props.active ? 'true' : undefined}
         data-loading={props.loading ? 'true' : undefined}
+        aria-busy={props.loading ? 'true' : undefined}
         {...buttonProps}
+        disabled={props.disabled || props.loading}
       >
         <Show when={props.leftIcon}>
           <div class={['leading-4', { small: 'size-5', medium: 'size-6' }[props.size]]}>{props.leftIcon}</div>

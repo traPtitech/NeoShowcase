@@ -6,7 +6,7 @@ import * as backend from '/@/testing/mockBackend'
 /**
  * Helpers to render the real <App/> against the in-memory backend (src/testing/mockBackend).
  * Every scenario gets fresh modules (router, query cache, session singletons) and fails on
- * Solid diagnostics, console errors/warnings and error views.
+ * Solid diagnostics (including clicks the screen did not react to), console errors/warnings and error views.
  */
 
 export type Ctx = {
@@ -47,6 +47,25 @@ const mount = async (url: string, setup?: (backend: Ctx['backend']) => void): Pr
 const kobalteReadOnConstruct =
   /^\[STRICT_READ_UNTRACKED\].*(in <(K[A-Z][\w.]*|Tooltip|TextFieldInputBase|ComboboxBase)>|at node_modules\/.*@kobalte)/s
 
+// Attribution also gives advice: on timing, which says nothing here (the backend answers at once, modules are compiled
+// on demand), on the effects inside Formisch and Kobalte, and on `pending` of a mutation going back to false.
+const advice = new Set([
+  'ABANDONED_FLIGHTS',
+  'ASYNC_WATERFALL',
+  'EFFECT_RELAY_TEAR',
+  'EFFECT_WRITES_OWN_SOURCE',
+  'FALLBACK_FLASH',
+  'HOT_SCOPE_FANOUT',
+  'HOT_SCOPE_RERUNS',
+  'HOT_SCOPE_TIME',
+  'LONG_HOLD',
+  'OPTIMISTIC_REVERTED',
+  'STACKED_HOLDS',
+])
+// SILENT_HOLD: the user did something, and the screen did not react to it while waiting for data. It is reported from
+// 100ms on as info and from 200ms on as a warning; the former is too close to what a slow CI machine takes.
+const isFinding = (e: DiagnosticEvent) => !advice.has(e.code) && !(e.code === 'SILENT_HOLD' && e.severity === 'info')
+
 const formatEvent = (e: DiagnosticEvent) => `[${e.code}] ${e.message}\n  in ${e.ownerPath?.join(' > ')}\n  at ${e.loc}`
 
 /** Runs a scenario, then fails on Solid diagnostics, console errors/warnings and error views. */
@@ -83,10 +102,13 @@ export const scenario = async (
         await body(ctx)
         if (!expectErrorView) expect(ctx.screen.textContent).not.toContain('An error has occurred')
       },
-      { scenario: name, attribution: false },
+      { scenario: name, attribution: true },
     )
     expect(logs).toEqual([])
-    const findings = artifact.diagnostics.map(formatEvent).filter((text) => !kobalteReadOnConstruct.test(text))
+    const findings = artifact.diagnostics
+      .filter(isFinding)
+      .map(formatEvent)
+      .filter((text) => !kobalteReadOnConstruct.test(text))
     expect(findings).toEqual([])
   } finally {
     for (const s of spies) s.mockRestore()

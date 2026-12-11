@@ -5,8 +5,9 @@ import FormBox from '/@/components/layouts/FormBox'
 import { FormItem } from '/@/components/templates/FormItem'
 import { Button } from '/@/components/UI/Button'
 import ModalDeleteConfirm from '/@/components/UI/ModalDeleteConfirm'
-import { client, handleAPIError } from '/@/libs/api'
+import { client } from '/@/libs/api'
 import { originToIcon, repositoryURLToOrigin } from '/@/libs/application'
+import { createMutation } from '/@/libs/mutation'
 import { toast } from '/@/libs/toast'
 import useModal from '/@/libs/useModal'
 
@@ -29,18 +30,14 @@ const DeleteForm: Component<Props> = (props) => {
     open()
   }
 
-  const deleteRepository = async () => {
+  const deleteRepository = createMutation(async () => {
     const repositoryId = target()
     if (repositoryId !== props.repo.id) return close()
-    try {
-      await client.deleteRepository({ repositoryId })
-      toast.success('リポジトリを削除しました')
-      close()
-      navigate('/apps')
-    } catch (e) {
-      handleAPIError(e, 'リポジトリの削除に失敗しました')
-    }
-  }
+    await client.deleteRepository({ repositoryId })
+    toast.success('リポジトリを削除しました')
+    close()
+    navigate('/apps')
+  }, 'リポジトリの削除に失敗しました')
 
   return (
     <>
@@ -83,7 +80,13 @@ const DeleteForm: Component<Props> = (props) => {
           <Button variants="text" size="medium" onClick={close} type="button">
             No, Cancel
           </Button>
-          <Button variants="primaryError" size="medium" onClick={deleteRepository} type="button">
+          <Button
+            variants="primaryError"
+            size="medium"
+            onClick={deleteRepository.run}
+            loading={deleteRepository.pending()}
+            type="button"
+          >
             Yes, Delete
           </Button>
         </Modal.Footer>

@@ -1,37 +1,21 @@
-import type { User } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { DataTable } from '/@/components/layouts/DataTable'
 import OwnerList from '/@/components/templates/OwnerList'
 import { useApplicationData } from '/@/features/application/data'
-import { client, handleAPIError } from '/@/libs/api'
+import { client } from '/@/libs/api'
+import { createOwners } from '/@/libs/owners'
 import { users, usersFromIds } from '/@/libs/session'
-import { toast } from '/@/libs/toast'
 
 export default () => {
   const { app, refetch, hasPermission } = useApplicationData()
 
-  const updateOwners = async (ownerIds: string[], success: string, failure: string) => {
-    try {
-      await client.updateApplication({ id: app().id, ownerIds: { ownerIds } })
-      toast.success(success)
-      refetch()
-    } catch (e) {
-      handleAPIError(e, failure)
-    }
-  }
-
-  const handleAddOwner = (user: User) =>
-    updateOwners(
-      app().ownerIds.concat(user.id),
-      'アプリケーションオーナーを追加しました',
-      'アプリケーションオーナーの追加に失敗しました',
-    )
-
-  const handleDeleteOwner = (user: User) =>
-    updateOwners(
-      app().ownerIds.filter((id) => id !== user.id),
-      'アプリケーションオーナーを削除しました',
-      'アプリケーションオーナーの削除に失敗しました',
-    )
+  const owners = createOwners({
+    label: 'アプリケーションオーナー',
+    id: () => app().id,
+    ownerIds: () => app().ownerIds,
+    fetch: async (id) => (await client.getApplication({ id })).ownerIds,
+    save: (id, ownerIds) => client.updateApplication({ id, ownerIds: { ownerIds } }),
+    refetch,
+  })
 
   return (
     <DataTable.Container>
@@ -40,10 +24,10 @@ export default () => {
         オーナーはアプリ設定の変更, アプリログ/メトリクスの閲覧, 環境変数の閲覧, ビルドログの閲覧が可能になります
       </DataTable.SubTitle>
       <OwnerList
-        owners={usersFromIds(app().ownerIds)}
+        owners={usersFromIds(owners.ownerIds())}
         users={users()}
-        handleAddOwner={handleAddOwner}
-        handleDeleteOwner={handleDeleteOwner}
+        handleAddOwner={owners.add}
+        handleDeleteOwner={owners.remove}
         hasPermission={hasPermission()}
       />
     </DataTable.Container>

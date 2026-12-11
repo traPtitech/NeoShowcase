@@ -1,4 +1,4 @@
-import { type Component, createSignal, For } from 'solid-js'
+import { type Component, For } from 'solid-js'
 
 import type { Application, Build } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { Button } from '/@/components/UI/Button'
@@ -9,19 +9,11 @@ import { List } from '../List'
 
 const AppLatestBuilds: Component<{
   app: Application
-  startApp: () => Promise<void>
+  startApp: () => void
+  busy: boolean
   sortedBuilds: Build[]
-  hasPermission: boolean
 }> = (props) => {
   const { commits } = useApplicationData()
-
-  const [disabled, setDisabled] = createSignal(false)
-
-  const startApp = async () => {
-    setDisabled(true)
-    await props.startApp()
-    setDisabled(false)
-  }
 
   // 最新5件のビルド
   const latestBuilds = () => props.sortedBuilds.slice(0, 4)
@@ -38,9 +30,9 @@ const AppLatestBuilds: Component<{
             <Button
               variants="primary"
               size="medium"
-              onClick={startApp}
+              onClick={props.startApp}
               leftIcon={<div class="i-material-symbols:add shrink-0 text-2xl/6" />}
-              loading={disabled()}
+              loading={props.busy}
             >
               Start App to Trigger Builds
             </Button>
