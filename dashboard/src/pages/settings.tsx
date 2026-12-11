@@ -3,10 +3,12 @@ import { Title } from '@solidjs/meta'
 import { type Component, For, Show } from 'solid-js'
 import * as v from 'valibot'
 import { styled } from '/@/components/styled-components'
+import { SshKeysSkeleton } from '/@/components/templates/Skeletons'
 import { Button } from '/@/components/UI/Button'
 import { client, getUserKeys, handleAPIError, revalidateUserKeys } from '/@/libs/api'
 import { createLiveQuery } from '/@/libs/liveQuery'
 import { createMutation } from '/@/libs/mutation'
+import { keepFresh } from '/@/libs/recovery'
 import { toast } from '/@/libs/toast'
 import type { UserKey } from '../api/neoshowcase/protobuf/gateway_pb'
 import { DataTable } from '../components/layouts/DataTable'
@@ -15,7 +17,6 @@ import { SectionBoundary } from '../components/layouts/SectionBoundary'
 import { WithNav } from '../components/layouts/WithNav'
 import { List } from '../components/templates/List'
 import { Nav } from '../components/templates/Nav'
-import { StaleNotice } from '../components/templates/StaleNotice'
 import ModalDeleteConfirm from '../components/UI/ModalDeleteConfirm'
 import { TextField } from '../components/UI/TextField'
 import { dateHuman } from '../libs/format'
@@ -89,6 +90,7 @@ export default () => {
     () => true,
     () => getUserKeys(),
   )
+  keepFresh(revalidateUserKeys)
   const { Modal: AddNewKeyModal, open: newKeyOpen, close: newKeyClose } = useModal()
 
   const form = createForm({
@@ -128,7 +130,7 @@ export default () => {
         </WithNav.Navs>
         <WithNav.Body>
           <MainViewContainer>
-            <SectionBoundary title="SSH Public Keys" bare>
+            <SectionBoundary title="SSH Public Keys" skeleton={<SshKeysSkeleton />} bare>
               <DataTable.Container>
                 <div class="flex w-full items-end justify-between">
                   <DataTable.Titles>
@@ -141,7 +143,6 @@ export default () => {
                     <AddNewSSHKeyButton />
                   </Show>
                 </div>
-                <StaleNotice stale={keys.stale()} onRetry={revalidateUserKeys} />
                 <Show
                   when={keys().length > 0}
                   fallback={

@@ -1,7 +1,12 @@
 import { Title } from '@solidjs/meta'
-import { type Component, createMemo, isPending, Loading, Show } from 'solid-js'
+import { type Component, createMemo, Loading, Show } from 'solid-js'
 import { Virtualizer } from 'virtua/solid'
-import { GetApplicationsRequest_Scope, GetRepositoriesRequest_Scope } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import {
+  type Application,
+  GetApplicationsRequest_Scope,
+  GetRepositoriesRequest_Scope,
+  type Repository,
+} from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import PendingContainer from '/@/components/layouts/PendingContainer'
 import { WithNav } from '/@/components/layouts/WithNav'
@@ -9,6 +14,7 @@ import { styled } from '/@/components/styled-components'
 import { AppsNav } from '/@/components/templates/AppsNav'
 import AppsFilter from '/@/components/templates/app/AppsFilter'
 import { RepositoryList } from '/@/components/templates/List'
+import { AppsSkeleton } from '/@/components/templates/Skeletons'
 import { Button } from '/@/components/UI/Button'
 import { TabIndicator, TabRound } from '/@/components/UI/TabRound'
 import { TextField } from '/@/components/UI/TextField'
@@ -21,19 +27,13 @@ import {
   sortItems,
 } from '/@/libs/application'
 import { createDeferredFetch } from '/@/libs/liveQuery'
+import { createKeeper, keepFresh } from '/@/libs/recovery'
 import { me } from '/@/libs/session'
 import { createSessionSignal } from '/@/libs/storage'
 
 const FilterContainer = styled('div', 'z-1 flex w-full items-center justify-center pt-10 pb-8')
 
-const Skeletons = () => (
-  <div class="flex w-full flex-col gap-4">
-    <RepositoryList apps={[undefined]} />
-    <RepositoryList apps={[undefined]} />
-    <RepositoryList apps={[undefined]} />
-    <RepositoryList apps={[undefined]} />
-  </div>
-)
+type List = { scope: GetRepositoriesRequest_Scope; repos: Repository[]; apps: Application[] }
 
 export default () => {
   const [scope, setScope] = createSessionSignal('apps-scope', GetRepositoriesRequest_Scope.MINE)
@@ -51,18 +51,24 @@ export default () => {
 
   // Deferred: switching the scope takes effect at once, and the list follows when its data is there. Meanwhile the
   // search and the filters keep working on the list on screen.
-  const list = createDeferredFetch(async () => {
+  const keep = createKeeper()
+  const list = createDeferredFetch<List>((prev) => {
     const repoScope = scope()
     const appScope =
       repoScope === GetRepositoriesRequest_Scope.MINE
         ? GetApplicationsRequest_Scope.MINE
         : GetApplicationsRequest_Scope.ALL
-    const [repos, apps] = await Promise.all([
-      client.getRepositories({ scope: repoScope }),
-      client.getApplications({ scope: appScope }),
-    ])
-    return { repos: repos.repositories, apps: apps.applications }
+    return keep(
+      Promise.all([client.getRepositories({ scope: repoScope }), client.getApplications({ scope: appScope })]).then(
+        ([repos, apps]) => ({ scope: repoScope, repos: repos.repositories, apps: apps.applications }),
+      ),
+      prev?.scope === repoScope ? prev : undefined,
+      () => {
+        list.refetch()
+      },
+    )
   })
+  keepFresh(list.refetch)
   const repos = () => list().repos
   const apps = () => list().apps
   // Commits of all apps (not only the filtered ones) so that changing filters does not refetch.
@@ -86,7 +92,7 @@ export default () => {
       (r) => r.repo.name.toLowerCase().includes(q) || r.apps.some((a) => a.name.toLowerCase().includes(q)),
     )
   })
-  const scopeChanging = () => isPending(() => list())
+  const scopeChanging = () => list().scope !== scope()
 
   const ScopeTab: Component<{ scope: GetRepositoriesRequest_Scope; label: string }> = (props) => (
     <TabRound state={props.scope === scope() ? 'active' : 'default'} onClick={() => setScope(props.scope)}>
@@ -99,7 +105,7 @@ export default () => {
 
   return (
     // virtua keeps the scroll position itself when measured rows change size; browser scroll anchoring would shift it twice.
-    <div class="h-full overflow-y-auto" style={{ 'overflow-anchor': 'none' }} ref={scrollRef}>
+    <div class="h-full scrollbar-gutter-stable overflow-y-auto" style={{ 'overflow-anchor': 'none' }} ref={scrollRef}>
       <WithNav.Container>
         <Title>Apps - NeoShowcase</Title>
         <WithNav.Navs>
@@ -149,7 +155,7 @@ export default () => {
                 }
               />
             </FilterContainer>
-            <Loading fallback={<Skeletons />}>
+            <Loading fallback={<AppsSkeleton />}>
               <PendingContainer isPending={scopeChanging()}>
                 <Show
                   when={filteredRepos().length > 0}

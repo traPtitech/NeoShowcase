@@ -1,6 +1,6 @@
 import { Toast, toaster } from '@kobalte/core/toast'
 import { type JSX, Portal } from '@solidjs/web'
-import type { Component } from 'solid-js'
+import { type Component, Show } from 'solid-js'
 import { animateList } from '/@/libs/motion/list'
 
 /**
@@ -9,17 +9,23 @@ import { animateList } from '/@/libs/motion/list'
  * so the underlying implementation can be swapped without touching them.
  */
 
-type Variant = 'success' | 'error' | 'loading'
+type Variant = 'success' | 'error' | 'loading' | 'warning'
 
 const variantIcon: Record<Variant, string> = {
   success: 'i-material-symbols:check-circle text-accent-success',
   error: 'i-material-symbols:error text-accent-error',
+  warning: 'i-material-symbols:cloud-off-outline text-accent-warn',
   loading: 'i-material-symbols:progress-activity animate-spin text-text-grey',
 }
 
-const ToastItem: Component<{ toastId: number; variant: Variant; message: JSX.Element; persistent?: boolean }> = (
-  props,
-) => (
+const ToastItem: Component<{
+  toastId: number
+  variant: Variant
+  message: JSX.Element
+  persistent?: boolean
+  action?: { label: string; run: () => void }
+  onClose?: () => void
+}> = (props) => (
   <Toast
     toastId={props.toastId}
     persistent={props.persistent}
@@ -28,8 +34,23 @@ const ToastItem: Component<{ toastId: number; variant: Variant; message: JSX.Ele
     <div class={['mt-0.5 shrink-0 text-xl/5', variantIcon[props.variant]]} />
     <Toast.Description class="overflow-wrap-anywhere min-w-0 grow whitespace-pre-wrap">
       {props.message}
+      <Show when={props.action}>
+        {(action) => (
+          <button
+            type="button"
+            class="text-text-link text-bold motion-press block cursor-pointer border-none bg-transparent p-0"
+            onClick={() => action().run()}
+          >
+            {action().label}
+          </button>
+        )}
+      </Show>
     </Toast.Description>
-    <Toast.CloseButton class="text-text-grey hover:bg-transparency-primary-hover grid size-5 shrink-0 cursor-pointer place-items-center rounded border-none bg-transparent p-0">
+    <Toast.CloseButton
+      aria-label="閉じる"
+      onClick={() => props.onClose?.()}
+      class="text-text-grey hover:bg-transparency-primary-hover grid size-5 shrink-0 cursor-pointer place-items-center rounded border-none bg-transparent p-0"
+    >
       <div class="i-material-symbols:close text-base" />
     </Toast.CloseButton>
   </Toast>
@@ -53,6 +74,25 @@ export const toast = {
     ))
     return promise
   },
+  /** A message that stays until it is dismissed, and whose content is reactive. */
+  notice: (
+    content: () => {
+      variant: Variant
+      message: JSX.Element
+      action?: { label: string; run: () => void }
+      onClose: () => void
+    },
+  ): number =>
+    toaster.show((p) => (
+      <ToastItem
+        toastId={p.toastId}
+        persistent
+        variant={content().variant}
+        message={content().message}
+        action={content().action}
+        onClose={content().onClose}
+      />
+    )),
   dismiss: (id: number) => toaster.dismiss(id),
 }
 

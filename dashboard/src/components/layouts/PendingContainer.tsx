@@ -13,7 +13,7 @@ const PendingContainer: ParentComponent<ComponentProps<'div'> & VariantProps> = 
       {...rest}
       class={[
         'h-full w-full opacity-100 transition-opacity duration-200 ease-in-out',
-        { 'pointer-events-none opacity-50': props.isPending },
+        { 'pointer-events-none opacity-50 delay-150': props.isPending },
         props.class,
       ]}
     />

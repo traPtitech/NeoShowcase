@@ -10,10 +10,11 @@ import { BuildLog } from '/@/components/templates/build/BuildLog'
 import BuildStatusTable from '/@/components/templates/build/BuildStatusTable'
 import { RuntimeImageRow } from '/@/components/templates/build/RuntimeImageRow'
 import { List } from '/@/components/templates/List'
-import { StaleNotice } from '/@/components/templates/StaleNotice'
+import { LogSkeleton } from '/@/components/templates/Skeletons'
 import { useApplicationData } from '/@/features/application/data'
 import { getBuild, getRepositoryCommits, revalidateBuild } from '/@/libs/api'
 import { createDeferredFetch, createLiveQuery } from '/@/libs/liveQuery'
+import { keepFresh } from '/@/libs/recovery'
 
 export default () => {
   const params = useParams<{ buildID: string }>()
@@ -28,13 +29,14 @@ export default () => {
     await Promise.allSettled([getBuild(id), refetchApp()])
   }
 
+  keepFresh(refetch)
+
   return (
     <MainViewContainer>
       <Title>{`${app().name} - Build - NeoShowcase`}</Title>
       <div class="flex w-full flex-col gap-8">
         <DataTable.Container>
           <DataTable.Title>Build Status</DataTable.Title>
-          <StaleNotice stale={build.stale()} onRetry={refetch} />
           <BuildStatusTable
             app={app()}
             repo={repo()}
@@ -66,7 +68,7 @@ export default () => {
         </Show>
         <OptionalBoundary>
           <Show when={hasPermission()}>
-            <SectionBoundary title="Build Log">
+            <SectionBoundary title="Build Log" skeleton={<LogSkeleton />}>
               <div class="border-ui-border w-full rounded-lg border px-5 py-4">
                 <BuildLog buildID={build().id} finished={build().finishedAt?.valid ?? false} refetch={refetch} />
               </div>

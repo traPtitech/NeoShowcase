@@ -6,6 +6,7 @@ import {
 } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { List } from '/@/components/templates/List'
 import ReposFilter from '/@/components/templates/repo/ReposFilter'
+import { RepositoryChoicesSkeleton } from '/@/components/templates/Skeletons'
 import { TextField } from '/@/components/UI/TextField'
 import { client } from '/@/libs/api'
 import { originToIcon, type RepositoryOrigin, repositoryURLToOrigin } from '/@/libs/application'
@@ -58,15 +59,7 @@ const RepositoryStep: Component<{
           <div class="i-material-symbols:add shrink-0 text-2xl/6" />
           Register Repository
         </a>
-        <Loading
-          fallback={
-            <List.Row>
-              <List.RowContent>
-                <List.RowData>Loading...</List.RowData>
-              </List.RowContent>
-            </List.Row>
-          }
-        >
+        <Loading fallback={<RepositoryChoicesSkeleton />}>
           <div class="divide-ui-border flex h-full w-full flex-col divide-y overflow-y-auto">
             <For
               each={filteredRepos()}

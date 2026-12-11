@@ -33,7 +33,7 @@ const FinishedBuildLog: Component<{ buildID: string }> = (props) => {
     logRef.scrollTop = logRef.scrollHeight
   })
 
-  return <LogContainer innerHTML={toUTF8WithAnsi(buildLog().log)} ref={logRef} />
+  return <LogContainer class="h-125" innerHTML={toUTF8WithAnsi(buildLog().log)} ref={logRef} />
 }
 
 /** The live log of one unfinished build: `buildID` is fixed for the lifetime of the component. */
@@ -102,6 +102,7 @@ const StreamingBuildLog: Component<{ buildID: string; refetch: () => void }> = (
       }
     >
       <LogContainer
+        class="h-125"
         innerHTML={toUTF8WithAnsi(log())}
         ref={logRef}
         onScroll={(e) => {

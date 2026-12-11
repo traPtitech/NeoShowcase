@@ -47,7 +47,7 @@ export default () => {
           <DataTable.Title>
             Apps
             <Show when={!isEmpty()}>
-              <OptionalBoundary>
+              <OptionalBoundary skeleton={<div class="h-11" />}>
                 <AddNewAppButton />
               </OptionalBoundary>
             </Show>

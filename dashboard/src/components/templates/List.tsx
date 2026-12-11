@@ -37,14 +37,14 @@ export const List = {
 }
 
 export const RepositoryList: Component<{
-  repository?: Repository
-  apps: (Application | undefined)[]
+  repository: Repository
+  apps: Application[]
   commits?: CommitsMap
 }> = (props) => {
   return (
     <Container>
       <RepositoryRow repository={props.repository} appCount={props.apps.length} />
-      <For each={props.apps} keyed={(app) => app?.id}>
+      <For each={props.apps} keyed={(app) => app.id}>
         {(app) => <AppRow app={app()} commits={props.commits} dark />}
       </For>
     </Container>
@@ -52,12 +52,12 @@ export const RepositoryList: Component<{
 }
 
 export const AppsList: Component<{
-  apps: (Application | undefined)[]
+  apps: Application[]
   commits?: CommitsMap
 }> = (props) => {
   return (
     <Container>
-      <For each={props.apps} keyed={(app) => app?.id}>
+      <For each={props.apps} keyed={(app) => app.id}>
         {(app) => <AppRow app={app()} commits={props.commits} />}
       </For>
     </Container>

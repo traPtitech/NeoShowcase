@@ -153,6 +153,7 @@ export const ContainerLog: Component<ContainerLogProps> = (props) => {
       <ContainerLogExport currentLogs={logs()} />
       <LogContainer
         ref={logRef}
+        class="h-125"
         overflowX="scroll"
         onScroll={(e) => {
           atBottom = isScrolledToBottom(e.currentTarget)

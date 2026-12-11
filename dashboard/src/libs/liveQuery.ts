@@ -1,5 +1,5 @@
-import { Code, ConnectError } from '@connectrpc/connect'
 import { type Accessor, createDeferred, createMemo, refresh, untrack } from 'solid-js'
+import { createKeeper } from '/@/libs/recovery'
 
 export type Deferred<T> = Accessor<T> & {
   /** Fetches again, with the current value on screen meanwhile. */
@@ -34,38 +34,29 @@ export const createDeferredFetch = <T>(fetch: (prev: T | undefined) => Promise<T
   return Object.assign(() => read(), { refetch: () => void refresh(answer) })
 }
 
-/** Failures that say something about the resource itself, rather than about reaching the server. */
-const isFinal = (e: unknown) =>
-  [Code.NotFound, Code.PermissionDenied, Code.Unauthenticated].includes(ConnectError.from(e).code)
-
-export type LiveQuery<T> = Accessor<T> & {
-  /** Whether the last refetch failed, i.e. the value on screen may be out of date. */
-  stale: Accessor<boolean>
-}
-
 /**
  * Reads a query that is refetched while it is on screen (polling, revalidation after a mutation).
  *
  * - Before the first response for `key` it suspends to the nearest `<Loading>` like any async memo, and a change of
  *   `key` holds the current screen until the new data is there: one resource never shows up as another.
  * - A refetch holds nothing (see `createDeferredFetch`).
- * - A refetch that fails keeps the last value and reports `stale()`. With a plain memo, one failed poll would replace
- *   the page, and the input in it, with the error view. A final failure (e.g. the resource was deleted) still throws.
+ * - A refetch that fails keeps the last value and is retried (`createKeeper`). With a plain memo, one failed poll would
+ *   replace the page, and the input in it. A failure that says something about the resource itself (e.g. it was
+ *   deleted) still throws.
  */
-export const createLiveQuery = <K, T>(key: Accessor<K>, fetch: (key: K) => Promise<T>): LiveQuery<T> => {
+export const createLiveQuery = <K, T>(key: Accessor<K>, fetch: (key: K) => Promise<T>): Accessor<T> => {
   // a primitive, so that a key read from other live data does not restart the query when that data is refetched
   const currentKey = createMemo(key)
   const result = createMemo(() => {
     const k = currentKey()
-    return createDeferredFetch<{ value: T; stale: boolean }>((prev) =>
-      fetch(k).then(
-        (value) => ({ value, stale: false }),
-        (e) => {
-          if (!prev || isFinal(e)) throw e
-          return { value: prev.value, stale: true }
-        },
+    const keep = createKeeper()
+    // boxed, to tell an answer of `undefined` from none
+    return createDeferredFetch<{ value: T }>((last) =>
+      keep(
+        fetch(k).then((value) => ({ value })),
+        last,
       ),
     )
   })
-  return Object.assign(() => result()().value, { stale: () => result()().stale })
+  return () => result()().value
 }

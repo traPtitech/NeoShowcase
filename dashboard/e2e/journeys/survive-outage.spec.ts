@@ -6,28 +6,28 @@ test.beforeEach(({ expectConsoleErrors }) => {
   expectConsoleErrors(/status of 503|backend is down/)
 })
 
-test('when a page cannot be loaded, it says so, and comes back with a retry', async ({ page, given, front }) => {
+test('when a page cannot be loaded, it says so, and comes back by itself', async ({ page, given, front }) => {
   await given.app('shop')
-  front.fail('getApplications')
+  front.fail('getRepositories', 'getApplications')
 
   await page.goto('/apps')
-  await expect(page.getByText('An error has occurred')).toBeVisible()
-  await expect(page.getByText('backend is down')).toBeVisible()
+  await expect(toast(page, 'データを読み込めません')).toContainText('backend is down')
   await expect(page.getByRole('link', { name: 'Queue' }), 'the header still works').toBeVisible()
 
-  front.recover('getApplications')
-  await button(page, 'Retry').click()
-  await expect(page.getByRole('link', { name: /^shop / })).toBeVisible()
+  front.recover('getRepositories', 'getApplications')
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))) // coming back to the window
+  await expect(page.getByRole('link', { name: /^shop / })).toBeVisible({ timeout: 1000 })
+  await expect(toast(page, 'データを読み込めません')).toBeHidden()
 })
 
-test('when all of a page is down, one retry brings all of it back', async ({ page, given, front }) => {
+test('a short outage goes unnoticed', async ({ page, given, front }) => {
   await given.app('shop')
-  for (const method of ['getRepositories', 'getApplications'] as const) front.fail(method)
+  front.fail('getApplications')
   await page.goto('/apps')
-  await expect(page.getByText('An error has occurred')).toBeVisible()
-  front.recover('getRepositories', 'getApplications')
-  await button(page, 'Retry').click()
+  await expect.poll(() => front.requestsTo('getApplications').length).toBeGreaterThan(1)
+  front.recover('getApplications')
   await expect(page.getByRole('link', { name: /^shop / })).toBeVisible()
+  await expect(toast(page, 'データを読み込めません')).toBeHidden()
 })
 
 test('a broken part leaves the rest of the page usable', async ({ page, given, front }) => {
@@ -35,13 +35,13 @@ test('a broken part leaves the rest of the page usable', async ({ page, given, f
   front.fail('getApplicationMetrics')
 
   await page.goto(`/apps/${app.id}`)
-  await expect(page.getByText('Failed to load')).toBeVisible()
+  await expect(toast(page, 'データを読み込めません')).toBeVisible()
   await expect(page.getByText('Running', { exact: true })).toBeVisible()
 
   front.recover('getApplicationMetrics')
-  await button(page, 'Retry').click()
+  await button(page, '今すぐ再試行').click()
   await expect(page.locator('canvas')).toBeVisible()
-  await expect(page.getByText('Failed to load')).toBeHidden()
+  await expect(toast(page, 'データを読み込めません')).toBeHidden()
   await button(page, 'Stop App').click()
   await expect(toast(page, 'アプリケーションを停止しました')).toBeVisible()
 })

@@ -15,13 +15,16 @@ type Props = {
 const refNamePath = ['form', 'refName'] as const
 
 const BranchField: Component<Props> = (props) => {
+  // 裏で再取得されることもあるので、知らせるのは1回だけにする
+  let reported = false
   // ブランチ取得の失敗時は502エラーが返ってくるため、候補なしとして扱う (このメモは取得ごとに1回だけ評価される)
   const branches = createMemo(() =>
     getRepositoryRefs(props.repo.id).then(
       (refs): string[] => refs.map((r) => r.refName).filter((b) => !b.startsWith('refs/')),
       (e): string[] => {
         console.trace(e)
-        toast.error('ブランチの取得に失敗しました。リポジトリへのアクセス権を確認してください。')
+        if (!reported) toast.error('ブランチの取得に失敗しました。リポジトリへのアクセス権を確認してください。')
+        reported = true
         return []
       },
     ),

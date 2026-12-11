@@ -12,6 +12,7 @@ import {
   revalidateBuilds,
 } from '/@/libs/api'
 import { createDeferredFetch, createLiveQuery } from '/@/libs/liveQuery'
+import { keepFresh } from '/@/libs/recovery'
 import { me } from '/@/libs/session'
 
 /** Data shared by every page under `/apps/:id`. All accessors are async: read them under `<Loading>`. */
@@ -24,8 +25,6 @@ export type ApplicationData = {
   hasPermission: Accessor<boolean>
   /** Re-fetch the application and its builds (quiet: content stays on screen). Settles when they are back. */
   refetch: () => Promise<void>
-  /** Whether the last refetch failed, i.e. the data on screen may be out of date. */
-  stale: Accessor<boolean>
 }
 
 const byQueuedAtDesc = (a: Build, b: Build) =>
@@ -47,9 +46,9 @@ export const ApplicationDataProvider: ParentComponent<{ id: string }> = (props) 
     // The queries share these requests with the readers on screen. A failure is theirs to report.
     await Promise.allSettled([getApplication(id), getBuilds(id)])
   }
-  const stale = () => app.stale() || builds.stale()
+  keepFresh(refetch)
   return (
-    <ApplicationContext value={{ app, repo, builds, commits, hasPermission, refetch, stale }}>
+    <ApplicationContext value={{ app, repo, builds, commits, hasPermission, refetch }}>
       {props.children}
     </ApplicationContext>
   )

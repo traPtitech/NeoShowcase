@@ -4,6 +4,7 @@ import type { Application } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { AppStatusIcon } from '/@/components/templates/app/AppStatusIcon'
 import { List } from '/@/components/templates/List'
+import { CommitLinesSkeleton } from '/@/components/templates/Skeletons'
 import { Button } from '/@/components/UI/Button'
 import JumpButton from '/@/components/UI/JumpButton'
 import { ToolTip } from '/@/components/UI/ToolTip'
@@ -59,7 +60,7 @@ const AppBranchResolution: Component<{
       <List.Row>
         <List.RowContent class="min-w-0 shrink-0 grow-1 basis-0 gap-1">
           {branch()}
-          <OptionalBoundary>{commitDetail()}</OptionalBoundary>
+          <OptionalBoundary skeleton={<CommitLinesSkeleton />}>{commitDetail()}</OptionalBoundary>
         </List.RowContent>
         <OptionalBoundary>
           <Show when={props.hasPermission}>

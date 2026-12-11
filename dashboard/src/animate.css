@@ -56,18 +56,12 @@
     translate: -100%;
   }
 }
-@keyframes outlet-enter {
-  from {
-    opacity: 0;
-    translate: calc(var(--enter-x, 0) * var(--motion-shift)) calc(var(--enter-y, 0) * var(--motion-shift));
-  }
-}
 @keyframes nav-progress {
   from {
-    transform: translateX(-100%);
+    transform: scaleX(0);
   }
   to {
-    transform: translateX(300%);
+    transform: scaleX(0.95);
   }
 }
 
@@ -165,10 +159,61 @@
   animation: toast-hide 200ms ease-out forwards;
 }
 
-/* --- Pages: the content comes from the side its tab is on (libs/motion/outlet.ts) */
+/* --- Waiting */
 
-.motion-outlet[data-enter] > * {
-  animation: outlet-enter var(--motion-base) var(--motion-ease);
+.nav-progress {
+  transform-origin: left;
+  animation:
+    nav-progress 10s cubic-bezier(0.1, 0.8, 0.2, 1) forwards,
+    fade-show 100ms 150ms backwards;
+}
+
+:root {
+  /* translucent, as there are bones on white and on grey */
+  --bone: rgb(40 55 80 / 9%);
+  --bone-light: rgb(40 55 80 / 4%);
+}
+@keyframes bone {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: 150vw;
+  }
+}
+.bone,
+.bone-text::before {
+  border-radius: 6px;
+  /* One light for all of the screen (fixed), so that the bones read as one thing that is loading */
+  background: linear-gradient(100deg, var(--bone) 35%, var(--bone-light) 50%, var(--bone) 65%) fixed;
+  background-size: 150vw 100vh;
+  /* their place is taken at once, but they do not flash when the data is there in no time */
+  animation:
+    bone 1.8s linear infinite,
+    fade-show 200ms 150ms backwards;
+}
+.bone-text {
+  display: flex;
+  align-items: center;
+  height: 1lh;
+}
+.bone-text::before {
+  content: "";
+  width: 100%;
+  height: 0.8em;
+  border-radius: 4px;
+}
+.bones-still .bone,
+.bones-still .bone-text::before {
+  animation: none;
+  background: var(--bone);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bone,
+  .bone-text::before {
+    animation: none;
+    background: var(--bone);
+  }
 }
 
 /* --- The mark of the selected item, which slides to the next one (components/UI/Indicator.tsx) */

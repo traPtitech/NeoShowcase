@@ -1,4 +1,4 @@
-import { createSignal, For, onSettled, Show } from 'solid-js'
+import { createSignal, For, Loading, Show } from 'solid-js'
 import { type Application, DeployType } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { SectionBoundary } from '/@/components/layouts/SectionBoundary'
@@ -8,11 +8,20 @@ import AppDeployInfo from '/@/components/templates/app/AppDeployInfo'
 import AppLatestBuilds from '/@/components/templates/app/AppLatestBuilds'
 import { AppMetrics } from '/@/components/templates/app/AppMetrics'
 import { ContainerLog } from '/@/components/templates/app/ContainerLog'
+import {
+  BranchSkeleton,
+  DeploymentSkeleton,
+  LogSkeleton,
+  MetricsSkeleton,
+  RowsSkeleton,
+} from '/@/components/templates/Skeletons'
+import { Bone } from '/@/components/UI/Bone'
 import { Button } from '/@/components/UI/Button'
 import { Indicator } from '/@/components/UI/Indicator'
 import { useApplicationData } from '/@/features/application/data'
 import { client } from '/@/libs/api'
 import { createMutation } from '/@/libs/mutation'
+import { keepFresh } from '/@/libs/recovery'
 import { availableMetrics } from '/@/libs/session'
 import { sleep } from '/@/libs/sleep'
 import { toast } from '/@/libs/toast'
@@ -44,7 +53,9 @@ const Metrics = (props: { app: Application }) => {
         </For>
       </div>
       <div class="aspect-ratio-[960/464] bg-ui-secondary h-auto w-full rounded-lg">
-        <Show when={currentView()}>{(metrics) => <AppMetrics appID={props.app.id} metricsName={metrics()} />}</Show>
+        <Loading fallback={<Bone class="size-full rounded-lg" />}>
+          <Show when={currentView()}>{(metrics) => <AppMetrics appID={props.app.id} metricsName={metrics()} />}</Show>
+        </Loading>
       </div>
     </div>
   )
@@ -86,16 +97,13 @@ export default () => {
     () => app().id,
   )
 
-  onSettled(() => {
-    const timer = setInterval(refetch, 10000)
-    return () => clearInterval(timer)
-  })
+  keepFresh(refetch, { every: 10000 })
 
   return (
-    <div class="h-full w-full overflow-y-auto">
+    <div class="h-full w-full scrollbar-gutter-stable overflow-y-auto">
       <MainViewContainer class="bg-ui-background">
         <MainView>
-          <SectionBoundary title="Deployment">
+          <SectionBoundary title="Deployment" skeleton={<DeploymentSkeleton />}>
             <AppDeployInfo
               app={app()}
               startApp={() => toggle.run('start')}
@@ -110,7 +118,7 @@ export default () => {
       </MainViewContainer>
       <MainViewContainer>
         <MainView>
-          <SectionBoundary title="Branch Resolution">
+          <SectionBoundary title="Branch Resolution" skeleton={<BranchSkeleton />}>
             <AppBranchResolution
               app={app()}
               refreshCommit={refreshCommit.run}
@@ -118,7 +126,7 @@ export default () => {
               hasPermission={hasPermission()}
             />
           </SectionBoundary>
-          <SectionBoundary title="Latest Builds">
+          <SectionBoundary title="Latest Builds" skeleton={<RowsSkeleton count={4} />}>
             <AppLatestBuilds
               app={app()}
               startApp={() => toggle.run('start')}
@@ -129,10 +137,10 @@ export default () => {
           <Show when={app().deployType === DeployType.RUNTIME}>
             <OptionalBoundary>
               <Show when={hasPermission()}>
-                <SectionBoundary title="Usage">
+                <SectionBoundary title="Usage" skeleton={<MetricsSkeleton />}>
                   <Metrics app={app()} />
                 </SectionBoundary>
-                <SectionBoundary title="Container Log">
+                <SectionBoundary title="Container Log" skeleton={<LogSkeleton />}>
                   <div class="border-ui-border w-full rounded-lg border px-5 py-4">
                     <ContainerLog appID={app().id} />
                   </div>

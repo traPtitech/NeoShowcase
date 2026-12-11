@@ -3,7 +3,7 @@ import { type ParentComponent, Show } from 'solid-js'
 import { Button } from '/@/components/UI/Button'
 
 export interface Props {
-  title: string
+  title: JSX.Element
   backTo?: string
   backToTitle?: string
   icon?: JSX.Element

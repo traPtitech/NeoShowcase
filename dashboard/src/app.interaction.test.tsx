@@ -260,7 +260,7 @@ describe('interactions', () => {
       'refresh commit failure',
       '/apps/app-runtime',
       async (ctx) => {
-        await waitForText(ctx, 'Branch Resolution')
+        await waitForText(ctx, 'Refresh Commit')
         click(ctx, buttonContaining(ctx, 'Refresh Commit'))
         await waitForText(ctx, 'コミットの更新に失敗しました')
         await settle(ctx, () => expect(buttonContaining(ctx, 'Refresh Commit')).toHaveProperty('disabled', false))
@@ -759,22 +759,18 @@ describe('interactions', () => {
     })
   })
 
-  it('app page: metrics that cannot be loaded show an error, and can be retried', async () => {
+  it('app page: metrics that cannot be loaded leave the rest of the page, and come back', async () => {
     await scenario(
       'metrics failure',
       '/apps/app-runtime',
       async (ctx) => {
-        await waitForText(ctx, 'Failed to load')
-        // the rest of the page still works
-        await waitForText(ctx, 'Branch Resolution', 'previous log line')
+        await waitForText(ctx, 'Branch Resolution', 'previous log line', 'metrics are down')
         ctx.backend.recover('getApplicationMetrics')
-        click(ctx, button(ctx, 'Retry'))
-        await waitForNoText(ctx, 'Failed to load')
+        click(ctx, button(ctx, '今すぐ再試行'))
+        await waitForNoText(ctx, 'metrics are down')
+        await settle(ctx, () => expect(ctx.screen.querySelector('canvas')).not.toBeNull())
       },
-      {
-        setup: (b) => b.failMethod('getApplicationMetrics', 'metrics are down'),
-        expectedErrors: ['[section:', 'metrics are down'],
-      },
+      { setup: (b) => b.failMethod('getApplicationMetrics', 'metrics are down') },
     )
   })
 
@@ -938,6 +934,7 @@ describe('interactions', () => {
     })
   })
 
+  // of failures that a retry is unlikely to solve; the others: app.async.test.tsx
   describe('error boundaries', () => {
     // Settings: the key list is its own section, so its failure must not take down the page, header or nav.
     it('a failing section shows its own error and Retry, leaving the page and header usable', async () => {
@@ -955,7 +952,7 @@ describe('interactions', () => {
           await waitForText(ctx, 'runtime-app')
         },
         {
-          setup: (b) => b.failMethod('getUserKeys', 'keys backend is down'),
+          setup: (b) => b.failMethod('getUserKeys', 'keys backend is down', undefined, Code.PermissionDenied),
           expectedErrors: ['[section: SSH Public Keys]'],
         },
       )
@@ -980,7 +977,7 @@ describe('interactions', () => {
           await waitForNoText(ctx, 'Failed to load')
         },
         {
-          setup: (b) => b.failMethod('getUserKeys', 'keys backend is down'),
+          setup: (b) => b.failMethod('getUserKeys', 'keys backend is down', undefined, Code.PermissionDenied),
           expectedErrors: ['[section: SSH Public Keys]'],
         },
       )
@@ -1002,7 +999,7 @@ describe('interactions', () => {
           await waitForNoText(ctx, 'Failed to load')
         },
         {
-          setup: (b) => b.failMethod('getAvailableMetrics', 'metrics are down'),
+          setup: (b) => b.failMethod('getAvailableMetrics', 'metrics are down', undefined, Code.PermissionDenied),
           expectedErrors: ['[section: Usage]'],
         },
       )
@@ -1022,7 +1019,10 @@ describe('interactions', () => {
           await waitForText(ctx, 'admin-user')
           await waitForNoText(ctx, 'Retry')
         },
-        { setup: (b) => b.failMethod('getMe', 'me is down'), expectedErrors: ['[section: User Info]'] },
+        {
+          setup: (b) => b.failMethod('getMe', 'me is down', undefined, Code.PermissionDenied),
+          expectedErrors: ['[section: User Info]'],
+        },
       )
     })
 
@@ -1041,7 +1041,7 @@ describe('interactions', () => {
         },
         {
           expectErrorView: true,
-          setup: (b) => b.failMethod('getRepository', 'repo is down'),
+          setup: (b) => b.failMethod('getRepository', 'repo is down', undefined, Code.PermissionDenied),
           expectedErrors: ['[page]'],
         },
       )

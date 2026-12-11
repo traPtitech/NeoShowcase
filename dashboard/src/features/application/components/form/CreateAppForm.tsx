@@ -1,9 +1,9 @@
 import { createForm, Form, handleSubmit, setInput, validate } from '@formisch/solid/v2'
 import { useNavigate, useSearchParams } from '@solidjs/router'
-import { type Component, createEffect, createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
+import { type Component, createEffect, createSignal, For, Match, Show, Switch } from 'solid-js'
 import { Progress } from '/@/components/UI/StepProgress'
 import { client, getRepository, handleAPIError } from '/@/libs/api'
-import { createOutlet } from '/@/libs/motion/outlet'
+import { createLiveQuery } from '/@/libs/liveQuery'
 import { toast } from '/@/libs/toast'
 import {
   createOrUpdateApplicationSchema,
@@ -35,11 +35,9 @@ const CreateAppForm: Component = () => {
 
   // 選択中のリポジトリは URL (?repositoryID=) が唯一の情報源。ステップもここから導出する
   const repositoryId = () => (typeof searchParams.repositoryID === 'string' ? searchParams.repositoryID : '')
-  const repo = createMemo(() => (repositoryId() !== '' ? getRepository(repositoryId()) : undefined))
+  const repo = createLiveQuery(repositoryId, async (id) => (id !== '' ? getRepository(id) : undefined))
   const [urlStepReached, setUrlStepReached] = createSignal(false)
   const currentStep = (): StepId => (repositoryId() === '' ? 'repository' : urlStepReached() ? 'website' : 'general')
-
-  const outlet = createOutlet(() => steps.findIndex((s) => s.id === currentStep()))
 
   createEffect(repositoryId, (id) => setInput(form, { path: ['form', 'repositoryId'], input: id }))
 
@@ -108,29 +106,27 @@ const CreateAppForm: Component = () => {
         </For>
       </Progress.Container>
       <Form of={form} onSubmit={(output) => handleCreate(toCreateApplicationRequest(output))} class="w-full">
-        <div {...outlet()} class="motion-outlet contents">
-          <Switch>
-            <Match when={currentStep() === 'repository'}>
-              <RepositoryStep onSelect={(repo) => setSearchParams({ repositoryID: repo.id })} />
-            </Match>
-            <Match when={currentStep() === 'general'}>
-              <Show when={repo()}>
-                {(repo) => (
-                  <GeneralStep
-                    form={form}
-                    envVarForm={envVarForm}
-                    repo={repo()}
-                    backToRepoStep={goToRepoStep}
-                    proceedToWebsiteStep={proceedToWebsiteStep}
-                  />
-                )}
-              </Show>
-            </Match>
-            <Match when={currentStep() === 'website'}>
-              <WebsiteStep form={form} backToGeneralStep={() => setUrlStepReached(false)} />
-            </Match>
-          </Switch>
-        </div>
+        <Switch>
+          <Match when={currentStep() === 'repository'}>
+            <RepositoryStep onSelect={(repo) => setSearchParams({ repositoryID: repo.id })} />
+          </Match>
+          <Match when={currentStep() === 'general'}>
+            <Show when={repo()}>
+              {(repo) => (
+                <GeneralStep
+                  form={form}
+                  envVarForm={envVarForm}
+                  repo={repo()}
+                  backToRepoStep={goToRepoStep}
+                  proceedToWebsiteStep={proceedToWebsiteStep}
+                />
+              )}
+            </Show>
+          </Match>
+          <Match when={currentStep() === 'website'}>
+            <WebsiteStep form={form} backToGeneralStep={() => setUrlStepReached(false)} />
+          </Match>
+        </Switch>
       </Form>
     </div>
   )

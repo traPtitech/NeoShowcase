@@ -4,7 +4,7 @@ const Container = styled('div', 'grid h-full w-full grid-cols-[minmax(0,1fr)] gr
 
 const Navs = styled('div', 'h-auto overflow-x-hidden border-ui-border border-b')
 
-const Body = styled('div', 'relative w-full overflow-x-clip')
+const Body = styled('div', 'relative w-full')
 
 const TabContainer = styled(
   'div',

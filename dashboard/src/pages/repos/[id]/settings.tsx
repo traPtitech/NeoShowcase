@@ -2,18 +2,17 @@ import { type RouteSectionProps, useLocation, useParams } from '@solidjs/router'
 import { MainViewContainer } from '/@/components/layouts/MainView'
 import { PageBoundary } from '/@/components/layouts/PageBoundary'
 import { SideView } from '/@/components/layouts/SideView'
-import SettingSkeleton from '/@/components/templates/SettingSkeleton'
+import { SlowNavigation } from '/@/components/layouts/SlowNavigation'
+import { SettingsPanelSkeleton } from '/@/components/templates/Skeletons'
 import { SideLink, SideMenu } from '/@/components/UI/SideLink'
-import { createOutlet } from '/@/libs/motion/outlet'
 
-/** The panels in the order of the menu, after the one at its top. */
-const panels = ['authorization', 'owners']
+/** The settings a panel is of. */
+const settingsOf = (path: string) => path.split('/', 4).join('/')
 
 export default (props: RouteSectionProps) => {
   const params = useParams()
   const base = () => `/repos/${params.id}/settings`
   const location = useLocation()
-  const outlet = createOutlet(() => panels.indexOf(location.pathname.slice(base().length + 1)), 'y')
 
   return (
     <MainViewContainer>
@@ -41,8 +40,16 @@ export default (props: RouteSectionProps) => {
             </SideLink>
           </SideMenu>
         </SideView.Side>
-        <SideView.Main {...outlet()}>
-          <PageBoundary fallback={<SettingSkeleton />}>{props.children}</PageBoundary>
+        <SideView.Main>
+          <PageBoundary skeleton={<SettingsPanelSkeleton path={location.pathname} />}>
+            <SlowNavigation
+              skeleton={(to, from) =>
+                settingsOf(to) === settingsOf(from) ? <SettingsPanelSkeleton path={to} /> : undefined
+              }
+            >
+              {props.children}
+            </SlowNavigation>
+          </PageBoundary>
         </SideView.Main>
       </SideView.Container>
     </MainViewContainer>

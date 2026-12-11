@@ -28,6 +28,38 @@ test('the mark of the selected tab is on the tab of the page', async ({ page, gi
   }
 })
 
+test('nothing jumps when the data arrives', async ({ page, given, front }) => {
+  const { app } = await given.runningApp('shop')
+  await page.addInitScript(() => {
+    const w = window as unknown as { shift: number }
+    w.shift = 0
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) w.shift += (entry as unknown as { value: number }).value
+    }).observe({ type: 'layout-shift', buffered: true })
+  })
+  const positions = () =>
+    page.locator('h2').evaluateAll((all) => all.map((h) => Math.round(h.getBoundingClientRect().top)))
+  for (const [url, ...methods] of [
+    [`/apps/${app.id}/builds`, 'getApplication', 'getBuilds'],
+    [`/apps/${app.id}/settings`, 'getApplication'],
+    [`/apps/${app.id}/settings/owners`, 'getApplication'],
+    [`/repos/${app.repositoryId}`, 'getRepository'],
+    ['/settings', 'getUserKeys'],
+  ] as const) {
+    await test.step(url, async () => {
+      const releases = methods.map((method) => front.hold(method))
+      await page.goto(url)
+      await expect(page.locator('.bone-text').first()).toBeVisible()
+      await expect(page.locator('h2').first()).toBeVisible()
+      const before = await positions()
+      for (const release of releases) release()
+      await expect(page.locator('.bone-text')).toHaveCount(0)
+      expect(await positions()).toEqual(before)
+      expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.02)
+    })
+  }
+})
+
 test.describe(() => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
   test('nothing moves for those who do not want it', async ({ page, given }) => {

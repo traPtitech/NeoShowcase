@@ -3,10 +3,19 @@ import LogoImage from '/@/assets/logo.svg?url'
 import SmallLogoImage from '/@/assets/logo_small.svg?url'
 import { SectionBoundary } from '/@/components/layouts/SectionBoundary'
 import { me } from '/@/libs/session'
+import { Bone, BoneText } from '../UI/Bone'
 import { Button } from '../UI/Button'
 import { Indicator, useIndicatedLink } from '../UI/Indicator'
 import { UserMenuButton } from '../UI/UserMenuButton'
 import MobileNavigation from './MobileNavigation'
+
+const UserMenuSkeleton = () => (
+  <div class="flex h-11 items-center gap-2 px-2">
+    <Bone class="size-8 rounded-full" />
+    <BoneText class="text-bold w-24 max-md:hidden" />
+    <div class="size-6" />
+  </div>
+)
 
 export const Header: Component = () => {
   const apps = useIndicatedLink(() => '/apps')
@@ -21,7 +30,7 @@ export const Header: Component = () => {
         {/* 画面幅が768px以下の時はSmallLogoImageを表示する */}
         <picture>
           <source srcset={SmallLogoImage} media="(max-width: 768px)" />
-          <img src={LogoImage} alt="NeoShowcase logo" />
+          <img src={LogoImage} alt="NeoShowcase logo" height="28" class="h-7 max-md:w-7 md:w-52" />
         </picture>
       </a>
       <div class="indicator-group flex items-center gap-2 max-md:hidden">
@@ -50,7 +59,7 @@ export const Header: Component = () => {
         </a>
       </div>
       <div class="ml-auto">
-        <SectionBoundary title="User Info" variant="compact">
+        <SectionBoundary title="User Info" variant="compact" skeleton={<UserMenuSkeleton />}>
           <UserMenuButton user={me()} />
         </SectionBoundary>
       </div>

@@ -1,26 +1,45 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { Title } from '@solidjs/meta'
 import { createMemo, Loading, Show } from 'solid-js'
-import { type Build, GetApplicationsRequest_Scope } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { type Application, type Build, GetApplicationsRequest_Scope } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { MainViewContainer } from '/@/components/layouts/MainView'
 import { WithNav } from '/@/components/layouts/WithNav'
 import { BuildList, List } from '/@/components/templates/List'
 import { Nav } from '/@/components/templates/Nav'
-import SectionSkeleton from '/@/components/templates/SectionSkeleton'
+import { RowsSkeleton } from '/@/components/templates/Skeletons'
 import { client, getRepositoryCommits } from '/@/libs/api'
 import { createDeferredFetch } from '/@/libs/liveQuery'
+import { createKeeper, keepFresh } from '/@/libs/recovery'
 
 const queuedAtMillis = (b: Build) => (b.queuedAt ? timestampDate(b.queuedAt).getTime() : 0)
 
 export default () => {
-  const apps = createMemo(() =>
-    client.getApplications({ scope: GetApplicationsRequest_Scope.ALL }).then((res) => res.applications),
+  const keepApps = createKeeper()
+  const apps = createDeferredFetch<Application[]>((last) =>
+    keepApps(
+      client.getApplications({ scope: GetApplicationsRequest_Scope.ALL }).then((res) => res.applications),
+      last,
+      () => {
+        apps.refetch()
+      },
+    ),
   )
-  const builds = createMemo(() =>
-    client
-      .getAllBuilds({ limit: 100 })
-      .then((res) => res.builds.toSorted((a, b) => queuedAtMillis(b) - queuedAtMillis(a))),
+  const keepBuilds = createKeeper()
+  const builds = createDeferredFetch<Build[]>((last) =>
+    keepBuilds(
+      client
+        .getAllBuilds({ limit: 100 })
+        .then((res) => res.builds.toSorted((a, b) => queuedAtMillis(b) - queuedAtMillis(a))),
+      last,
+      () => {
+        builds.refetch()
+      },
+    ),
   )
+  keepFresh(() => {
+    apps.refetch()
+    builds.refetch()
+  })
   const commits = createDeferredFetch(() => getRepositoryCommits(builds().map((b) => b.commit)))
 
   const rows = createMemo(() => {
@@ -36,7 +55,7 @@ export default () => {
       </WithNav.Navs>
       <WithNav.Body>
         <MainViewContainer background="grey">
-          <Loading fallback={<SectionSkeleton />}>
+          <Loading fallback={<RowsSkeleton count={8} />}>
             <Show
               when={rows().length > 0}
               fallback={

@@ -67,12 +67,13 @@ Biome's `noRestrictedImports` enforces this.
   `useRepositoryData()` (`/@/features/*/data.tsx`). Child pages read from context — they do not refetch.
 - Data that is refetched while on screen (polled, or revalidated after a mutation): `createLiveQuery(key, fetch)`
   (`/@/libs/liveQuery`) instead of a plain `createMemo`. A refetch then neither freezes the page nor, when it fails,
-  replaces it with the error view.
+  replaces it. For other fetches: `createKeeper` (`/@/libs/recovery`).
 - Mutations: `createMutation(request, failureMessage)` (`/@/libs/mutation`) → `onClick={m.run}`
   `loading={m.pending()}`. `request` calls `client.xxx()`, `toast.success(...)`, then awaits the refetch. Settings forms
   use `form.isSubmitting` and `handleAPIError(e, 'メッセージ')` instead.
 - A change whose result is known beforehand (e.g. the owner list) is shown before it is saved, see `/@/libs/owners`. An update that replaces a whole list is built from what the server has, not from what is on screen.
-- Polling: `onSettled(() => { const t = setInterval(refetch, 10000); return () => clearInterval(t) })`.
+- Polling, and refreshing when the user comes back to the window: `keepFresh(refetch, { every: 10000 })`
+  (`/@/libs/recovery`), never a bare `setInterval`. `refetch` must be quiet (`createLiveQuery`, `createDeferredFetch`).
 
 ## Waiting
 
@@ -80,11 +81,18 @@ Solid holds an update until all the data it needs is there, so the default is a 
 
 - Every action gets a reaction at once. An independent widget whose data follows the input (a list by scope, a chart
   by metric): `createDeferredFetch` (`/@/libs/liveQuery`), and fade the old content meanwhile. A control
-  whose own value is held: `latest(value)`. A button: `loading`. Navigation is covered by `NavigationProgress`.
+  whose own value is held: `latest(value)`. A button: `loading`. Navigation is covered by `NavigationProgress`, and
+  after 400ms by `SlowNavigation`: the skeleton of the next page.
 - Fetch high, wait low: start requests in the route's provider or `preload`, read the result where it is displayed.
 - A `<Loading>` shows its fallback for everything in it, so a secondary request (commit messages, the current user's
   permissions) must not be read next to the primary data: wrap the detail in `OptionalBoundary`
   (`/@/components/layouts`). Data a block is about goes under `SectionBoundary`.
+- Nothing jumps when the data arrives. Skeletons (`templates/Skeletons.tsx`) are the real layout components with
+  `Bone` / `BoneText` in place of the data, and headings that are known are already there. Change them along with what
+  they stand for (`e2e/motion.spec.ts` compares them).
+- An unreachable server is no error view: the boundaries keep the skeleton (or the last data) and `/@/libs/recovery`
+  retries in the background, at once when the window is focused. Only what stays broken gets a snackbar
+  (`ConnectionNotice`). The error view is for what a retry will not solve (not found, forbidden, a bug).
 
 ## Motion
 
@@ -96,8 +104,8 @@ easing: the `--motion-*` variables), and `src/libs/motion` for what CSS cannot d
 - Never blocks input: prefer transitions, which turn around midway. A layer that is closed or a row that is removed is
   gone at once; what fades out is an inert copy (`leave`). Kobalte does not wait for exit animations, so a
   `data-[closed]:` animation would never be seen: style `[data-leaving]` instead.
-- Things move from where they were: `Indicator` (selected tab), `createOutlet` (pages come from the side of their tab),
-  `animateList` (rows added and removed).
+- Things move from where they were: `Indicator` (selected tab), `animateList` (rows added and removed). Pages do
+  not move: motion of the whole screen is noise.
 - What the user did not touch does not move: no motion for polling, first load, or rows replaced by a search.
 - `prefers-reduced-motion`: fades stay, movement goes. Use the variables, or check `prefersReducedMotion()`.
 

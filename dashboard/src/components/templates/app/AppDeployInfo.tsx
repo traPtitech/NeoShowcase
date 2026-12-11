@@ -83,7 +83,7 @@ const AppDeployInfo: Component<{
           <AppStatusIcon state={deploymentState(props.app)} size={80} />
           {deploymentState(props.app)}
         </div>
-        <OptionalBoundary>
+        <OptionalBoundary skeleton={<div class="h-8" />}>
           <Show when={props.hasPermission}>
             <div class="flex items-center gap-2">
               <Button variants="primary" size="small" onClick={props.startApp} loading={props.busy}>

@@ -8,12 +8,14 @@ import {
   type Repository,
   type SimpleCommit,
 } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { watchSlowRequests } from '/@/libs/recovery'
 import { toast } from '/@/libs/toast'
 import { unique } from '/@/libs/unique'
 
 const transport = createConnectTransport({
   baseUrl: '',
   useHttpGet: true,
+  interceptors: [watchSlowRequests],
 })
 export const client = createClient(APIService, transport)
 
