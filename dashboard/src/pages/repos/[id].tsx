@@ -24,8 +24,12 @@ const NavHeader = () => {
 }
 
 const Stale = () => {
-  const { stale } = useRepositoryData()
-  return <StaleNotice stale={stale()} />
+  const { stale, refetch } = useRepositoryData()
+  return (
+    <div class="mx-auto w-full max-w-250 px-8 [&:not(:empty)]:pb-4">
+      <StaleNotice stale={stale()} onRetry={refetch} />
+    </div>
+  )
 }
 
 export default (props: RouteSectionProps) => {

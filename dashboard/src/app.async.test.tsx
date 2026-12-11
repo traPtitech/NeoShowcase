@@ -115,10 +115,12 @@ describe('a slow or failing detail does not hide the rest', () => {
     ['/repos/repo-github', ['runtime-app', 'Information']],
   ]
   for (const [url, texts] of pages) {
-    it(`commits: ${url}`, async () => {
+    it(`slow commits: ${url}`, async () => {
       await scenario('slow commits', url, (ctx) => waitForText(ctx, ...texts), {
         setup: (b) => b.holdMethod('getRepositoryCommits'),
       })
+    })
+    it(`failing commits: ${url}`, async () => {
       await scenario('failing commits', url, (ctx) => waitForText(ctx, ...texts), {
         setup: (b) => b.failMethod('getRepositoryCommits'),
       })
@@ -185,6 +187,25 @@ describe('Retry brings back a page that could not be loaded', () => {
 })
 
 describe('changes', () => {
+  it('app: while one app is being stopped, another can be', async () => {
+    await scenario('stop two', '/apps/app-runtime', async (ctx) => {
+      await waitForText(ctx, 'Stop App')
+      const next = clone(ApplicationSchema, ctx.backend.fixtures.applications.find((a) => a.id === 'app-runtime')!)
+      next.id = 'app-next'
+      next.name = 'next-app'
+      ctx.backend.fixtures.applications.push(next)
+      const release = ctx.backend.holdMethod('stopApplication')
+      click(ctx, button(ctx, 'Stop App'))
+      go(ctx, '/apps/app-next')
+      await waitForText(ctx, 'next-app')
+      await settle(ctx, () => expect(button(ctx, 'Stop App').disabled).toBe(false))
+      click(ctx, button(ctx, 'Stop App'))
+      await settle(ctx, () => expect(ctx.backend.requestsTo('stopApplication')).toHaveLength(2))
+      release()
+      await waitForText(ctx, 'Start App')
+    })
+  })
+
   it('app: a double click on Stop App stops it once', async () => {
     await scenario('stop', '/apps/app-runtime', async (ctx) => {
       await waitForText(ctx, 'Stop App')
@@ -258,6 +279,25 @@ describe('changes', () => {
           await settle(ctx, () => expect(ownerIds(ctx)).toEqual(expect.arrayContaining(users)))
           await idle(ctx, 200)
           for (const name of users) expect(dialog(ctx)?.textContent).not.toContain(name)
+        },
+        { setup },
+      )
+    })
+
+    it(`owners (${method}): only the addition that fails is undone`, async () => {
+      await scenario(
+        'one owner fails',
+        url,
+        async (ctx) => {
+          await openDialog(ctx)
+          ctx.backend.failMethod(method, 'boom', 1)
+          click(ctx, addButton(ctx, users[0]))
+          click(ctx, addButton(ctx, users[1]))
+          await waitForText(ctx, 'の追加に失敗しました')
+          await settle(ctx, () => expect(dialog(ctx)?.textContent).toContain(users[0]))
+          await settle(ctx, () => expect(ownerIds(ctx)).toContain(users[1]))
+          expect(ownerIds(ctx)).not.toContain(users[0])
+          expect(dialog(ctx)?.textContent).not.toContain(users[1])
         },
         { setup },
       )

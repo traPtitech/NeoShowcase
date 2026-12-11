@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import { type Accessor, createDeferred, createMemo, refresh } from 'solid-js'
+import { type Accessor, createDeferred, createMemo, refresh, untrack } from 'solid-js'
 
 export type Deferred<T> = Accessor<T> & {
   /** Fetches again, with the current value on screen meanwhile. */
@@ -26,7 +26,8 @@ export const createDeferredFetch = <T>(fetch: (prev: T | undefined) => Promise<T
     const a = answer()
     if (!('error' in a)) return a.value
     // An error boundary retries by running what has failed again, which is this memo
-    if (a.thrown) return fetch(undefined)
+    // (untracked: what `fetch` depends on is for `answer` to follow)
+    if (a.thrown) return untrack(() => fetch(undefined))
     a.thrown = true
     throw a.error
   })

@@ -69,14 +69,19 @@ export default () => {
       await refetch()
     },
     (to) => `アプリケーションの${to === 'stop' ? '停止' : app().running ? '再起動' : '起動'}に失敗しました`,
+    () => app().id,
   )
 
-  const refreshCommit = createMutation(async () => {
-    await client.refreshRepository({ repositoryId: repo().id })
-    // バックエンド側で非同期で取得されるので1秒程度待ってからリロード
-    await sleep(1000)
-    await refetch()
-  }, 'コミットの更新に失敗しました')
+  const refreshCommit = createMutation(
+    async () => {
+      await client.refreshRepository({ repositoryId: repo().id })
+      // バックエンド側で非同期で取得されるので1秒程度待ってからリロード
+      await sleep(1000)
+      await refetch()
+    },
+    'コミットの更新に失敗しました',
+    () => app().id,
+  )
 
   onSettled(() => {
     const timer = setInterval(refetch, 10000)

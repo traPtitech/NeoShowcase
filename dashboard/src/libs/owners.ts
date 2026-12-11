@@ -1,6 +1,7 @@
-import { type Accessor, action, createOptimistic } from 'solid-js'
+import { type Accessor, createMemo, createSignal } from 'solid-js'
 import type { User } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { handleAPIError } from '/@/libs/api'
+import { isDeepEqual } from '/@/libs/serverForm'
 import { toast } from '/@/libs/toast'
 
 /**
@@ -19,26 +20,31 @@ export const createOwners = (options: {
   id: Accessor<string>
   refetch: () => Promise<void>
 }) => {
-  const [ownerIds, setOwnerIds] = createOptimistic(() => options.ownerIds())
+  type Change = { id: string; apply: (ids: string[]) => string[] }
+  /** Changes on their way. Shown on top of the owners, until each is either among them or has failed. */
+  const [changes, setChanges] = createSignal<Change[]>([])
+  const ownerIds = createMemo(
+    () =>
+      changes()
+        .filter((c) => c.id === options.id())
+        .reduce((ids, c) => c.apply(ids), options.ownerIds()),
+    { equals: isDeepEqual }, // a refetch brings the same owners in a new list
+  )
   let queue: Promise<unknown> = Promise.resolve()
 
-  const request = async (id: string, apply: (ids: string[]) => string[]) => {
-    const turn = queue.then(async () => options.save(id, apply(await options.fetch(id))))
+  const run = async (apply: Change['apply'], verb: string) => {
+    const change = { id: options.id(), apply }
+    setChanges((all) => [...all, change])
+    const turn = queue.then(async () => options.save(change.id, apply(await options.fetch(change.id))))
     queue = turn.catch(() => {})
-    await turn
-    await options.refetch()
-  }
-  const change = action(function* (id: string, apply: (ids: string[]) => string[]) {
-    setOwnerIds(apply)
-    yield request(id, apply)
-  })
-
-  const run = async (apply: (ids: string[]) => string[], verb: string) => {
     try {
-      await change(options.id(), apply)
+      await turn
       toast.success(`${options.label}を${verb}しました`)
+      await options.refetch()
     } catch (e) {
       handleAPIError(e, `${options.label}の${verb}に失敗しました`)
+    } finally {
+      setChanges((all) => all.filter((c) => c !== change))
     }
   }
 

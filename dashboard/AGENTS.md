@@ -71,8 +71,7 @@ Biome's `noRestrictedImports` enforces this.
 - Mutations: `createMutation(request, failureMessage)` (`/@/libs/mutation`) → `onClick={m.run}`
   `loading={m.pending()}`. `request` calls `client.xxx()`, `toast.success(...)`, then awaits the refetch. Settings forms
   use `form.isSubmitting` and `handleAPIError(e, 'メッセージ')` instead.
-- A change whose result is known beforehand (e.g. the owner list): `action` + `createOptimistic`, see `/@/libs/owners`.
-  An update that replaces a whole list is built from what the server has, not from what is on screen.
+- A change whose result is known beforehand (e.g. the owner list) is shown before it is saved, see `/@/libs/owners`. An update that replaces a whole list is built from what the server has, not from what is on screen.
 - Polling: `onSettled(() => { const t = setInterval(refetch, 10000); return () => clearInterval(t) })`.
 
 ## Waiting
@@ -80,8 +79,8 @@ Biome's `noRestrictedImports` enforces this.
 Solid holds an update until all the data it needs is there, so the default is a click that visibly does nothing.
 
 - Every action gets a reaction at once. An independent widget whose data follows the input (a list by scope, a chart
-  by metric): `createDeferredFetch` (`/@/libs/liveQuery`), and fade the old content meanwhile. A control whose own value is held:
-  `latest(value)`. A button: `loading`. Navigation is covered by `NavigationProgress`.
+  by metric): `createDeferredFetch` (`/@/libs/liveQuery`), and fade the old content meanwhile. A control
+  whose own value is held: `latest(value)`. A button: `loading`. Navigation is covered by `NavigationProgress`.
 - Fetch high, wait low: start requests in the route's provider or `preload`, read the result where it is displayed.
 - A `<Loading>` shows its fallback for everything in it, so a secondary request (commit messages, the current user's
   permissions) must not be read next to the primary data: wrap the detail in `OptionalBoundary`

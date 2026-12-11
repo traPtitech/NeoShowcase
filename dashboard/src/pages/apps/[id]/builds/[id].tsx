@@ -10,6 +10,7 @@ import { BuildLog } from '/@/components/templates/build/BuildLog'
 import BuildStatusTable from '/@/components/templates/build/BuildStatusTable'
 import { RuntimeImageRow } from '/@/components/templates/build/RuntimeImageRow'
 import { List } from '/@/components/templates/List'
+import { StaleNotice } from '/@/components/templates/StaleNotice'
 import { useApplicationData } from '/@/features/application/data'
 import { getBuild, getRepositoryCommits, revalidateBuild } from '/@/libs/api'
 import { createDeferredFetch, createLiveQuery } from '/@/libs/liveQuery'
@@ -33,6 +34,7 @@ export default () => {
       <div class="flex w-full flex-col gap-8">
         <DataTable.Container>
           <DataTable.Title>Build Status</DataTable.Title>
+          <StaleNotice stale={build.stale()} onRetry={refetch} />
           <BuildStatusTable
             app={app()}
             repo={repo()}

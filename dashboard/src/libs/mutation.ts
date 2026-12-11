@@ -1,4 +1,4 @@
-import { type Accessor, action, createOptimistic } from 'solid-js'
+import { type Accessor, action, createMemo, createOptimistic } from 'solid-js'
 import { handleAPIError } from '/@/libs/api'
 
 export type Mutation<Args extends unknown[]> = {
@@ -19,11 +19,34 @@ export type Mutation<Args extends unknown[]> = {
 export const createMutation = <Args extends unknown[]>(
   request: (...args: Args) => Promise<void>,
   failure: string | ((...args: Args) => string),
+  /** The id of what is changed, where a page is reused for the next one: that one is not busy with this one. */
+  key?: Accessor<unknown>,
 ): Mutation<Args> => {
-  const [pending, setPending] = createOptimistic(false)
-  // `pending` is written on the next flush, which is too late for the second click of a double click
-  let running = false
+  const currentKey = createMemo(() => key?.())
+  const state = createMemo(() => {
+    currentKey()
+    return createRun(request)
+  })
 
+  const run = async (...args: Args) => {
+    const current = state()
+    if (current.running) return
+    current.running = true
+    // before the request, as what it describes may be changed by the refetch
+    const message = typeof failure === 'string' ? failure : failure(...args)
+    try {
+      await current.start(...args)
+    } catch (e) {
+      handleAPIError(e, message)
+    } finally {
+      current.running = false
+    }
+  }
+  return { run, pending: () => state().pending() }
+}
+
+const createRun = <Args extends unknown[]>(request: (...args: Args) => Promise<void>) => {
+  const [pending, setPending] = createOptimistic(false)
   // The transaction holds only `pending`: after its first `await`, `request` runs outside of it. A refetch inside would
   // not show until the action ends, and would hold whatever the user does meanwhile.
   const start = action(function* (...args: Args) {
@@ -31,18 +54,6 @@ export const createMutation = <Args extends unknown[]>(
     yield request(...args)
   })
 
-  const run = async (...args: Args) => {
-    if (running) return
-    running = true
-    // before the request, as what it describes may be changed by the refetch
-    const message = typeof failure === 'string' ? failure : failure(...args)
-    try {
-      await start(...args)
-    } catch (e) {
-      handleAPIError(e, message)
-    } finally {
-      running = false
-    }
-  }
-  return { run, pending }
+  // `running` next to `pending`: that is written on the next flush, too late for the second click of a double click
+  return { start, pending, running: false }
 }

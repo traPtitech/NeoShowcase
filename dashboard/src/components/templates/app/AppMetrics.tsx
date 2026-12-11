@@ -15,7 +15,9 @@ import {
   Tooltip,
 } from 'chart.js'
 import { type Component, createEffect, createMemo, onSettled, Show } from 'solid-js'
+import type { ApplicationMetric } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import PendingContainer from '/@/components/layouts/PendingContainer'
+import { StaleNotice } from '/@/components/templates/StaleNotice'
 import { client } from '/@/libs/api'
 import { formatBytes, formatPercent } from '/@/libs/format'
 import { createDeferredFetch } from '/@/libs/liveQuery'
@@ -66,11 +68,17 @@ export const AppMetrics: Component<AppMetricsProps> = (props) => {
   // stay under the name of the next.
   const source = createMemo(() => {
     const applicationId = appID()
-    return createDeferredFetch(() => {
+    return createDeferredFetch<Points>((prev) => {
       const name = metricsName()
       return client
         .getApplicationMetrics({ applicationId, metricsName: name, before: timestampNow(), limitSeconds: 3600n })
-        .then((res) => ({ name, points: res.metrics }))
+        .then(
+          (res) => ({ name, points: res.metrics, stale: false }),
+          (e) => {
+            if (prev?.name !== name) throw e
+            return { ...prev, stale: true } // a failed refetch keeps the chart
+          },
+        )
     })
   })
   const metrics = () => source()()
@@ -122,11 +130,16 @@ export const AppMetrics: Component<AppMetricsProps> = (props) => {
         // first response, and chart.js needs its canvas in the document.
         <PendingContainer isPending={metrics().name !== metricsName()} class="relative">
           <LineChart view={view()} />
+          <div class="absolute inset-x-0 top-0 [&:not(:empty)]:p-2">
+            <StaleNotice stale={metrics().stale} onRetry={() => source().refetch()} />
+          </div>
         </PendingContainer>
       )}
     </Show>
   )
 }
+
+type Points = { name: string; points: ApplicationMetric[]; stale: boolean }
 
 type ChartView = { data: ChartData<'line'>; options: ChartOptions<'line'> }
 

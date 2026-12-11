@@ -48,7 +48,8 @@ const kobalteReadOnConstruct =
   /^\[STRICT_READ_UNTRACKED\].*(in <(K[A-Z][\w.]*|Tooltip|TextFieldInputBase|ComboboxBase)>|at node_modules\/.*@kobalte)/s
 
 // Attribution also gives advice: on timing, which says nothing here (the backend answers at once, modules are compiled
-// on demand), on the effects inside Formisch and Kobalte, and on `pending` of a mutation going back to false.
+// on demand), on effects that write what they read (Formisch, Kobalte, the trailing empty row of the environment
+// variables), and on `pending` of a mutation going back to false.
 const advice = new Set([
   'ABANDONED_FLIGHTS',
   'ASYNC_WATERFALL',

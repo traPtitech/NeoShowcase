@@ -15,6 +15,7 @@ import { SectionBoundary } from '../components/layouts/SectionBoundary'
 import { WithNav } from '../components/layouts/WithNav'
 import { List } from '../components/templates/List'
 import { Nav } from '../components/templates/Nav'
+import { StaleNotice } from '../components/templates/StaleNotice'
 import ModalDeleteConfirm from '../components/UI/ModalDeleteConfirm'
 import { TextField } from '../components/UI/TextField'
 import { dateHuman } from '../libs/format'
@@ -140,6 +141,7 @@ export default () => {
                     <AddNewSSHKeyButton />
                   </Show>
                 </div>
+                <StaleNotice stale={keys.stale()} onRetry={revalidateUserKeys} />
                 <Show
                   when={keys().length > 0}
                   fallback={

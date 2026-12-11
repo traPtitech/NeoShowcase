@@ -1,6 +1,6 @@
 import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt'
 import { useNavigate } from '@solidjs/router'
-import { type Component, createMemo, For, onSettled, Show } from 'solid-js'
+import { type Component, createEffect, createMemo, For, onSettled, Show } from 'solid-js'
 import {
   type Application,
   type Build,
@@ -31,29 +31,39 @@ const BuildStatusTable: Component<{
   const navigate = useNavigate()
 
   // 再ビルド後の遷移は、このビルドを表示している間だけ行う (離れた後や別のビルドに移った後に引き戻さない)
-  let disposed = false
-  onSettled(() => () => {
-    disposed = true
-  })
   const buildID = createMemo(() => props.build.id)
+  let visit = 0
+  const leave = () => {
+    visit++
+  }
+  createEffect(buildID, leave, { defer: true })
+  onSettled(() => leave)
 
-  const rebuild = createMutation(async () => {
-    const applicationId = props.app.id
-    const rebuiltID = buildID()
-    await client.retryCommitBuild({ applicationId, commit: props.build.commit })
-    toast.success('再ビルドを開始しました')
-    // 非同期でビルドが開始されるので1秒程度待ってから遷移
-    await sleep(1000)
-    if (disposed || buildID() !== rebuiltID) return
-    void props.refetch()
-    navigate(`/apps/${applicationId}`)
-  }, '再ビルドに失敗しました')
+  const rebuild = createMutation(
+    async () => {
+      const applicationId = props.app.id
+      const startedIn = visit
+      await client.retryCommitBuild({ applicationId, commit: props.build.commit })
+      toast.success('再ビルドを開始しました')
+      // 非同期でビルドが開始されるので1秒程度待ってから遷移
+      await sleep(1000)
+      if (visit !== startedIn) return
+      void props.refetch()
+      navigate(`/apps/${applicationId}`)
+    },
+    '再ビルドに失敗しました',
+    buildID,
+  )
 
-  const cancelBuild = createMutation(async () => {
-    await client.cancelBuild({ buildId: props.build.id })
-    toast.success('ビルドをキャンセルしました')
-    await props.refetch()
-  }, 'ビルドのキャンセルに失敗しました')
+  const cancelBuild = createMutation(
+    async () => {
+      await client.cancelBuild({ buildId: props.build.id })
+      toast.success('ビルドをキャンセルしました')
+      await props.refetch()
+    },
+    'ビルドのキャンセルに失敗しました',
+    buildID,
+  )
 
   const commitDisplay = () => {
     const c = props.commit
