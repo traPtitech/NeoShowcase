@@ -9,11 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/docker/cli/cli/config/configfile"
-	"github.com/docker/cli/cli/config/types"
 	buildkit "github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/session"
-	"github.com/moby/buildkit/session/auth/authprovider"
 	"github.com/moby/buildkit/util/progress/progressui"
 	"github.com/samber/lo"
 	"github.com/samber/oops"
@@ -93,28 +90,21 @@ func dockerignoreExists(dir string) bool {
 	return err == nil && !info.IsDir()
 }
 
-func (s *ServiceImpl) authSessions() []session.Attachable {
+// authSessions returns the sessions for a solve that builds the app, which give buildkitd access only to the app's
+// repositories in the registry. It writes the denied access to the repositories of other apps to buildLog.
+func (s *ServiceImpl) authSessions(appID string, buildLog io.Writer) []session.Attachable {
 	if s.imageConfig.Registry.Username == "" && s.imageConfig.Registry.Password == "" {
 		return nil
 	}
-	return []session.Attachable{authprovider.NewDockerAuthProvider(authprovider.DockerAuthProviderConfig{
-		AuthConfigProvider: authprovider.LoadAuthConfig(&configfile.ConfigFile{
-			AuthConfigs: map[string]types.AuthConfig{
-				s.imageConfig.Registry.Addr: {
-					Username: s.imageConfig.Registry.Username,
-					Password: s.imageConfig.Registry.Password,
-				},
-			},
-		}),
-	})}
+	return []session.Attachable{newScopedRegistryAuth(s.imageConfig, appID, buildLog)}
 }
 
 func (s *ServiceImpl) solveDockerfile(
 	ctx context.Context,
+	st *state,
 	dest string,
 	contextDir string,
 	dockerfileDir, dockerfileName string,
-	env map[string]string,
 	ch chan *buildkit.SolveStatus,
 ) error {
 	// ch must be closed when this function returns because it is listened by progress ui display
@@ -152,11 +142,11 @@ func (s *ServiceImpl) solveDockerfile(
 		Frontend: "dockerfile.v0",
 		FrontendAttrs: ds.MergeMap(
 			map[string]string{"filename": dockerfileName},
-			lo.MapEntries(env, func(k string, v string) (string, string) {
+			lo.MapEntries(st.appEnv(), func(k string, v string) (string, string) {
 				return "build-arg:" + k, v
 			}),
 		),
-		Session: s.authSessions(),
+		Session: s.authSessions(st.app.ID, st.Logger()),
 	}
 
 	_, err = s.buildkit.Solve(ctx, nil, opts, ch)
@@ -218,11 +208,11 @@ func (s *ServiceImpl) buildRuntimeCmd(
 
 	return s.solveDockerfile(
 		ctx,
+		st,
 		s.destImage(st.app, st.build),
 		st.repositoryTempDir,
 		filepath.Dir(tmpName),
 		filepath.Base(tmpName),
-		st.appEnv(),
 		ch,
 	)
 }
@@ -236,11 +226,11 @@ func (s *ServiceImpl) buildRuntimeDockerfile(
 	contextDir := lo.Ternary(bc.Context != "", bc.Context, ".")
 	return s.solveDockerfile(
 		ctx,
+		st,
 		s.destImage(st.app, st.build),
 		filepath.Join(st.repositoryTempDir, contextDir),
 		filepath.Join(st.repositoryTempDir, contextDir),
 		bc.DockerfileName,
-		st.appEnv(),
 		ch,
 	)
 }
@@ -296,11 +286,11 @@ func (s *ServiceImpl) buildStaticCmd(
 	st.staticDest = filepath.Join("/srv", bc.ArtifactPath)
 	return s.solveDockerfile(
 		ctx,
+		st,
 		s.tmpDestImage(st.app, st.build),
 		st.repositoryTempDir,
 		filepath.Dir(tmpName),
 		filepath.Base(tmpName),
-		st.appEnv(),
 		ch,
 	)
 }
@@ -315,11 +305,11 @@ func (s *ServiceImpl) buildStaticDockerfile(
 	st.staticDest = bc.ArtifactPath
 	return s.solveDockerfile(
 		ctx,
+		st,
 		s.tmpDestImage(st.app, st.build),
 		filepath.Join(st.repositoryTempDir, contextDir),
 		filepath.Join(st.repositoryTempDir, contextDir),
 		bc.DockerfileName,
-		st.appEnv(),
 		ch,
 	)
 }

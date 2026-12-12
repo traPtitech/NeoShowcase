@@ -63,6 +63,36 @@ Set `components.builder.buildpack.runtime: k8s`.
 The Helm chart sets them from `builder.nodeSelector` and `builder.tolerations`.
 A build fails as soon as the scheduler reports its pod unschedulable, and the build log shows the reason that the scheduler gives.
 
+## Image registry and buildkitd
+
+"ns-builder" lets buildkitd use the credentials of the registry (`image.registry.username` / `password`) only for the repositories of the app being built
+(`<namePrefix><app ID>` and `<tmpNamePrefix><app ID>`), and makes buildkitd access the other repositories of the registry anonymously,
+so that a build cannot read the images of other apps from the registry, for example with `FROM`.
+With the requirements below met, a build that refers to an image of another app by tag fails, and the build log tells that images of other apps cannot be read.
+Builds can use the other repositories of the registry, such as base images, only when the registry lets anyone read them:
+a build that refers to a private repository outside `namePrefix` and `tmpNamePrefix` fails with the authorization error of the registry,
+even when the account of `image.registry.username` can read it.
+
+This does not cover images that buildkitd already has. buildkitd resolves a reference by digest (`<image>@sha256:...`) from its own cache
+without asking the registry when it has pushed or pulled the image before,
+so a build that knows the digest of an image of another app can read it until "ns-builder" prunes the cache of buildkitd, once an hour.
+The build log of an app shows the digests of the images pushed by the build,
+so the owners of the app and admins, who can read the build log, can learn them.
+People removed from the owners can no longer read the build log, but can still use the digests they saw before the removal.
+
+The restriction to the repositories of the app requires the following:
+
+- `image.registry.username` and `password` must be set. Without them, "ns-builder" does not restrict the access of buildkitd,
+  and builds can read whatever the registry lets anyone read, including the images of other apps on a registry without authentication.
+- The registry must not let anyone read the repositories under `namePrefix` and `tmpNamePrefix` anonymously,
+  for example by making their Harbor projects private. Otherwise builds can read the images of other apps with anonymous tokens.
+- The registry must use token authentication, as Harbor and Docker Distribution with `auth.token` do.
+  "ns-builder" never hands the credentials themselves to buildkitd, so builds fail to push to a registry with basic authentication.
+- buildkitd must run with the OCI worker, the default of the `moby/buildkit` images.
+  The containerd worker falls back to its local image store when the registry refuses an image, where it can find images of other apps built before.
+- Each "ns-builder" must have a buildkitd of its own. buildkitd merges the same steps of builds running at the same time,
+  and may then fetch tokens through the session of another build.
+
 ## Upgrading from versions with the buildpack sidecar
 
 Earlier versions ran buildpack builds in a "buildpack" sidecar of "ns-builder" (the `buildpack-helper` command).

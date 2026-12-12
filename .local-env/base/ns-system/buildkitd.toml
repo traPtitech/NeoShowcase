@@ -1,6 +1,9 @@
 [registry."registry.local"]
 http = true
 
+[registry."registry-token.local"]
+http = true
+
 [worker.oci]
 enabled = true
 gc = true
