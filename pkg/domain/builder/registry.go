@@ -2,6 +2,7 @@ package builder
 
 import (
 	"context"
+	"strings"
 )
 
 type RegistryConfig struct {
@@ -24,9 +25,28 @@ type RegistryClient interface {
 }
 
 func (c *ImageConfig) ImageName(appID string) string {
-	return c.Registry.Addr + "/" + c.NamePrefix + appID
+	return c.Registry.Addr + "/" + c.repository(appID)
 }
 
 func (c *ImageConfig) TmpImageName(appID string) string {
-	return c.Registry.Addr + "/" + c.TmpNamePrefix + appID
+	return c.Registry.Addr + "/" + c.tmpRepository(appID)
+}
+
+// AppRepositories returns the repositories of ImageName and TmpImageName of the app, without the registry address.
+func (c *ImageConfig) AppRepositories(appID string) []string {
+	return []string{c.repository(appID), c.tmpRepository(appID)}
+}
+
+// IsAppRepository reports whether the repository (without the registry address) is under NamePrefix or TmpNamePrefix,
+// where the images of any app are placed.
+func (c *ImageConfig) IsAppRepository(repo string) bool {
+	return strings.HasPrefix(repo, c.NamePrefix) || strings.HasPrefix(repo, c.TmpNamePrefix)
+}
+
+func (c *ImageConfig) repository(appID string) string {
+	return c.NamePrefix + appID
+}
+
+func (c *ImageConfig) tmpRepository(appID string) string {
+	return c.TmpNamePrefix + appID
 }
