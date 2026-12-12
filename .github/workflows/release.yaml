@@ -14,8 +14,11 @@ on:
         type: string
         required: true
 
+# Releases of a tag get their own group. With one shared group, a push to main (like the chart bump that
+# the tag workflow pushes right away) took the only pending slot and cancelled the tag's build.
+# Runs for main still share one group, so the main image is pushed in order and the latest push wins.
 concurrency:
-  group: release
+  group: release-${{ inputs.ref_name || github.ref }}
   cancel-in-progress: false
 
 env:
