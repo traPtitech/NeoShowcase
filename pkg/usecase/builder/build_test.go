@@ -133,7 +133,7 @@ func runBuild(t *testing.T, s *ServiceImpl, fixture string, bc domain.BuildConfi
 
 	status := s.process(context.Background(), st)
 	if status != domain.BuildStatusSucceeded {
-		t.Log(st.logWriter.buf.String())
+		t.Log(string(st.logWriter.Bytes()))
 	}
 	require.Equal(t, domain.BuildStatusSucceeded, status)
 
@@ -275,7 +275,7 @@ func TestBuild_RuntimeBuildpackIsolatesCredentials(t *testing.T) {
 	password := "ns-build-test-" + domain.NewID()
 	s := prepareServiceWithRegistry(t, builder.RegistryConfig{Username: username, Password: password})
 
-	log := runBuild(t, s, "malicious-buildpack", &domain.BuildConfigRuntimeBuildpack{}, map[string]string{"BP_NODE_RUN_SCRIPTS": "build"}).logWriter.buf.String()
+	log := string(runBuild(t, s, "malicious-buildpack", &domain.BuildConfigRuntimeBuildpack{}, map[string]string{"BP_NODE_RUN_SCRIPTS": "build"}).logWriter.Bytes())
 
 	require.Contains(t, log, "[malicious] done", "the build script should have run")
 	require.NotContains(t, log, password)

@@ -212,7 +212,7 @@ func (s *ServiceImpl) buildPingLoop(ctx context.Context, buildID string) {
 }
 
 func (s *ServiceImpl) finalize(ctx context.Context, st *state, status domain.BuildStatus) {
-	err := s.client.SaveBuildLog(ctx, st.build.ID, st.logWriter.buf.Bytes())
+	err := s.client.SaveBuildLog(ctx, st.build.ID, st.logWriter.Bytes())
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to save build log", "error", err)
 		// don't return here - we want to continue with other finalization tasks
