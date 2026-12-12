@@ -210,6 +210,8 @@ services:
     build:
       context: .
       target: builder
+    # The token server for registry-token runs in the tests, at the address the hostname resolves to in this container.
+    hostname: builder-test.local
     working_dir: /work
     entrypoint:
       - go
@@ -233,8 +235,37 @@ services:
         condition: service_healthy
       registry:
         condition: service_healthy
+      registry-token:
+        condition: service_healthy
     networks:
       - default
+
+  # A registry with token authentication like the one in production, for the build tests of builder-test.
+  # The token server runs in the tests on builder-test, and signs tokens with the key of the certificate below.
+  # Only builder-test can reach the token server, as buildkitd fetches tokens for this registry through the builder.
+  registry-token:
+    profiles:
+      - test
+    image: registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    environment:
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+      REGISTRY_HTTP_ADDR: :80
+      REGISTRY_HTTP_DEBUG_ADDR: :5002
+      REGISTRY_AUTH_TOKEN_REALM: http://builder-test.local:5001/token
+      REGISTRY_AUTH_TOKEN_SERVICE: registry-token.local
+      REGISTRY_AUTH_TOKEN_ISSUER: ns-build-test
+      REGISTRY_AUTH_TOKEN_ROOTCERTBUNDLE: /etc/registry/token.crt
+    volumes:
+      - ./pkg/usecase/builder/testdata/registry-token/token.crt:/etc/registry/token.crt:ro
+    networks:
+      default:
+        aliases:
+          - "registry-token.local"
+    healthcheck:
+      test: wget -q --spider http://localhost:5002/debug/health
+      interval: 1s
+      timeout: 10s
+      retries: 60
 
   static-server:
     image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0

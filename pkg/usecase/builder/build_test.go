@@ -3,6 +3,7 @@ package builder
 import (
 	"archive/tar"
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"encoding/base64"
@@ -47,6 +48,11 @@ const staticFixture = "nodejs"
 // to check that builds keep working after upgrading container-related dependencies.
 // They are expected to run inside the compose network; see the builder-test service in compose.yaml.
 
+const (
+	testNamePrefix    = "ns-build-test/"
+	testTmpNamePrefix = "ns-build-test-tmp/"
+)
+
 func getEnvOrDefault(key, def string) string {
 	if v, ok := os.LookupEnv(key); ok {
 		return v
@@ -59,9 +65,9 @@ func prepareService(t *testing.T) *ServiceImpl {
 	return prepareServiceWithRegistry(t, builder.RegistryConfig{})
 }
 
-// prepareServiceWithRegistry prepares the service with the given registry credentials.
-// The test registry accepts any credentials.
-func prepareServiceWithRegistry(t *testing.T, credentials builder.RegistryConfig) *ServiceImpl {
+// prepareServiceWithRegistry prepares the service with the given registry address and credentials.
+// The registry at REGISTRY_ADDRESS, used when the address is empty, accepts any credentials.
+func prepareServiceWithRegistry(t *testing.T, registry builder.RegistryConfig) *ServiceImpl {
 	t.Helper()
 
 	if ok, _ := strconv.ParseBool(os.Getenv("ENABLE_BUILD_TESTS")); !ok {
@@ -92,12 +98,12 @@ func prepareServiceWithRegistry(t *testing.T, credentials builder.RegistryConfig
 	imageConfig := builder.ImageConfig{
 		Registry: builder.RegistryConfig{
 			Scheme:   "http",
-			Addr:     getEnvOrDefault("REGISTRY_ADDRESS", "registry.local"),
-			Username: credentials.Username,
-			Password: credentials.Password,
+			Addr:     cmp.Or(registry.Addr, getEnvOrDefault("REGISTRY_ADDRESS", "registry.local")),
+			Username: registry.Username,
+			Password: registry.Password,
 		},
-		NamePrefix:    "ns-build-test/",
-		TmpNamePrefix: "ns-build-test-tmp/",
+		NamePrefix:    testNamePrefix,
+		TmpNamePrefix: testTmpNamePrefix,
 	}
 
 	// Instead of cloning, copy the fixture directory given as the repository URL.
@@ -109,17 +115,49 @@ func prepareServiceWithRegistry(t *testing.T, credentials builder.RegistryConfig
 	return newService(&Config{StepTimeout: 30 * time.Minute}, &mocks.ControllerBuilderServiceClientMock{}, bk, bp, gitsvc, imageConfig)
 }
 
-// runBuild builds the given fixture with the given build config, asserts that the build succeeds, and returns the state of the build.
+// runBuild builds the given fixture as a new app with the given build config, asserts that the build succeeds, and returns the state of the build.
 func runBuild(t *testing.T, s *ServiceImpl, fixture string, bc domain.BuildConfig, env map[string]string) *state {
+	t.Helper()
+	return runAppBuild(t, s, newTestApp(bc), fixture, env)
+}
+
+func newTestApp(bc domain.BuildConfig) *domain.Application {
+	return &domain.Application{
+		ID:     domain.NewID(),
+		Config: domain.ApplicationConfig{BuildConfig: bc},
+	}
+}
+
+// runAppBuild builds the given fixture as the app, asserts that the build succeeds and its result is saved, and returns the state of the build.
+func runAppBuild(t *testing.T, s *ServiceImpl, app *domain.Application, fixture string, env map[string]string) *state {
+	t.Helper()
+
+	st, status := buildApp(t, s, app, fixture, env)
+	if status != domain.BuildStatusSucceeded {
+		t.Log(string(st.logWriter.Bytes()))
+	}
+	require.Equal(t, domain.BuildStatusSucceeded, status)
+
+	if st.deployType() == domain.DeployTypeRuntime {
+		_, err := s.fetchImageSize(context.Background(), st)
+		require.NoError(t, err, "built image should be pushed to the registry")
+		t.Cleanup(func() {
+			_ = s.regclient.DeleteImage(context.Background(), s.imageConfig.ImageName(app.ID), s.imageTag(st.build))
+		})
+	}
+	if st.deployType() == domain.DeployTypeStatic {
+		require.Contains(t, savedArtifactFiles(t, s, st.build.ID), "index.html")
+	}
+	return st
+}
+
+// buildApp builds the given fixture as the app, and returns the state and the status of the build.
+func buildApp(t *testing.T, s *ServiceImpl, app *domain.Application, fixture string, env map[string]string) (*state, domain.BuildStatus) {
 	t.Helper()
 
 	fixtureDir, err := filepath.Abs(filepath.Join("testdata", fixture))
 	require.NoError(t, err)
 
-	app := &domain.Application{
-		ID:     domain.NewID(),
-		Config: domain.ApplicationConfig{BuildConfig: bc},
-	}
 	build := &domain.Build{ID: domain.NewID(), ApplicationID: app.ID}
 	repo := &domain.Repository{URL: fixtureDir}
 	var envs []*domain.Environment
@@ -131,23 +169,7 @@ func runBuild(t *testing.T, s *ServiceImpl, fixture string, bc domain.BuildConfi
 	require.NoError(t, err)
 	t.Cleanup(st.Done)
 
-	status := s.process(context.Background(), st)
-	if status != domain.BuildStatusSucceeded {
-		t.Log(string(st.logWriter.Bytes()))
-	}
-	require.Equal(t, domain.BuildStatusSucceeded, status)
-
-	if st.deployType() == domain.DeployTypeRuntime {
-		_, err := s.fetchImageSize(context.Background(), st)
-		require.NoError(t, err, "built image should be pushed to the registry")
-		t.Cleanup(func() {
-			_ = s.regclient.DeleteImage(context.Background(), s.imageConfig.ImageName(app.ID), s.imageTag(build))
-		})
-	}
-	if st.deployType() == domain.DeployTypeStatic {
-		require.Contains(t, savedArtifactFiles(t, s, build.ID), "index.html")
-	}
-	return st
+	return st, s.process(context.Background(), st)
 }
 
 // launch runs cmd through the launcher of the image built for st, with the user, environment variables and
@@ -169,7 +191,7 @@ func launch(t *testing.T, s *ServiceImpl, st *state, cmd ...string) (string, err
 	}()
 
 	image := s.destImage(st.app, st.build)
-	_, err := s.buildkit.Build(context.Background(), buildkit.SolveOpt{Session: s.authSessions()}, "",
+	_, err := s.buildkit.Build(context.Background(), buildkit.SolveOpt{Session: s.authSessions(st.app.ID, st.Logger())}, "",
 		func(ctx context.Context, c gateway.Client) (*gateway.Result, error) {
 			_, _, dt, err := c.ResolveImageConfig(ctx, image, sourceresolver.Opt{})
 			if err != nil {
