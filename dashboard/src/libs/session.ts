@@ -2,6 +2,7 @@ import { revalidate } from '@solidjs/router'
 import { createMemo, refresh } from 'solid-js'
 import type { User } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { client } from '/@/libs/api'
+import { createKeeper } from '/@/libs/recovery'
 import { createSingleton } from '/@/libs/singleton'
 
 /**
@@ -11,12 +12,17 @@ import { createSingleton } from '/@/libs/singleton'
  * nearest `<Loading>` boundary. They are app-lifetime singletons (this dashboard is a client-only SPA).
  */
 const session = createSingleton(() => {
-  const me = createMemo(() => client.getMe({}))
-  const systemInfo = createMemo(() => client.getSystemInfo({}))
-  const availableMetrics = createMemo(() => client.getAvailableMetrics({}).then((r) => r.metricsNames), {
+  /** A failed refetch keeps the last answer. */
+  const createSessionMemo = <T>(fetch: () => Promise<T>, options?: { lazy: true }) => {
+    const keep = createKeeper()
+    return createMemo<T>((last) => keep(fetch(), last), options)
+  }
+  const me = createSessionMemo(() => client.getMe({}))
+  const systemInfo = createSessionMemo(() => client.getSystemInfo({}))
+  const availableMetrics = createSessionMemo(() => client.getAvailableMetrics({}).then((r) => r.metricsNames), {
     lazy: true,
   })
-  const users = createMemo(() => client.getUsers({}).then((r) => r.users), { lazy: true })
+  const users = createSessionMemo(() => client.getUsers({}).then((r) => r.users), { lazy: true })
   const usersById = createMemo(() => new Map(users().map((u) => [u.id, u])), { lazy: true })
   return { me, systemInfo, availableMetrics, users, usersById }
 })

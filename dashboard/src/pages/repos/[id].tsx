@@ -1,71 +1,62 @@
 import { Title } from '@solidjs/meta'
-import { type RouteSectionProps, useIsRouting, useParams } from '@solidjs/router'
-import { Errored, Loading } from 'solid-js'
-import { MainViewContainer } from '/@/components/layouts/MainView'
-import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
-import { PageBoundary } from '/@/components/layouts/PageBoundary'
-import PendingContainer from '/@/components/layouts/PendingContainer'
+import { type RouteSectionProps, useLocation, useParams } from '@solidjs/router'
+import { Errored, Loading, Show } from 'solid-js'
+import { PageBoundary, Recovering } from '/@/components/layouts/PageBoundary'
+import { SlowNavigation } from '/@/components/layouts/SlowNavigation'
 import { WithNav } from '/@/components/layouts/WithNav'
 import { RepositoryNav } from '/@/components/templates/repo/RepositoryNav'
-import SectionSkeleton from '/@/components/templates/SectionSkeleton'
-import { StaleNotice } from '/@/components/templates/StaleNotice'
-import Skeleton from '/@/components/UI/Skeleton'
-import { TabLink } from '/@/components/UI/TabRound'
+import { RepositoryTabs } from '/@/components/templates/repo/RepositoryTabs'
+import { NavSkeleton, TabSkeleton } from '/@/components/templates/Skeletons'
 import { RepositoryDataProvider, useRepositoryData } from '/@/features/repository/data'
+import { isTransient } from '/@/libs/recovery'
 
 const NavHeader = () => {
   const { repo } = useRepositoryData()
   return (
-    <Loading fallback={<Skeleton height={88} />}>
+    <Loading fallback={<NavSkeleton />}>
       <Title>{`${repo().name} - Repository - NeoShowcase`}</Title>
       <RepositoryNav repository={repo()} />
     </Loading>
   )
 }
 
-const Stale = () => {
-  const { stale, refetch } = useRepositoryData()
-  return (
-    <div class="mx-auto w-full max-w-250 px-8 [&:not(:empty)]:pb-4">
-      <StaleNotice stale={stale()} onRetry={refetch} />
-    </div>
-  )
-}
+/** Whether two pages are of the same resource. */
+const isSame = (a: string, b: string) => a.split('/', 3).join('/') === b.split('/', 3).join('/')
+
+/** Pages of the same key are panels of the settings, which replace each other by themselves. */
+const tabKey = (path: string) => path.replace(/\/settings\/.*/, '/settings')
 
 export default (props: RouteSectionProps) => {
   const params = useParams<{ id: string }>()
-  const isRouting = useIsRouting()
+  const location = useLocation()
 
   return (
     <RepositoryDataProvider id={params.id}>
       <WithNav.Container>
         <WithNav.Navs>
-          <Errored fallback={(_error) => null}>
+          <Errored
+            fallback={(err, reset) => (
+              // other errors are the page's to show
+              <Show when={isTransient(err())}>
+                <Recovering error={err()} reset={reset}>
+                  <NavSkeleton />
+                </Recovering>
+              </Show>
+            )}
+          >
             <NavHeader />
           </Errored>
-          <WithNav.Tabs>
-            <TabLink href={`/repos/${params.id}`} end>
-              <div class="i-material-symbols:insert-chart-outline shrink-0 text-2xl/6" />
-              Info
-            </TabLink>
-            <TabLink href={`/repos/${params.id}/settings`}>
-              <div class="i-material-symbols:settings-outline shrink-0 text-2xl/6" />
-              Settings
-            </TabLink>
-          </WithNav.Tabs>
-          <OptionalBoundary>
-            <Stale />
-          </OptionalBoundary>
+          <RepositoryTabs id={params.id} />
         </WithNav.Navs>
         <WithNav.Body>
-          <PageBoundary
-            fallback={
-              <MainViewContainer>
-                <SectionSkeleton />
-              </MainViewContainer>
-            }
-          >
-            <PendingContainer isPending={isRouting()}>{props.children}</PendingContainer>
+          <PageBoundary skeleton={<TabSkeleton path={location.pathname} />}>
+            <SlowNavigation
+              skeleton={(to, from) =>
+                !isSame(to, from) || tabKey(to) === tabKey(from) ? undefined : <TabSkeleton path={to} />
+              }
+            >
+              {props.children}
+            </SlowNavigation>
           </PageBoundary>
         </WithNav.Body>
       </WithNav.Container>

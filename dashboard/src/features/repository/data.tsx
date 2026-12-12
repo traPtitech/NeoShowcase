@@ -6,10 +6,12 @@ import {
   getRepositoryApps,
   getRepositoryCommits,
   isOwner,
+  known,
   revalidateRepository,
   revalidateRepositoryApps,
 } from '/@/libs/api'
 import { createDeferredFetch, createLiveQuery } from '/@/libs/liveQuery'
+import { keepFresh } from '/@/libs/recovery'
 import { me } from '/@/libs/session'
 
 /** Data shared by every page under `/repos/:id`. All accessors are async: read them under `<Loading>`. */
@@ -20,16 +22,14 @@ export type RepositoryData = {
   hasPermission: Accessor<boolean>
   /** Re-fetch the repository and its apps (quiet: content stays on screen). Settles when they are back. */
   refetch: () => Promise<void>
-  /** Whether the last refetch failed, i.e. the data on screen may be out of date. */
-  stale: Accessor<boolean>
 }
 
 const RepositoryContext = createContext<RepositoryData>()
 
 export const RepositoryDataProvider: ParentComponent<{ id: string }> = (props) => {
   const id = () => props.id
-  const repo = createLiveQuery(id, getRepository)
-  const apps = createLiveQuery(id, getRepositoryApps)
+  const repo = createLiveQuery(id, getRepository, known.repositories)
+  const apps = createLiveQuery(id, getRepositoryApps, known.repositoryApps)
   const commits = createDeferredFetch(() => getRepositoryCommits(apps().map((a) => a.commit)))
   const hasPermission = createMemo(() => isOwner(me(), repo()))
   const refetch = async () => {
@@ -39,12 +39,8 @@ export const RepositoryDataProvider: ParentComponent<{ id: string }> = (props) =
     // The queries share these requests with the readers on screen. A failure is theirs to report.
     await Promise.allSettled([getRepository(id), getRepositoryApps(id)])
   }
-  const stale = () => repo.stale() || apps.stale()
-  return (
-    <RepositoryContext value={{ repo, apps, commits, hasPermission, refetch, stale }}>
-      {props.children}
-    </RepositoryContext>
-  )
+  keepFresh(refetch)
+  return <RepositoryContext value={{ repo, apps, commits, hasPermission, refetch }}>{props.children}</RepositoryContext>
 }
 
 export const useRepositoryData = () => useContext(RepositoryContext)

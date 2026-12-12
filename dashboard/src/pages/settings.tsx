@@ -3,10 +3,12 @@ import { Title } from '@solidjs/meta'
 import { type Component, For, Show } from 'solid-js'
 import * as v from 'valibot'
 import { styled } from '/@/components/styled-components'
+import { SshKeysSkeleton } from '/@/components/templates/Skeletons'
 import { Button } from '/@/components/UI/Button'
 import { client, getUserKeys, handleAPIError, revalidateUserKeys } from '/@/libs/api'
 import { createLiveQuery } from '/@/libs/liveQuery'
 import { createMutation } from '/@/libs/mutation'
+import { keepFresh } from '/@/libs/recovery'
 import { toast } from '/@/libs/toast'
 import type { UserKey } from '../api/neoshowcase/protobuf/gateway_pb'
 import { DataTable } from '../components/layouts/DataTable'
@@ -15,7 +17,6 @@ import { SectionBoundary } from '../components/layouts/SectionBoundary'
 import { WithNav } from '../components/layouts/WithNav'
 import { List } from '../components/templates/List'
 import { Nav } from '../components/templates/Nav'
-import { StaleNotice } from '../components/templates/StaleNotice'
 import ModalDeleteConfirm from '../components/UI/ModalDeleteConfirm'
 import { TextField } from '../components/UI/TextField'
 import { dateHuman } from '../libs/format'
@@ -59,9 +60,9 @@ const SshKeyRow: Component<{ key: UserKey }> = (props) => {
         <Modal.Header>Delete SSH Key</Modal.Header>
         <Modal.Body>
           <ModalDeleteConfirm>
-            <div class="flex w-full flex-col">
+            <div class="flex w-full min-w-0 flex-col">
               <SshKeyName>{props.key.name === '' ? '(Name not set)' : props.key.name}</SshKeyName>
-              {props.key.publicKey}
+              <div class="line-clamp-4">{props.key.publicKey}</div>
               <AddedOn key={props.key} />
             </div>
           </ModalDeleteConfirm>
@@ -89,6 +90,7 @@ export default () => {
     () => true,
     () => getUserKeys(),
   )
+  keepFresh(revalidateUserKeys)
   const { Modal: AddNewKeyModal, open: newKeyOpen, close: newKeyClose } = useModal()
 
   const form = createForm({
@@ -128,9 +130,9 @@ export default () => {
         </WithNav.Navs>
         <WithNav.Body>
           <MainViewContainer>
-            <SectionBoundary title="SSH Public Keys" bare>
+            <SectionBoundary title="SSH Public Keys" skeleton={<SshKeysSkeleton />} bare>
               <DataTable.Container>
-                <div class="flex w-full items-end justify-between">
+                <div class="flex w-full flex-wrap items-end justify-between gap-2">
                   <DataTable.Titles>
                     <DataTable.Title>SSH Public Keys</DataTable.Title>
                     <DataTable.SubTitle>
@@ -141,7 +143,6 @@ export default () => {
                     <AddNewSSHKeyButton />
                   </Show>
                 </div>
-                <StaleNotice stale={keys.stale()} onRetry={revalidateUserKeys} />
                 <Show
                   when={keys().length > 0}
                   fallback={
@@ -166,7 +167,7 @@ export default () => {
         </WithNav.Body>
       </WithNav.Container>
       <AddNewKeyModal.Container>
-        <Form of={form} onSubmit={handleSubmit}>
+        <Form of={form} onSubmit={handleSubmit} class="flex min-h-0 flex-col">
           <AddNewKeyModal.Header>Add New SSH Key</AddNewKeyModal.Header>
           <AddNewKeyModal.Body>
             <div class="flex w-full flex-col gap-2">

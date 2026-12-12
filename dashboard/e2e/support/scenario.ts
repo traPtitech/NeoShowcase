@@ -129,7 +129,11 @@ export class Scenario {
 /** Every page of the dashboard, with something that is only there once its data has loaded. */
 export const givenEveryPage = async (given: Scenario, outside: Outside): Promise<{ url: string; shows: string }[]> => {
   // long names are what breaks layouts
-  const { app, repo, build } = await given.runningApp('an-application-with-quite-a-long-name-for-a-narrow-screen', {
+  const longName = 'an-application-with-quite-a-long-name-AndWithoutAPlaceToBreakItSomewhereOnceItGoesOn'
+  const longRepo = await given.repository(`${longName}-repo`)
+  await given.push(longRepo, `feat: initial release ${'of_a_long_awaited_feature_'.repeat(8)}`)
+  const { app, repo, build } = await given.runningApp(longName, {
+    repo: longRepo,
     websites: [
       { fqdn: 'a-long-subdomain-for-a-narrow-screen.ns.example.com', pathPrefix: '/', https: true, httpPort: 80 },
     ],

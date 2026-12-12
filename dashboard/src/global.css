@@ -1,3 +1,18 @@
+@font-face {
+  font-family: Lato;
+  src: url("@fontsource/lato/files/lato-latin-400-normal.woff2") format("woff2");
+  font-display: optional; /* preloaded in index.html; if it is late nevertheless, texts do not change under the reader */
+}
+/* As wide and as high as Lato, so that nothing moves when Lato is there */
+@font-face {
+  font-family: "Lato Fallback";
+  src: local("Arial");
+  ascent-override: 101.03%;
+  descent-override: 21.8%;
+  line-gap-override: 0%;
+  size-adjust: 97.69%;
+}
+
 *,
 ::before,
 ::after {
@@ -6,8 +21,9 @@
 }
 
 body {
-  font-family: Lato, sans-serif;
+  font-family: Lato, "Lato Fallback", sans-serif;
   background-color: #ffffff; /* ui-primary */
+  overflow-wrap: break-word; /* names, URLs and commit messages may have no place to break */
 }
 
 #root {
@@ -56,4 +72,11 @@ svg {
 }
 *::-webkit-scrollbar-track {
   background-color: #f0f2f5; /* ui-secondary */
+}
+
+.scrollbar-hidden {
+  scrollbar-width: none;
+}
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
 }

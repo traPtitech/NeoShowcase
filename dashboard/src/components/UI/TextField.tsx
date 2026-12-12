@@ -2,8 +2,8 @@ import { TextField as KTextField } from '@kobalte/core/text-field'
 import type { JSX } from '@solidjs/web'
 import { type Component, omit, Show } from 'solid-js'
 import { styled } from '/@/components/styled-components'
-import { writeToClipboard } from '/@/libs/clipboard'
 import { RequiredMark, TitleContainer } from '../templates/FormItem'
+import { CopyButton } from './CopyButton'
 import { ToolTip, type TooltipProps } from './ToolTip'
 import { TooltipInfoIcon } from './TooltipInfoIcon'
 
@@ -54,12 +54,6 @@ export const TextField: Component<Props> = (props) => {
     'multiline',
   )
 
-  const handleCopy = () => {
-    if (props.value) {
-      writeToClipboard(props.value.toString())
-    }
-  }
-
   return (
     <KTextField
       class="flex w-full flex-col gap-2"
@@ -72,7 +66,7 @@ export const TextField: Component<Props> = (props) => {
     >
       <Show when={props.label}>
         <TitleContainer>
-          <KTextField.Label class="text-bold text-text-black whitespace-nowrap">{props.label}</KTextField.Label>
+          <KTextField.Label class="text-bold text-text-black">{props.label}</KTextField.Label>
           <Show when={props.required}>
             <RequiredMark>*</RequiredMark>
           </Show>
@@ -89,7 +83,7 @@ export const TextField: Component<Props> = (props) => {
               <div class="relative flex w-full gap-0.25">
                 <div
                   class={[
-                    'bg-ui-primary text-regular text-text-black outline-ui-border flex h-12 w-full gap-1 border-none px-4 outline outline-1',
+                    'motion-tint bg-ui-primary text-regular text-text-black outline-ui-border flex h-12 w-full gap-1 border-none px-4 outline outline-1',
                     'focus-within:outline-primary-main focus-within:outline-2',
                     'data-[invalid]:has-[.input]:outline-accent-error data-[invalid]:has-[.input]:outline-2',
                     { 'bg-ui-tertiary cursor-not-allowed': props.disabled },
@@ -109,14 +103,11 @@ export const TextField: Component<Props> = (props) => {
                 </div>
                 <Show when={props.copyable}>
                   <div class="focus-within:outline-primary-main w-12 shrink-0 rounded-r-lg focus-within:outline focus-within:outline-2">
-                    <button
-                      class="bg-black-alpha-100 text-text-black outline-ui-border hover:bg-black-alpha-200 active:bg-black-alpha-300 inline-grid h-full w-full cursor-pointer place-content-center rounded-r-lg border-none leading-4 outline outline-1"
-                      onClick={handleCopy}
-                      aria-label="コピー"
-                      type="button"
-                    >
-                      <div class="i-material-symbols:content-copy-outline shrink-0 text-2xl/6" />
-                    </button>
+                    <CopyButton
+                      value={props.value ?? ''}
+                      class="bg-black-alpha-100 text-text-black outline-ui-border hover:bg-black-alpha-200 active:bg-black-alpha-300 h-full w-full cursor-pointer place-content-center rounded-r-lg border-none leading-4 outline outline-1"
+                      iconClass="text-2xl/6"
+                    />
                   </div>
                 </Show>
               </div>
@@ -126,7 +117,7 @@ export const TextField: Component<Props> = (props) => {
       >
         <KTextField.TextArea
           class={[
-            'bg-ui-primary text-regular text-text-black outline-ui-border h-full w-full resize-none rounded-lg border-none px-4 py-2.5 break-all outline outline-1',
+            'motion-tint bg-ui-primary text-regular text-text-black outline-ui-border h-full w-full resize-none rounded-lg border-none px-4 py-2.5 break-all outline outline-1',
             'placeholder-text-disabled',
             'data-[disabled]:bg-ui-tertiary data-[disabled]:cursor-not-allowed',
             'data-[invalid]:outline-accent-error data-[invalid]:outline-2',
@@ -135,7 +126,9 @@ export const TextField: Component<Props> = (props) => {
           autoResize
         />
       </Show>
-      <KTextField.ErrorMessage class="text-accent-error text-regular w-full">{props.error}</KTextField.ErrorMessage>
+      <KTextField.ErrorMessage class="motion-reveal text-accent-error text-regular w-full">
+        {props.error}
+      </KTextField.ErrorMessage>
     </KTextField>
   )
 }

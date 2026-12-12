@@ -9,6 +9,7 @@ import {
   type SimpleCommit,
 } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
+import { CommitLinesSkeleton } from '/@/components/templates/Skeletons'
 import { Button } from '/@/components/UI/Button'
 import { ToolTip } from '/@/components/UI/ToolTip'
 import { client } from '/@/libs/api'
@@ -124,7 +125,9 @@ const BuildStatusTable: Component<{
         <List.RowContent>
           <List.RowTitle>Source Commit</List.RowTitle>
           <List.RowData>
-            <OptionalBoundary fallback={shortSha(props.build.commit)}>{commitDisplay()}</OptionalBoundary>
+            <OptionalBoundary fallback={shortSha(props.build.commit)} skeleton={<CommitLinesSkeleton />}>
+              {commitDisplay()}
+            </OptionalBoundary>
           </List.RowData>
         </List.RowContent>
       </List.Row>

@@ -8,7 +8,7 @@ import { TooltipInfoIcon } from '../UI/TooltipInfoIcon'
 import { RequiredMark, TitleContainer } from './FormItem'
 
 const itemStyleBase = [
-  'cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border-none bg-inherit text-bold text-text-black',
+  'cursor-pointer items-center gap-2 rounded-lg border-none bg-inherit text-bold text-text-black',
   'hover:bg-transparency-primary-hover data-[highlighted]:bg-transparency-primary-hover',
   'data-[disabled]:!bg-text-disabled data-[disabled]:!text-text-black data-[disabled]:cursor-not-allowed',
 ]
@@ -22,7 +22,7 @@ const singleItemStyle = [
 const multiItemStyle = [itemStyleBase, 'p-2']
 
 const triggerStyle = [
-  'grid h-12 w-full max-w-72 cursor-pointer grid-cols-[1fr_24px] content-center items-center gap-1 rounded-lg border-none bg-ui-primary px-4 py-2.5 text-text-black outline outline-1 outline-ui-border',
+  'motion-tint grid h-12 w-full max-w-72 cursor-pointer grid-cols-[minmax(0,1fr)_24px] content-center items-center gap-1 rounded-lg border-none bg-ui-primary px-4 py-2.5 text-text-black outline outline-1 outline-ui-border',
   'focus-visible:outline-2 focus-visible:outline-primary-main',
   'data-[expanded]:outline-2 data-[expanded]:outline-primary-main',
   'data-[disabled]:!bg-ui-tertiary data-[disabled]:!text-text-disabled data-[disabled]:cursor-not-allowed',
@@ -31,15 +31,15 @@ const triggerStyle = [
 const valueStyle = ['w-full truncate text-left text-regular', 'data-[placeholder-shown]:text-text-disabled']
 
 const iconStyle = 'size-6 shrink-0'
+const expandIconStyle = [iconStyle, 'transition-transform duration-200 data-[expanded]:rotate-180']
 
-const contentStyleBase =
-  'animate-duration-200 animate-ease-out animate-name-wipe-hide-up rounded-md bg-ui-primary shadow-default data-[expanded]:animate-name-wipe-show-down'
-const selectContentStyle = [contentStyleBase, 'origin-[--kb-select-content-transform-origin]']
+const contentStyleBase = 'motion-pop rounded-md bg-ui-primary shadow-default'
+const selectContentStyle = [contentStyleBase, 'max-w-[calc(100vw-16px)] origin-[--kb-select-content-transform-origin]']
 const comboBoxContentStyle = [contentStyleBase, 'max-w-72 origin-[--kb-combobox-content-transform-origin]']
 
 const listBoxStyle = 'max-h-100 overflow-y-auto p-1.5'
 
-const errorStyle = 'w-full text-accent-error text-regular'
+const errorStyle = 'motion-reveal w-full text-accent-error text-regular'
 
 export type SelectOption<T extends string | number> = {
   label: string
@@ -84,7 +84,7 @@ const FieldTitle = (props: {
 }): JSX.Element => (
   <Show when={props.label}>
     <TitleContainer>
-      <props.Label class="text-bold text-text-black whitespace-nowrap">{props.label}</props.Label>
+      <props.Label class="text-bold text-text-black">{props.label}</props.Label>
       <Show when={props.required}>
         <RequiredMark>*</RequiredMark>
       </Show>
@@ -128,7 +128,7 @@ export const SingleSelect = <T extends string | number>(props: SingleSelectProps
       <ToolTip {...props.tooltip} class="w-full">
         <KSelect.Trigger class={triggerStyle}>
           <KSelect.Value<SelectOption<T>> class={valueStyle}>{(state) => state.selectedOption()?.label}</KSelect.Value>
-          <KSelect.Icon class={iconStyle}>
+          <KSelect.Icon class={expandIconStyle}>
             <ExpandIcon />
           </KSelect.Icon>
         </KSelect.Trigger>
@@ -181,7 +181,7 @@ export const MultiSelect = <T extends string | number>(props: MultiSelectProps<T
               .join(', ')
           }
         </KSelect.Value>
-        <KSelect.Icon class={iconStyle}>
+        <KSelect.Icon class={expandIconStyle}>
           <ExpandIcon />
         </KSelect.Icon>
       </KSelect.Trigger>
@@ -227,7 +227,7 @@ export const ComboBox = <T extends string | number>(props: ComboBoxProps<T>): JS
         <KComboBox.Control class="relative flex w-full max-w-72 gap-0.25">
           <KComboBox.Input
             class={[
-              'bg-ui-primary text-regular text-text-black outline-ui-border flex h-12 w-full gap-1 rounded-lg border-none px-4 pr-11 outline outline-1',
+              'motion-tint bg-ui-primary text-regular text-text-black outline-ui-border flex h-12 w-full gap-1 rounded-lg border-none px-4 pr-11 outline outline-1',
               'placeholder:text-text-disabled',
               'focus-visible:outline-primary-main focus-visible:outline-2',
               'data-[disabled]:bg-ui-tertiary data-[disabled]:cursor-not-allowed',
@@ -236,7 +236,7 @@ export const ComboBox = <T extends string | number>(props: ComboBoxProps<T>): JS
             placeholder={props.placeholder}
           />
           <KComboBox.Trigger class="text-text-disabled absolute right-0 flex h-full w-11 cursor-pointer items-center justify-start border-none bg-inherit pl-1">
-            <KComboBox.Icon class={iconStyle}>
+            <KComboBox.Icon class={expandIconStyle}>
               <ExpandIcon />
             </KComboBox.Icon>
           </KComboBox.Trigger>

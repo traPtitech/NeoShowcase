@@ -1,6 +1,7 @@
 import { Field, FieldArray, getInput, insert, remove } from '@formisch/solid/v2'
 import { type Component, createEffect, For } from 'solid-js'
 import { TextField } from '/@/components/UI/TextField'
+import { animateList } from '/@/libs/motion/list'
 import { type EnvVarFormStore, emptyEnvVar } from '../../../schema/envVarSchema'
 
 type Props = {
@@ -27,7 +28,10 @@ const EnvVarConfigField: Component<Props> = (props) => {
   )
 
   return (
-    <div class="gap-col-6 gap-row-2 text-bold text-text-black grid w-full grid-cols-2">
+    <div
+      ref={animateList({ resize: true })}
+      class="gap-col-6 max-md:gap-col-2 gap-row-2 text-bold text-text-black grid w-full grid-cols-2"
+    >
       <div>Key</div>
       <div>Value</div>
       <FieldArray of={props.form} path={['variables']}>

@@ -1,7 +1,6 @@
 import path from "node:path";
 import { visualizer } from "rollup-plugin-visualizer";
 import UnoCSS from "unocss/vite";
-import Unfonts from "unplugin-fonts/vite";
 import { defineConfig, type PluginOption } from "vite";
 import viteCompression from "vite-plugin-compression";
 import solid from "@solidjs/vite-plugin";
@@ -10,11 +9,6 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     UnoCSS(),
     solid(),
-    Unfonts({
-      google: {
-        families: ["Lato"],
-      },
-    }),
     viteCompression({ algorithm: "gzip" }),
     viteCompression({ algorithm: "brotliCompress" }),
   ],

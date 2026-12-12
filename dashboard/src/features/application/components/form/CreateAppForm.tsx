@@ -1,8 +1,10 @@
 import { createForm, Form, handleSubmit, setInput, validate } from '@formisch/solid/v2'
 import { useNavigate, useSearchParams } from '@solidjs/router'
-import { type Component, createEffect, createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
+import { type Component, createEffect, createSignal, For, Match, Show, Switch } from 'solid-js'
 import { Progress } from '/@/components/UI/StepProgress'
+import { createAppSteps as steps } from '/@/features/application/steps'
 import { client, getRepository, handleAPIError } from '/@/libs/api'
+import { createLiveQuery } from '/@/libs/liveQuery'
 import { toast } from '/@/libs/toast'
 import {
   createOrUpdateApplicationSchema,
@@ -13,12 +15,6 @@ import { envVarSchema, envVarsMessageToSchema } from '../../schema/envVarSchema'
 import GeneralStep from './GeneralStep'
 import RepositoryStep from './RepositoryStep'
 import WebsiteStep from './WebsiteStep'
-
-const steps = [
-  { id: 'repository', title: '1. Repository', description: 'リポジトリの選択' },
-  { id: 'general', title: '2. Build Settings', description: 'ビルド設定' },
-  { id: 'website', title: '3. URLs', description: 'アクセスURLの設定' },
-] as const
 
 type StepId = (typeof steps)[number]['id']
 
@@ -34,7 +30,7 @@ const CreateAppForm: Component = () => {
 
   // 選択中のリポジトリは URL (?repositoryID=) が唯一の情報源。ステップもここから導出する
   const repositoryId = () => (typeof searchParams.repositoryID === 'string' ? searchParams.repositoryID : '')
-  const repo = createMemo(() => (repositoryId() !== '' ? getRepository(repositoryId()) : undefined))
+  const repo = createLiveQuery(repositoryId, async (id) => (id !== '' ? getRepository(id) : undefined))
   const [urlStepReached, setUrlStepReached] = createSignal(false)
   const currentStep = (): StepId => (repositoryId() === '' ? 'repository' : urlStepReached() ? 'website' : 'general')
 

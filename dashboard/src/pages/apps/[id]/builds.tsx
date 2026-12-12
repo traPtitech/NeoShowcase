@@ -1,16 +1,14 @@
-import { createMemo, onSettled, Show } from 'solid-js'
+import { createMemo, Show } from 'solid-js'
 import { DataTable } from '/@/components/layouts/DataTable'
 import { MainViewContainer } from '/@/components/layouts/MainView'
 import { BuildList, List } from '/@/components/templates/List'
 import { useApplicationData } from '/@/features/application/data'
+import { keepFresh } from '/@/libs/recovery'
 
 export default () => {
   const { app, builds, commits, refetch } = useApplicationData()
 
-  onSettled(() => {
-    const timer = setInterval(refetch, 10000)
-    return () => clearInterval(timer)
-  })
+  keepFresh(refetch, { every: 10000 })
 
   const rows = createMemo(() => builds().map((build) => ({ build })))
 

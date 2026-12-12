@@ -1,9 +1,12 @@
-import { type Component, Errored, Loading, type ParentComponent, Show } from 'solid-js'
+import { useLocation } from '@solidjs/router'
+import type { JSX } from '@solidjs/web'
+import { type Component, Errored, Loading, type ParentComponent, Show, untrack } from 'solid-js'
+import { isTransient } from '/@/libs/recovery'
 import { retryAll } from '/@/libs/session'
-import SectionSkeleton from '../templates/SectionSkeleton'
 import { Button } from '../UI/Button'
-import Skeleton from '../UI/Skeleton'
 import { DataTable } from './DataTable'
+import { Measured, Reserved } from './Measured'
+import { Recovering } from './PageBoundary'
 
 type ErrorViewProps = {
   title: string
@@ -58,50 +61,77 @@ const CompactErrorView: Component<ErrorViewProps> = (props) => (
 
 /**
  * SectionBoundary confines the failure of one independently fetched piece of data to the block that shows it,
- * leaving sibling blocks rendered. On failure it replaces the block with its heading, the message and a Retry
- * button, so the page keeps its shape. While the block is loading for the first time it shows `SectionSkeleton`
- * (or a header-sized one for 'compact'), with the heading already in place.
+ * leaving sibling blocks rendered. While the block is loading for the first time it shows `skeleton`, with the heading
+ * already in place.
  *
- * Retry goes through `retryAll`, so placing a boundary never involves naming the resources beneath it.
+ * If the server cannot be reached, the skeleton stays until a retry in the background brings the data
+ * (`/@/libs/recovery`). On other failures the block is replaced with its heading, the message and a Retry button. It
+ * goes through `retryAll`, so placing a boundary never involves naming the resources beneath it.
  */
 export const SectionBoundary: ParentComponent<{
   /** Name of the data this boundary reads. The 'section' variant renders it as the section heading. */
   title: string
+  /** As high as the block, so that nothing moves when it is there. */
+  skeleton: JSX.Element
   /**
    * How the boundary presents itself. 'section' (the default) owns a heading and a full-width body.
    * 'compact' fits a slot the size of a single control, such as the header, and moves the detail into a tooltip.
    */
   variant?: 'section' | 'compact'
   /**
-   * 'section' only: the children render their own heading (e.g. one with actions that depend on the data), so
-   * the boundary adds none while healthy. The failure view still shows `title`.
+   * 'section' only: the children (and the skeleton) render their own heading (e.g. one with actions that depend on the
+   * data), so the boundary adds none while healthy. The failure view still shows `title`.
    */
   bare?: boolean
-}> = (props) => (
-  <Errored
-    fallback={(err, reset) => {
-      console.error(`[section: ${props.title}]`, err())
-      const onRetry = async () => {
-        await retryAll()
-        reset()
-      }
-      return props.variant === 'compact' ? (
-        <CompactErrorView title={props.title} error={err()} onRetry={onRetry} />
-      ) : (
-        <SectionErrorView title={props.title} error={err()} onRetry={onRetry} />
-      )
-    }}
-  >
-    {props.variant === 'compact' ? (
-      // The header slot is sized by its content, so the placeholder cannot take a percentage width.
-      <Loading fallback={<Skeleton width={120} height={32} />}>{props.children}</Loading>
-    ) : props.bare ? (
-      <Loading fallback={<SectionSkeleton />}>{props.children}</Loading>
-    ) : (
+}> = (props) => {
+  const location = useLocation()
+  const skeleton = () => (
+    <Show when={props.variant !== 'compact'} fallback={props.skeleton}>
+      <Reserved path={location.pathname} name={props.title}>
+        {props.skeleton}
+      </Reserved>
+    </Show>
+  )
+  const Frame: ParentComponent = (frame) => (
+    <Show when={props.variant !== 'compact' && !props.bare} fallback={frame.children}>
       <DataTable.Container>
         <DataTable.Title>{props.title}</DataTable.Title>
-        <Loading fallback={<SectionSkeleton />}>{props.children}</Loading>
+        {frame.children}
       </DataTable.Container>
-    )}
-  </Errored>
-)
+    </Show>
+  )
+  const Failed: Component<{ error: unknown; reset: () => void }> = (failed) => {
+    untrack(() => console.error(`[section: ${props.title}]`, failed.error))
+    const onRetry = async () => {
+      await retryAll()
+      failed.reset()
+    }
+    return props.variant === 'compact' ? (
+      <CompactErrorView title={props.title} error={failed.error} onRetry={onRetry} />
+    ) : (
+      <SectionErrorView title={props.title} error={failed.error} onRetry={onRetry} />
+    )
+  }
+
+  return (
+    <Errored
+      fallback={(err, reset) => (
+        <Show when={isTransient(err())} fallback={<Failed error={err()} reset={reset} />}>
+          <Recovering error={err()} reset={reset}>
+            <Frame>{skeleton()}</Frame>
+          </Recovering>
+        </Show>
+      )}
+    >
+      <Frame>
+        <Loading fallback={skeleton()}>
+          <Show when={props.variant !== 'compact'} fallback={props.children}>
+            <Measured path={location.pathname} name={props.title}>
+              {props.children}
+            </Measured>
+          </Show>
+        </Loading>
+      </Frame>
+    </Errored>
+  )
+}

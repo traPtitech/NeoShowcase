@@ -1,3 +1,4 @@
+import { overflowing } from './support/overflow'
 import { givenEveryPage } from './support/scenario'
 import { expect, test } from './support/test'
 
@@ -12,7 +13,11 @@ for (const user of ['alice', 'bob', 'admin']) {
   test.describe(`as ${role}`, () => {
     test.use({ user })
 
-    test('every page can be opened by its URL, and has a title', async ({ page, given, outside }) => {
+    test('every page can be opened by its URL, has a title, and keeps everything in its place', async ({
+      page,
+      given,
+      outside,
+    }) => {
       test.slow()
       const pages = await givenEveryPage(given, outside)
       // not among "My Apps" for the others
@@ -23,6 +28,7 @@ for (const user of ['alice', 'bob', 'admin']) {
           await expect(page.locator('#root').getByText(shows).filter({ visible: true }).first()).toBeVisible()
           await expect(page).toHaveTitle(/NeoShowcase/)
           await expect(page.getByText(/An error has occurred|Failed to load/)).toHaveCount(0)
+          await expect.soft.poll(() => overflowing(page), { message: url }).toEqual([])
         })
       }
     })
@@ -32,14 +38,14 @@ for (const user of ['alice', 'bob', 'admin']) {
 test('the header shows where one is', async ({ page }) => {
   const entry = (name: string) => page.getByRole('link', { name }).getByRole('button')
   await page.goto('/apps')
-  const highlighted = await entry('Apps').evaluate((e) => getComputedStyle(e).backgroundColor)
-  await expect(entry('Queue')).not.toHaveCSS('background-color', highlighted)
+  const highlighted = await entry('Apps').evaluate((e) => getComputedStyle(e).color)
+  await expect(entry('Queue')).not.toHaveCSS('color', highlighted)
 
   await entry('Queue').click()
   await page.mouse.move(0, 500) // hovering has a color of its own
-  await expect(entry('Queue')).toHaveCSS('background-color', highlighted)
-  await expect(entry('Apps')).not.toHaveCSS('background-color', highlighted)
+  await expect(entry('Queue')).toHaveCSS('color', highlighted)
+  await expect(entry('Apps')).not.toHaveCSS('color', highlighted)
 
   await page.goBack()
-  await expect(entry('Apps')).toHaveCSS('background-color', highlighted)
+  await expect(entry('Apps')).toHaveCSS('color', highlighted)
 })

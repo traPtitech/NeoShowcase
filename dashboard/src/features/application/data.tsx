@@ -8,10 +8,12 @@ import {
   getRepository,
   getRepositoryCommits,
   isOwner,
+  known,
   revalidateApplication,
   revalidateBuilds,
 } from '/@/libs/api'
 import { createDeferredFetch, createLiveQuery } from '/@/libs/liveQuery'
+import { keepFresh } from '/@/libs/recovery'
 import { me } from '/@/libs/session'
 
 /** Data shared by every page under `/apps/:id`. All accessors are async: read them under `<Loading>`. */
@@ -24,8 +26,6 @@ export type ApplicationData = {
   hasPermission: Accessor<boolean>
   /** Re-fetch the application and its builds (quiet: content stays on screen). Settles when they are back. */
   refetch: () => Promise<void>
-  /** Whether the last refetch failed, i.e. the data on screen may be out of date. */
-  stale: Accessor<boolean>
 }
 
 const byQueuedAtDesc = (a: Build, b: Build) =>
@@ -35,9 +35,13 @@ const ApplicationContext = createContext<ApplicationData>()
 
 export const ApplicationDataProvider: ParentComponent<{ id: string }> = (props) => {
   const id = () => props.id
-  const app = createLiveQuery(id, getApplication)
-  const repo = createLiveQuery(() => app().repositoryId, getRepository)
-  const builds = createLiveQuery(id, (id) => getBuilds(id).then((builds) => builds.toSorted(byQueuedAtDesc)))
+  const app = createLiveQuery(id, getApplication, known.applications)
+  const repo = createLiveQuery(() => app().repositoryId, getRepository, known.repositories)
+  const builds = createLiveQuery(
+    id,
+    (id) => getBuilds(id).then((builds) => builds.toSorted(byQueuedAtDesc)),
+    known.builds,
+  )
   const commits = createDeferredFetch(() => getRepositoryCommits([app().commit, ...builds().map((b) => b.commit)]))
   const hasPermission = createMemo(() => isOwner(me(), app()))
   const refetch = async () => {
@@ -47,9 +51,9 @@ export const ApplicationDataProvider: ParentComponent<{ id: string }> = (props) 
     // The queries share these requests with the readers on screen. A failure is theirs to report.
     await Promise.allSettled([getApplication(id), getBuilds(id)])
   }
-  const stale = () => app.stale() || builds.stale()
+  keepFresh(refetch)
   return (
-    <ApplicationContext value={{ app, repo, builds, commits, hasPermission, refetch, stale }}>
+    <ApplicationContext value={{ app, repo, builds, commits, hasPermission, refetch }}>
       {props.children}
     </ApplicationContext>
   )

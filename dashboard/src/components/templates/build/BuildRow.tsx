@@ -43,14 +43,14 @@ export const BuildRow: Component<Props> = (props) => {
 
   return (
     <a href={`/apps/${props.build.applicationId}/builds/${props.build.id}`}>
-      <div class="bg-ui-primary hover:bg-color-overlay-ui-primary-to-black-alpha-50 w-full cursor-pointer p-4 pl-5">
+      <div class="motion-tint bg-ui-primary hover:bg-color-overlay-ui-primary-to-black-alpha-50 w-full cursor-pointer p-4 pl-5">
         <div class="flex w-full items-center gap-2">
           <BuildStatusIcon state={props.build.status} />
           <div class="h4-regular text-text-black w-auto truncate">
             <OptionalBoundary fallback={hash()}>{commitHeadline()}</OptionalBoundary>
           </div>
           <Show when={props.isCurrent}>
-            <ToolTip content="このビルドがデプロイされています">
+            <ToolTip content="このビルドがデプロイされています" class="shrink-0">
               <Badge variant="success">Current</Badge>
             </ToolTip>
           </Show>
@@ -60,8 +60,8 @@ export const BuildRow: Component<Props> = (props) => {
               const date = timestampDate(queuedAt)
               const diff = diffHuman(date)
               return (
-                <ToolTip content={date.toLocaleString()}>
-                  <div class="caption-regular text-text-grey shrink-0">{diff()}</div>
+                <ToolTip content={date.toLocaleString()} class="shrink-0">
+                  <div class="caption-regular text-text-grey whitespace-nowrap">{diff()}</div>
                 </ToolTip>
               )
             }}
@@ -71,15 +71,16 @@ export const BuildRow: Component<Props> = (props) => {
           <div class="w-fit truncate">
             <OptionalBoundary fallback={shortSha(props.build.commit)}>{commitDetails()}</OptionalBoundary>
           </div>
-          <div class="grow-1" />
-          <Show when={props.app} keyed>
-            {(app) => (
-              <div class="ml-auto flex w-fit items-center truncate text-right">
-                <div class="i-material-symbols:deployed-code-outline shrink-0 text-xl/5" />
-                {app.name}
-              </div>
-            )}
-          </Show>
+          <OptionalBoundary>
+            <Show when={props.app} keyed>
+              {(app) => (
+                <div class="ml-auto flex max-w-1/2 shrink-0 items-center">
+                  <div class="i-material-symbols:deployed-code-outline shrink-0 text-xl/5" />
+                  <div class="truncate">{app.name}</div>
+                </div>
+              )}
+            </Show>
+          </OptionalBoundary>
         </div>
       </div>
     </a>

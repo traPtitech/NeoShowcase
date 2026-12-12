@@ -47,6 +47,10 @@ const mount = async (url: string, setup?: (backend: Ctx['backend']) => void): Pr
 const kobalteReadOnConstruct =
   /^\[STRICT_READ_UNTRACKED\].*(in <(K[A-Z][\w.]*|Tooltip|TextFieldInputBase|ComboboxBase)>|at node_modules\/.*@kobalte)/s
 
+// Polled data is mostly what it was, and Kobalte's toaster copies a toast that it dismisses.
+const notOurs =
+  /^\[UNSTABLE_MEMO_OUTPUT\].*"createDeferredFetch\.read"|^\[IMMUTABLE_UPDATE_IN_STORE\].*"store\.toasts\.\d+"/
+
 // Attribution also gives advice: on timing, which says nothing here (the backend answers at once, modules are compiled
 // on demand), on effects that write what they read (Formisch, Kobalte, the trailing empty row of the environment
 // variables), and on `pending` of a mutation going back to false.
@@ -109,7 +113,7 @@ export const scenario = async (
     const findings = artifact.diagnostics
       .filter(isFinding)
       .map(formatEvent)
-      .filter((text) => !kobalteReadOnConstruct.test(text))
+      .filter((text) => !kobalteReadOnConstruct.test(text) && !notOurs.test(text))
     expect(findings).toEqual([])
   } finally {
     for (const s of spies) s.mockRestore()

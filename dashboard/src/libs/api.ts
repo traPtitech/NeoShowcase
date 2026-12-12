@@ -4,16 +4,19 @@ import { query, revalidate } from '@solidjs/router'
 import {
   APIService,
   type Application,
+  type Build,
   GetApplicationsRequest_Scope,
   type Repository,
   type SimpleCommit,
 } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { watchSlowRequests } from '/@/libs/recovery'
 import { toast } from '/@/libs/toast'
 import { unique } from '/@/libs/unique'
 
 const transport = createConnectTransport({
   baseUrl: '',
   useHttpGet: true,
+  interceptors: [watchSlowRequests],
 })
 export const client = createClient(APIService, transport)
 
@@ -36,9 +39,10 @@ export const revalidateRepository = (id: string) => revalidate(getRepository.key
 
 export const getRepositoryApps = query(
   (id: string) =>
-    client
-      .getApplications({ scope: GetApplicationsRequest_Scope.REPOSITORY, repositoryId: id })
-      .then((r) => r.applications),
+    client.getApplications({ scope: GetApplicationsRequest_Scope.REPOSITORY, repositoryId: id }).then((r) => {
+      learn({ apps: r.applications })
+      return r.applications
+    }),
   'repository-apps',
 )
 export const revalidateRepositoryApps = (id: string) => revalidate(getRepositoryApps.keyFor(id))
@@ -65,6 +69,22 @@ export const getRepositoryRefs = query(
   (repositoryId: string) => client.getRepositoryRefs({ repositoryId }).then((r) => r.refs),
   'repository-refs',
 )
+
+// --- What was seen before, to show at once when it is visited (again)
+
+export const known = {
+  applications: new Map<string, Application>(),
+  repositories: new Map<string, Repository>(),
+  repositoryApps: new Map<string, Application[]>(),
+  builds: new Map<string, Build[]>(),
+  build: new Map<string, Build>(),
+}
+
+/** Adds what a list has told. The API gives the same of a resource in a list and by itself. */
+export const learn = ({ apps = [], repos = [] }: { apps?: Application[]; repos?: Repository[] }) => {
+  for (const app of apps) known.applications.set(app.id, app)
+  for (const repo of repos) known.repositories.set(repo.id, repo)
+}
 
 // --- Commits
 // Commit metadata is immutable, so it is cached forever (including negative results)

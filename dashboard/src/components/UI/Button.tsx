@@ -36,7 +36,7 @@ export const Button: ParentComponent<Props> = (props) => {
     <ToolTip {...props.tooltip} class={props.full ? 'w-full' : props.tooltip?.class}>
       <button
         class={[
-          'flex w-auto cursor-pointer items-center gap-1 rounded-lg',
+          'motion-press relative flex w-auto cursor-pointer items-center gap-1 rounded-lg',
           'disabled:!bg-text-disabled disabled:!text-text-black disabled:cursor-not-allowed disabled:!border-none',
           'data-[loading=true]:!bg-text-disabled data-[loading=true]:!text-text-black data-[loading=true]:cursor-wait data-[loading=true]:!border-none',
           // size
@@ -106,6 +106,11 @@ export const Button: ParentComponent<Props> = (props) => {
         </div>
         <Show when={props.rightIcon}>
           <div class={['leading-4', { small: 'size-5', medium: 'size-6' }[props.size]]}>{props.rightIcon}</div>
+        </Show>
+        <Show when={props.loading}>
+          <div class="motion-spinner absolute inset-0 grid place-items-center">
+            <div class="i-material-symbols:progress-activity animate-spin text-xl/5" />
+          </div>
         </Show>
       </button>
     </ToolTip>

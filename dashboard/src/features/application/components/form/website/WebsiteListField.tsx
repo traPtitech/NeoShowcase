@@ -3,6 +3,7 @@ import { type Component, For, Show } from 'solid-js'
 import { styled } from '/@/components/styled-components'
 import { List } from '/@/components/templates/List'
 import { Button } from '/@/components/UI/Button'
+import { animateList } from '/@/libs/motion/list'
 import { systemInfo } from '/@/libs/session'
 import type { ApplicationFormStore } from '../../../schema/applicationSchema'
 import { getInitialValueOfCreateWebsiteForm } from '../../../schema/websiteSchema'
@@ -34,7 +35,7 @@ const WebsiteListField: Component<Props> = (props) => {
   return (
     <FieldArray of={props.form} path={['form', 'websites']}>
       {(fieldArray) => (
-        <>
+        <div class="w-full" ref={animateList({ resize: true })}>
           <For
             each={fieldArray.items}
             fallback={
@@ -81,7 +82,7 @@ const WebsiteListField: Component<Props> = (props) => {
               </div>
             </FieldRow>
           </Show>
-        </>
+        </div>
       )}
     </FieldArray>
   )

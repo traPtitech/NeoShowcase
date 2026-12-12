@@ -1,18 +1,23 @@
 import { Title } from '@solidjs/meta'
-import { type Component, createMemo, isPending, Loading, Show } from 'solid-js'
-import { Virtualizer } from 'virtua/solid'
-import { GetApplicationsRequest_Scope, GetRepositoriesRequest_Scope } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { type Component, createMemo, Loading, Show } from 'solid-js'
+import {
+  type Application,
+  GetApplicationsRequest_Scope,
+  GetRepositoriesRequest_Scope,
+  type Repository,
+} from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import PendingContainer from '/@/components/layouts/PendingContainer'
 import { WithNav } from '/@/components/layouts/WithNav'
 import { styled } from '/@/components/styled-components'
-import { AppsNav } from '/@/components/templates/AppsNav'
+import { AddNewAppButton, AppsNav } from '/@/components/templates/AppsNav'
 import AppsFilter from '/@/components/templates/app/AppsFilter'
+import { VirtualList } from '/@/components/templates/app/VirtualList'
 import { RepositoryList } from '/@/components/templates/List'
-import { Button } from '/@/components/UI/Button'
-import { TabRound } from '/@/components/UI/TabRound'
+import { AppsSkeleton } from '/@/components/templates/Skeletons'
+import { TabIndicator, TabRound } from '/@/components/UI/TabRound'
 import { TextField } from '/@/components/UI/TextField'
-import { client, getRepositoryCommits } from '/@/libs/api'
+import { client, getRepositoryCommits, learn } from '/@/libs/api'
 import {
   allOrigins,
   allStatuses,
@@ -21,19 +26,16 @@ import {
   sortItems,
 } from '/@/libs/application'
 import { createDeferredFetch } from '/@/libs/liveQuery'
+import { createKeeper, keepFresh } from '/@/libs/recovery'
 import { me } from '/@/libs/session'
 import { createSessionSignal } from '/@/libs/storage'
 
 const FilterContainer = styled('div', 'z-1 flex w-full items-center justify-center pt-10 pb-8')
 
-const Skeletons = () => (
-  <div class="flex w-full flex-col gap-4">
-    <RepositoryList apps={[undefined]} />
-    <RepositoryList apps={[undefined]} />
-    <RepositoryList apps={[undefined]} />
-    <RepositoryList apps={[undefined]} />
-  </div>
-)
+type List = { scope: GetRepositoriesRequest_Scope; repos: Repository[]; apps: Application[] }
+
+/** To show at once when one comes back to the page. */
+const lastLists = new Map<GetRepositoriesRequest_Scope, List>()
 
 export default () => {
   const [scope, setScope] = createSessionSignal('apps-scope', GetRepositoriesRequest_Scope.MINE)
@@ -51,18 +53,32 @@ export default () => {
 
   // Deferred: switching the scope takes effect at once, and the list follows when its data is there. Meanwhile the
   // search and the filters keep working on the list on screen.
-  const list = createDeferredFetch(async () => {
-    const repoScope = scope()
-    const appScope =
-      repoScope === GetRepositoriesRequest_Scope.MINE
-        ? GetApplicationsRequest_Scope.MINE
-        : GetApplicationsRequest_Scope.ALL
-    const [repos, apps] = await Promise.all([
-      client.getRepositories({ scope: repoScope }),
-      client.getApplications({ scope: appScope }),
-    ])
-    return { repos: repos.repositories, apps: apps.applications }
-  })
+  const keep = createKeeper()
+  const list = createDeferredFetch<List>(
+    (prev) => {
+      const repoScope = scope()
+      const appScope =
+        repoScope === GetRepositoriesRequest_Scope.MINE
+          ? GetApplicationsRequest_Scope.MINE
+          : GetApplicationsRequest_Scope.ALL
+      return keep(
+        Promise.all([client.getRepositories({ scope: repoScope }), client.getApplications({ scope: appScope })]).then(
+          ([{ repositories: repos }, { applications: apps }]) => {
+            learn({ repos, apps })
+            const list = { scope: repoScope, repos, apps }
+            lastLists.set(repoScope, list)
+            return list
+          },
+        ),
+        prev?.scope === repoScope ? prev : undefined,
+        () => {
+          list.refetch()
+        },
+      )
+    },
+    () => lastLists.get(scope()),
+  )
+  keepFresh(list.refetch)
   const repos = () => list().repos
   const apps = () => list().apps
   // Commits of all apps (not only the filtered ones) so that changing filters does not refetch.
@@ -86,7 +102,7 @@ export default () => {
       (r) => r.repo.name.toLowerCase().includes(q) || r.apps.some((a) => a.name.toLowerCase().includes(q)),
     )
   })
-  const scopeChanging = () => isPending(() => list())
+  const scopeChanging = () => list().scope !== scope()
 
   const ScopeTab: Component<{ scope: GetRepositoriesRequest_Scope; label: string }> = (props) => (
     <TabRound state={props.scope === scope() ? 'active' : 'default'} onClick={() => setScope(props.scope)}>
@@ -95,11 +111,9 @@ export default () => {
     </TabRound>
   )
 
-  let scrollRef!: HTMLDivElement
-
   return (
     // virtua keeps the scroll position itself when measured rows change size; browser scroll anchoring would shift it twice.
-    <div class="h-full overflow-y-auto" style={{ 'overflow-anchor': 'none' }} ref={scrollRef}>
+    <div class="h-full" style={{ 'overflow-anchor': 'none' }}>
       <WithNav.Container>
         <Title>Apps - NeoShowcase</Title>
         <WithNav.Navs>
@@ -112,15 +126,10 @@ export default () => {
                 <ScopeTab scope={GetRepositoriesRequest_Scope.ALL} label="All Apps (admin)" />
               </Show>
             </OptionalBoundary>
-            <a href="/apps/new" class="ml-auto">
-              <Button
-                variants="primary"
-                size="medium"
-                leftIcon={<div class="i-material-symbols:add shrink-0 text-2xl/6" />}
-              >
-                Add New App
-              </Button>
-            </a>
+            <TabIndicator />
+            <div class="ml-auto max-md:hidden">
+              <AddNewAppButton />
+            </div>
           </WithNav.Tabs>
         </WithNav.Navs>
         <WithNav.Body>
@@ -148,7 +157,7 @@ export default () => {
                 }
               />
             </FilterContainer>
-            <Loading fallback={<Skeletons />}>
+            <Loading fallback={<AppsSkeleton />}>
               <PendingContainer isPending={scopeChanging()}>
                 <Show
                   when={filteredRepos().length > 0}
@@ -160,9 +169,8 @@ export default () => {
                   }
                 >
                   {/* Only the repositories near the viewport are mounted: mounting every row of every app takes seconds. */}
-                  <Virtualizer
+                  <VirtualList
                     data={filteredRepos()}
-                    scrollRef={scrollRef}
                     startMargin={287} // height of the navigation and the search bar above the list
                   >
                     {(r) => (
@@ -170,7 +178,7 @@ export default () => {
                         <RepositoryList repository={r.repo} apps={r.apps} commits={commits()} />
                       </div>
                     )}
-                  </Virtualizer>
+                  </VirtualList>
                 </Show>
               </PendingContainer>
             </Loading>

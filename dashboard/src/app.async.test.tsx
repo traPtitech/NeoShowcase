@@ -1,5 +1,6 @@
 import { clone } from '@bufbuild/protobuf'
-import { describe, expect, it } from 'vitest'
+import { Code } from '@connectrpc/connect'
+import { describe, expect, it, vi } from 'vitest'
 import { ApplicationSchema, UserSchema } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import {
   button,
@@ -158,32 +159,135 @@ describe('a failed refetch keeps what is on screen', () => {
   })
 })
 
-describe('Retry brings back a page that could not be loaded', () => {
+/** The user comes back to the window. */
+const focusWindow = () => window.dispatchEvent(new Event('focus'))
+
+describe('what could not be loaded comes back by itself', () => {
+  const notice = 'データを読み込めません'
   const pages: [string, string, string][] = [
     ['/apps', 'getApplications', 'runtime-app'],
     ['/apps', 'getRepositories', 'runtime-app'],
     ['/apps/app-runtime/builds/build-ok', 'getBuild', 'Source Commit'],
+    ['/repos/repo-github', 'getRepository', 'runtime-app'],
+    ['/settings', 'getUserKeys', 'laptop'],
+    ['/settings', 'getMe', 'admin-user'],
+    ['/apps/app-runtime', 'getMe', 'Stop App'],
   ]
   for (const [url, method, text] of pages) {
     it(`${url} (${method})`, async () => {
       await scenario(
-        'retry',
+        'recovery',
         url,
         async (ctx) => {
-          await waitForText(ctx, 'backend is down')
-          // still down
-          click(ctx, buttonContaining(ctx, 'Retry'))
-          await idle(ctx, 100)
-          await waitForText(ctx, 'backend is down')
+          await settle(ctx, () => expect(ctx.backend.requestsTo(method).length).toBeGreaterThan(1))
+          expect(ctx.screen.textContent).not.toContain(notice) // not worth a word yet
           ctx.backend.recover(method)
-          click(ctx, buttonContaining(ctx, 'Retry'))
           await waitForText(ctx, text)
-          await waitForNoText(ctx, 'backend is down')
+          expect(ctx.screen.textContent).not.toContain(notice)
         },
-        { setup: (b) => b.failMethod(method), expectedErrors: ['backend is down'], expectErrorView: true },
+        { setup: (b) => b.failMethod(method) },
       )
     })
   }
+
+  it('says so if it does not, until it does', async () => {
+    await scenario(
+      'notice',
+      '/apps',
+      async (ctx) => {
+        await waitForText(ctx, notice, 'backend is down')
+        // the header works
+        expect(ctx.screen.textContent).toContain('admin-user')
+        ctx.backend.recover('getApplications')
+        click(ctx, buttonContaining(ctx, '今すぐ再試行'))
+        await waitForText(ctx, 'runtime-app')
+        await waitForNoText(ctx, notice)
+      },
+      { setup: (b) => b.failMethod('getApplications') },
+    )
+  })
+
+  it('is tried again at once when the user comes back to the window', async () => {
+    await scenario(
+      'focus',
+      '/apps',
+      async (ctx) => {
+        await waitForText(ctx, notice) // by now some seconds pass between the attempts
+        ctx.backend.recover('getApplications')
+        focusWindow()
+        await settle(ctx, () => expect(ctx.screen.textContent).toContain('runtime-app'), 500)
+      },
+      { setup: (b) => b.failMethod('getApplications') },
+    )
+  })
+
+  it('a failure that will not go away is an error', async () => {
+    await scenario(
+      'not found',
+      '/apps/app-runtime',
+      async (ctx) => {
+        await waitForText(ctx, 'An error has occurred', 'Back to Home')
+        expect(ctx.screen.textContent).not.toContain(notice)
+      },
+      {
+        setup: (b) => b.failMethod('getApplication', 'not found', undefined, Code.NotFound),
+        expectedErrors: ['[page]', '[section:'],
+        expectErrorView: true,
+      },
+    )
+  })
+
+  it('all of the backend going down takes away neither the page nor the input in it', async () => {
+    const methods = ['getApplication', 'getRepository', 'getBuilds', 'getMe', 'getSystemInfo', 'getEnvVars', 'getUsers']
+    await scenario('outage', '/apps/app-runtime/settings', async (ctx) => {
+      await settle(ctx, () => expect(field(ctx, 'Application Name').value).toBe('runtime-app'))
+      type(ctx, field(ctx, 'Application Name'), 'renamed')
+      for (const method of methods) ctx.backend.failMethod(method)
+      await poll()
+      await waitForText(ctx, '最新の情報を取得できません')
+      expect(ctx.backend.requestsTo('getMe').length).toBeGreaterThan(1)
+      expect(field(ctx, 'Application Name').value).toBe('renamed')
+      expect(ctx.screen.textContent).toContain('admin-user')
+      for (const method of methods) ctx.backend.recover(method)
+      focusWindow()
+      await waitForNoText(ctx, '最新の情報を取得できません')
+      expect(field(ctx, 'Application Name').value).toBe('renamed')
+    })
+  })
+})
+
+describe('coming back to the window', () => {
+  it('refreshes what is on screen', async () => {
+    await scenario('return', '/apps', async (ctx) => {
+      await waitForText(ctx, 'runtime-app')
+      const before = ctx.backend.requestsTo('getApplications').length
+      focusWindow()
+      await idle(ctx, 100)
+      expect(ctx.backend.requestsTo('getApplications')).toHaveLength(before) // only just loaded
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000)
+      focusWindow()
+      vi.mocked(Date.now).mockRestore()
+      await settle(ctx, () => expect(ctx.backend.requestsTo('getApplications').length).toBe(before + 1))
+      expect(ctx.screen.querySelector('.opacity-50')).toBeNull()
+    })
+  })
+})
+
+describe('a page that takes long to load', () => {
+  it('shows its skeleton in place of the last one', async () => {
+    await scenario('slow page', '/apps/app-runtime', async (ctx) => {
+      await waitForText(ctx, 'Latest Builds', 'Stop App')
+      const visible = () => [...ctx.screen.querySelectorAll('h2')].filter((h) => !h.closest('.hidden'))
+      const release = ctx.backend.holdMethod('getBuild')
+      go(ctx, '/apps/app-runtime/builds/build-ok')
+      await idle(ctx, 200)
+      expect(visible().map((h) => h.textContent)).toContain('Deployment')
+      await settle(ctx, () => expect(visible().map((h) => h.textContent)).toEqual(['Build Status']), 1500)
+      release()
+      await waitForText(ctx, 'Source Commit')
+      await settle(ctx, () => expect(ctx.screen.querySelector('.bone, .bone-text')).toBeNull())
+    })
+  })
 })
 
 describe('changes', () => {

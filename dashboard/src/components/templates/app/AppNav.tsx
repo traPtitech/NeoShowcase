@@ -11,7 +11,7 @@ export const AppNav: Component<{
   repository: Repository
 }> = (props) => {
   const edited = (
-    <div class="ml-auto flex w-fit items-center gap-1 truncate text-right">
+    <div class="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap">
       <div class="i-material-symbols:edit-outline shrink-0" />
       <Show when={props.app.updatedAt} keyed>
         {(updatedAt) => {
@@ -35,10 +35,10 @@ export const AppNav: Component<{
     >
       <div class="text-regular text-text-black mt-1 flex w-full items-center gap-2 whitespace-nowrap">
         created from
-        <a href={`/repos/${props.repository.id}`} class="overflow-hidden">
-          <div class="flex w-full items-center gap-1 overflow-x-hidden">
+        <a href={`/repos/${props.repository.id}`} class="min-w-0">
+          <div class="flex items-center gap-1">
             {originToIcon(repositoryURLToOrigin(props.repository.url), 20)}
-            <div class="w-full truncate">{props.repository.name}</div>
+            <div class="truncate">{props.repository.name}</div>
           </div>
         </a>
       </div>

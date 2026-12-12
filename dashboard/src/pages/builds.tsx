@@ -1,32 +1,62 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { Title } from '@solidjs/meta'
 import { createMemo, Loading, Show } from 'solid-js'
-import { type Build, GetApplicationsRequest_Scope } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { type Application, type Build, GetApplicationsRequest_Scope } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { MainViewContainer } from '/@/components/layouts/MainView'
 import { WithNav } from '/@/components/layouts/WithNav'
 import { BuildList, List } from '/@/components/templates/List'
 import { Nav } from '/@/components/templates/Nav'
-import SectionSkeleton from '/@/components/templates/SectionSkeleton'
-import { client, getRepositoryCommits } from '/@/libs/api'
+import { RowsSkeleton } from '/@/components/templates/Skeletons'
+import { client, getRepositoryCommits, learn } from '/@/libs/api'
 import { createDeferredFetch } from '/@/libs/liveQuery'
+import { createKeeper, keepFresh } from '/@/libs/recovery'
 
 const queuedAtMillis = (b: Build) => (b.queuedAt ? timestampDate(b.queuedAt).getTime() : 0)
 
+/** To show at once when one comes back to the page. */
+let lastApps: Application[] | undefined
+let lastBuilds: Build[] | undefined
+
 export default () => {
-  const apps = createMemo(() =>
-    client.getApplications({ scope: GetApplicationsRequest_Scope.ALL }).then((res) => res.applications),
+  const keepApps = createKeeper()
+  const apps = createDeferredFetch<Application[]>(
+    (last) =>
+      keepApps(
+        client.getApplications({ scope: GetApplicationsRequest_Scope.ALL }).then((res) => {
+          learn({ apps: res.applications })
+          lastApps = res.applications
+          return res.applications
+        }),
+        last,
+        () => {
+          apps.refetch()
+        },
+      ),
+    () => lastApps,
   )
-  const builds = createMemo(() =>
-    client
-      .getAllBuilds({ limit: 100 })
-      .then((res) => res.builds.toSorted((a, b) => queuedAtMillis(b) - queuedAtMillis(a))),
+  const keepBuilds = createKeeper()
+  const builds = createDeferredFetch<Build[]>(
+    (last) =>
+      keepBuilds(
+        client.getAllBuilds({ limit: 100 }).then((res) => {
+          lastBuilds = res.builds.toSorted((a, b) => queuedAtMillis(b) - queuedAtMillis(a))
+          return lastBuilds
+        }),
+        last,
+        () => {
+          builds.refetch()
+        },
+      ),
+    () => lastBuilds,
   )
+  keepFresh(() => {
+    apps.refetch()
+    builds.refetch()
+  })
   const commits = createDeferredFetch(() => getRepositoryCommits(builds().map((b) => b.commit)))
 
-  const rows = createMemo(() => {
-    const appMap = new Map(apps().map((a) => [a.id, a]))
-    return builds().map((build) => ({ build, app: appMap.get(build.applicationId) }))
-  })
+  const appsById = createMemo(() => new Map(apps().map((a) => [a.id, a])))
+  const rows = createMemo(() => builds().map((build) => ({ build })))
 
   return (
     <WithNav.Container>
@@ -36,7 +66,7 @@ export default () => {
       </WithNav.Navs>
       <WithNav.Body>
         <MainViewContainer background="grey">
-          <Loading fallback={<SectionSkeleton />}>
+          <Loading fallback={<RowsSkeleton count={15} />}>
             <Show
               when={rows().length > 0}
               fallback={
@@ -48,7 +78,7 @@ export default () => {
                 </List.Container>
               }
             >
-              <BuildList builds={rows()} commits={commits()} />
+              <BuildList builds={rows()} commits={commits()} appOf={(build) => appsById().get(build.applicationId)} />
             </Show>
           </Loading>
         </MainViewContainer>

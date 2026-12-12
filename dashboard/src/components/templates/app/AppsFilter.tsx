@@ -47,13 +47,7 @@ const AppsFilter: Component<{
   return (
     <FilterMenu
       filtered={filtered()}
-      contentClass="grid max-w-[--kb-popper-content-available-width] grid-cols-[repeat(3,auto)] grid-rows-[1fr_auto] gap-2 overflow-x-auto"
-      contentStyle={{
-        'grid-template-areas': `
-          "status provider sort"
-          "status noapp noapp"
-        `,
-      }}
+      contentClass="grid max-w-[--kb-popper-content-available-width] grid-cols-[repeat(3,auto)] grid-rows-[1fr_auto] gap-2 overflow-auto max-h-[--kb-popper-content-available-height] [grid-template-areas:'status_provider_sort'_'status_noapp_noapp'] max-md:grid-cols-[repeat(2,auto)] max-md:grid-rows-none max-md:[grid-template-areas:'status_provider'_'status_sort'_'noapp_noapp']"
     >
       <div class={[filterGroupStyle, 'grid-area-[status]']}>
         App Status

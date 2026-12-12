@@ -4,8 +4,10 @@ import {
   GetRepositoriesRequest_Scope,
   type Repository,
 } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { List } from '/@/components/templates/List'
 import ReposFilter from '/@/components/templates/repo/ReposFilter'
+import { RepositoryChoicesSkeleton } from '/@/components/templates/Skeletons'
 import { TextField } from '/@/components/UI/TextField'
 import { client } from '/@/libs/api'
 import { originToIcon, type RepositoryOrigin, repositoryURLToOrigin } from '/@/libs/application'
@@ -24,16 +26,14 @@ const RepositoryStep: Component<{
     for (const app of apps().applications) counts[app.repositoryId] = (counts[app.repositoryId] ?? 0) + 1
     return counts
   })
-  const repoWithApps = createMemo(() =>
-    repos()
-      .repositories.filter((r) => origin().includes(repositoryURLToOrigin(r.url)))
-      .map((repo) => ({ repo, appCount: appCounts()[repo.id] ?? 0 })),
+  const originRepos = createMemo(() =>
+    repos().repositories.filter((r) => origin().includes(repositoryURLToOrigin(r.url))),
   )
 
   const filteredRepos = createMemo(() => {
-    if (query() === '') return repoWithApps()
-    return repoWithApps().filter(
-      ({ repo: { name, htmlUrl } }) =>
+    if (query() === '') return originRepos()
+    return originRepos().filter(
+      ({ name, htmlUrl }) =>
         name.toLowerCase().includes(query().toLowerCase()) || htmlUrl.toLowerCase().includes(query().toLowerCase()),
     )
   })
@@ -52,21 +52,13 @@ const RepositoryStep: Component<{
           href="/repos/new"
           class={[
             'border-ui-border bg-ui-primary text-bold text-text-black flex h-auto w-full cursor-pointer items-center gap-2 border-b p-5',
-            'hover:bg-color-overlay-ui-primary-to-transparency-primary-hover',
+            'motion-tint hover:bg-color-overlay-ui-primary-to-transparency-primary-hover',
           ]}
         >
           <div class="i-material-symbols:add shrink-0 text-2xl/6" />
           Register Repository
         </a>
-        <Loading
-          fallback={
-            <List.Row>
-              <List.RowContent>
-                <List.RowData>Loading...</List.RowData>
-              </List.RowContent>
-            </List.Row>
-          }
-        >
+        <Loading fallback={<RepositoryChoicesSkeleton />}>
           <div class="divide-ui-border flex h-full w-full flex-col divide-y overflow-y-auto">
             <For
               each={filteredRepos()}
@@ -82,10 +74,10 @@ const RepositoryStep: Component<{
                 <button
                   class={[
                     'bg-ui-primary w-full cursor-pointer',
-                    'hover:bg-color-overlay-ui-primary-to-transparency-primary-hover',
+                    'motion-tint hover:bg-color-overlay-ui-primary-to-transparency-primary-hover',
                   ]}
                   onClick={() => {
-                    props.onSelect(repo.repo)
+                    props.onSelect(repo)
                   }}
                   type="button"
                 >
@@ -98,13 +90,13 @@ const RepositoryStep: Component<{
                     }}
                   >
                     <div class="grid-area-[icon] flex shrink-0 items-center justify-center">
-                      {originToIcon(repositoryURLToOrigin(repo.repo.url), 24)}
+                      {originToIcon(repositoryURLToOrigin(repo.url), 24)}
                     </div>
-                    <div class="grid-area-[name] h4-bold text-text-black w-full truncate">{repo.repo.name}</div>
+                    <div class="grid-area-[name] h4-bold text-text-black w-full truncate">{repo.name}</div>
                     <div class="caption-regular text-text-grey flex items-center whitespace-nowrap">
-                      {repo.appCount > 0 && `${repo.appCount} apps`}
+                      <OptionalBoundary>{appCounts()[repo.id] && `${appCounts()[repo.id]} apps`}</OptionalBoundary>
                     </div>
-                    <div class="grid-area-[url] caption-regular text-text-grey truncate">{repo.repo.htmlUrl}</div>
+                    <div class="grid-area-[url] caption-regular text-text-grey truncate">{repo.htmlUrl}</div>
                     <div class="grid-area-[button] text-bold text-text-black flex items-center justify-end gap-1">
                       Create App
                       <div class="i-material-symbols:arrow-forward shrink-0 text-2xl/6" />

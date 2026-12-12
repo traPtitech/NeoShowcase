@@ -8,7 +8,7 @@ const Body = styled('div', 'relative w-full')
 
 const TabContainer = styled(
   'div',
-  'mx-auto flex w-full max-w-[min(1000px,calc(100%-64px))] gap-2 overflow-x-auto pb-4 max-md:max-w-[min(1000px,calc(100%-32px))]',
+  'indicator-group scrollbar-hidden mx-auto flex w-full max-w-[min(1000px,calc(100%-64px))] gap-2 overflow-x-auto pb-4 max-md:max-w-[min(1000px,calc(100%-32px))]',
 )
 
 export const WithNav = {

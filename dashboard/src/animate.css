@@ -1,188 +1,277 @@
-@keyframes wipe-show-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+/*
+ * Motion. The rules behind it are in AGENTS.md ("Motion").
+ * Plain CSS rather than utilities, as these need @starting-style, anchor positioning and shared timing.
+ */
+
+:root {
+  /* ease-out-quint: moves at once, then settles. Nothing eases in (feels late) or bounces (nothing was thrown). */
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 150ms;
+  --motion-base: 250ms;
+  --motion-slow: 350ms;
+  --motion-shift: 12px;
+  --motion-press: 0.97;
+  --motion-pop: 0.95;
+}
+
+/* Fades stay, as they help to notice a change. Movement goes. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-shift: 0px;
+    --motion-press: 1;
+    --motion-pop: 1;
+    --motion-slow: 0ms;
   }
 }
-@keyframes wipe-show-right {
+
+@keyframes fade-show {
   from {
     opacity: 0;
-    transform: translateX(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
   }
 }
-@keyframes wipe-show-down {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@keyframes wipe-show-left {
-  from {
-    opacity: 0;
-    transform: translateX(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-@keyframes wipe-hide-up {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
+@keyframes fade-hide {
   to {
     opacity: 0;
-    transform: translateY(-8px);
-  }
-}
-@keyframes wipe-hide-right {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(8px);
-  }
-}
-@keyframes wipe-hide-down {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-@keyframes wipe-hide-left {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(-8px);
   }
 }
 @keyframes pop-show {
   from {
     opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
+    scale: var(--motion-pop);
   }
 }
 @keyframes pop-hide {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
   to {
     opacity: 0;
-    transform: scale(0.95);
+    scale: var(--motion-pop);
   }
 }
-@keyframes fade-show {
+@keyframes drawer-show {
   from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
+    translate: -100%;
   }
 }
-@keyframes fade-hide {
-  from {
-    opacity: 1;
-  }
+@keyframes drawer-hide {
   to {
-    opacity: 0;
-  }
-}
-@keyframes slide-show-up {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-@keyframes slide-show-right {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-@keyframes slide-show-down {
-  from {
-    transform: translateY(-100%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-@keyframes slide-show-left {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-@keyframes slide-hide-up {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(-100%);
-  }
-}
-@keyframes slide-hide-right {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-@keyframes slide-hide-down {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(100%);
-  }
-}
-@keyframes slide-hide-left {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-100%);
+    translate: -100%;
   }
 }
 @keyframes nav-progress {
   from {
-    transform: translateX(-100%);
+    transform: scaleX(0);
   }
   to {
-    transform: translateX(300%);
+    transform: scaleX(0.95);
   }
+}
+
+/* --- Controls: a highlight is there at once, and fades when the pointer leaves */
+
+.motion-tint,
+.motion-press {
+  transition-property: background-color, color, border-color, outline-color, scale;
+  transition-duration: var(--motion-base);
+  transition-timing-function: var(--motion-ease);
+}
+.motion-tint:is(:hover, :active, :focus-visible),
+.motion-press:is(:hover, :active, :focus-visible) {
+  transition-duration: 0s, 0s, 0s, 0s, var(--motion-base);
+}
+.motion-press:active:not(:disabled) {
+  scale: var(--motion-press);
+  transition-duration: 0s, 0s, 0s, 0s, 60ms;
+}
+
+/* The spinner of a loading button. Delayed: most requests are done before it would show. */
+.motion-spinner {
+  animation: fade-show var(--motion-fast) 150ms backwards;
+}
+:has(> .motion-spinner) > :not(.motion-spinner) {
+  opacity: 0;
+  transition: opacity var(--motion-fast) 150ms;
+}
+
+/* Swaps between two icons laid on top of each other, or shows and hides one */
+.motion-mark {
+  transition:
+    opacity var(--motion-fast) var(--motion-ease),
+    scale var(--motion-base) var(--motion-ease);
+}
+.motion-mark:not([data-shown]) {
+  opacity: 0;
+  scale: 0.5;
+}
+
+/* --- Something small that appears in the flow: an error message, a button */
+
+.motion-reveal {
+  transition:
+    opacity var(--motion-base) var(--motion-ease),
+    translate var(--motion-base) var(--motion-ease);
+}
+@starting-style {
+  .motion-reveal {
+    opacity: 0;
+    translate: 0 calc(var(--motion-shift) / -3);
+  }
+}
+
+/* --- Layers on top of the page. How they leave is below ([data-leaving], see libs/motion/leave.ts). */
+
+.motion-fade[data-expanded] {
+  animation: fade-show var(--motion-fast) ease-out;
+}
+.motion-pop[data-expanded] {
+  animation: pop-show 200ms var(--motion-ease);
+}
+.motion-dialog[data-expanded] {
+  animation: pop-show 300ms var(--motion-ease);
+}
+.motion-drawer[data-expanded] {
+  animation: drawer-show var(--motion-slow) var(--motion-ease);
+}
+
+[data-leaving] {
+  pointer-events: none;
+  animation: fade-hide var(--motion-fast) ease-out forwards;
+}
+[data-leaving] .motion-dialog {
+  animation: pop-hide var(--motion-fast) ease-out forwards;
+}
+[data-leaving].motion-drawer {
+  animation: drawer-hide var(--motion-base) var(--motion-ease) forwards;
+}
+
+/* Follows the finger while it is swiped away */
+.motion-toast {
+  transform: translateX(var(--kb-toast-swipe-move-x, var(--kb-toast-swipe-end-x, 0)));
+}
+.motion-toast:not([data-swipe="move"]) {
+  transition: transform var(--motion-base) var(--motion-ease);
+}
+@keyframes toast-hide {
+  to {
+    opacity: 0;
+    translate: calc(var(--motion-shift) * -3);
+  }
+}
+[data-leaving].motion-toast {
+  animation: toast-hide 200ms ease-out forwards;
+}
+
+/* --- Waiting */
+
+.nav-progress {
+  transform-origin: left;
+  animation:
+    nav-progress 10s cubic-bezier(0.1, 0.8, 0.2, 1) forwards,
+    fade-show 100ms 150ms backwards;
+}
+
+:root {
+  /* translucent, as there are bones on white and on grey */
+  --bone: rgb(40 55 80 / 9%);
+  --bone-light: rgb(40 55 80 / 4%);
+}
+@keyframes bone {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: 150vw;
+  }
+}
+.bone,
+.bone-text::before {
+  border-radius: 6px;
+  /* One light for all of the screen (fixed), so that the bones read as one thing that is loading */
+  background: linear-gradient(100deg, var(--bone) 35%, var(--bone-light) 50%, var(--bone) 65%) fixed;
+  background-size: 150vw 100vh;
+  /* their place is taken at once, but they do not flash when the data is there in no time */
+  animation:
+    bone 1.8s linear infinite,
+    fade-show 200ms 150ms backwards;
+}
+.bone-text {
+  display: flex;
+  align-items: center;
+  height: 1lh;
+}
+.bone-text::before {
+  content: "";
+  width: 100%;
+  height: 0.8em;
+  border-radius: 4px;
+}
+.bones-still .bone,
+.bones-still .bone-text::before {
+  animation: none;
+  background: var(--bone);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bone,
+  .bone-text::before {
+    animation: none;
+    background: var(--bone);
+  }
+}
+
+/* --- The mark of the selected item, which slides to the next one (components/UI/Indicator.tsx) */
+
+.indicator-group {
+  position: relative;
+  isolation: isolate;
+}
+.indicator {
+  display: none;
+}
+/* Without anchor positioning, items show that they are selected by themselves. */
+@supports (anchor-name: --a) and (anchor-scope: --a) {
+  .indicator-group {
+    anchor-scope: --indicator;
+  }
+  .indicator-group [data-indicated] {
+    /* biome-ignore lint/complexity/noImportantStyles: over the !important ones of the items */
+    border-color: transparent !important;
+    /* biome-ignore lint/complexity/noImportantStyles: over the !important ones of the items */
+    background-color: transparent !important;
+  }
+  /* does not wait for the page: goes to the link that was clicked, before its page is there */
+  .indicator-group [data-indicated="pending"],
+  .indicator-group:not(:has([data-indicated="pending"])) [data-indicated] {
+    anchor-name: --indicator;
+  }
+  .indicator-group:has([data-indicated]) > .indicator {
+    display: block;
+    position: absolute;
+    position-anchor: --indicator;
+    z-index: -1;
+    top: anchor(top);
+    left: anchor(left);
+    width: anchor-size(width);
+    height: anchor-size(height);
+    pointer-events: none;
+    transition-property: top, left, width, height;
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--motion-ease);
+  }
+}
+
+/* --- <details> */
+
+.motion-details {
+  interpolate-size: allow-keywords;
+}
+.motion-details::details-content {
+  block-size: 0;
+  overflow-y: clip;
+  opacity: 0;
+  transition-property: block-size, opacity, content-visibility;
+  transition-duration: var(--motion-base);
+  transition-timing-function: var(--motion-ease);
+  transition-behavior: allow-discrete;
+}
+.motion-details[open]::details-content {
+  block-size: auto;
+  opacity: 1;
 }

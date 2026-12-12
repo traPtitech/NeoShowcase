@@ -19,7 +19,7 @@ export const FormItem: ParentComponent<Props> = (props) => {
   return (
     <div class="flex w-full flex-col gap-2">
       <TitleContainer>
-        <div class="text-bold text-text-black whitespace-nowrap">{props.title}</div>
+        <div class="text-bold text-text-black">{props.title}</div>
         <Show when={props.required}>
           <RequiredMark>*</RequiredMark>
         </Show>

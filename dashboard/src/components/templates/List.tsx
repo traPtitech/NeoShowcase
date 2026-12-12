@@ -15,7 +15,7 @@ const Row = styled('div', 'flex w-full items-center gap-2 bg-ui-primary px-5 py-
 
 const Columns = styled('div', 'flex w-full gap-0.25')
 
-const RowContent = styled('div', 'flex w-full flex-col items-start')
+const RowContent = styled('div', 'flex w-full min-w-0 flex-col items-start')
 
 const RowTitle = styled('h3', 'flex items-center gap-1 text-medium text-text-grey')
 
@@ -37,14 +37,14 @@ export const List = {
 }
 
 export const RepositoryList: Component<{
-  repository?: Repository
-  apps: (Application | undefined)[]
+  repository: Repository
+  apps: Application[]
   commits?: CommitsMap
 }> = (props) => {
   return (
     <Container>
       <RepositoryRow repository={props.repository} appCount={props.apps.length} />
-      <For each={props.apps} keyed={(app) => app?.id}>
+      <For each={props.apps} keyed={(app) => app.id}>
         {(app) => <AppRow app={app()} commits={props.commits} dark />}
       </For>
     </Container>
@@ -52,12 +52,12 @@ export const RepositoryList: Component<{
 }
 
 export const AppsList: Component<{
-  apps: (Application | undefined)[]
+  apps: Application[]
   commits?: CommitsMap
 }> = (props) => {
   return (
     <Container>
-      <For each={props.apps} keyed={(app) => app?.id}>
+      <For each={props.apps} keyed={(app) => app.id}>
         {(app) => <AppRow app={app()} commits={props.commits} />}
       </For>
     </Container>
@@ -65,7 +65,9 @@ export const AppsList: Component<{
 }
 
 export const BuildList: Component<{
-  builds: { build: Build; app?: Application }[]
+  builds: { build: Build }[]
+  /** May be pending. */
+  appOf?: (build: Build) => Application | undefined
   currentBuild?: Build['id']
   commits?: CommitsMap
 }> = (props) => {
@@ -76,7 +78,7 @@ export const BuildList: Component<{
           <BuildRow
             build={b().build}
             commits={props.commits}
-            app={b().app}
+            app={props.appOf?.(b().build)}
             isCurrent={b().build.id === props.currentBuild}
           />
         )}

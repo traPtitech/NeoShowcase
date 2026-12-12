@@ -12,20 +12,18 @@ export const filterItemStyle = [
 ]
 
 export const filterMenuContentStyle = [
-  'z-1 origin-[--kb-menu-content-transform-origin] rounded-md bg-ui-primary p-4 shadow-default',
-  'animate-duration-200 animate-ease-in-out animate-name-wipe-hide-up data-[expanded]:animate-name-wipe-show-down',
+  'motion-pop z-1 origin-[--kb-menu-content-transform-origin] rounded-md bg-ui-primary p-4 shadow-default',
 ]
 
 /** Dropdown menu button with a dot that shows when some filter is active. */
 export const FilterMenu: ParentComponent<{
   filtered: boolean
   contentClass?: string
-  contentStyle?: JSX.CSSProperties
 }> = (props) => (
   <DropdownMenu>
     <DropdownMenu.Trigger
       aria-label="フィルター"
-      class="text-text-black hover:bg-transparency-primary-hover active:bg-transparency-primary-selected active:text-primary-main flex cursor-pointer rounded bg-inherit p-2"
+      class="motion-press text-text-black hover:bg-transparency-primary-hover active:bg-transparency-primary-selected active:text-primary-main flex cursor-pointer rounded bg-inherit p-2"
     >
       <div class="relative size-6">
         <div class="i-material-symbols:tune shrink-0 text-2xl/6" />
@@ -38,9 +36,7 @@ export const FilterMenu: ParentComponent<{
       </DropdownMenu.Icon>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
-      <DropdownMenu.Content class={[filterMenuContentStyle, props.contentClass]} style={props.contentStyle}>
-        {props.children}
-      </DropdownMenu.Content>
+      <DropdownMenu.Content class={[filterMenuContentStyle, props.contentClass]}>{props.children}</DropdownMenu.Content>
     </DropdownMenu.Portal>
   </DropdownMenu>
 )

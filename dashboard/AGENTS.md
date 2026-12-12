@@ -67,12 +67,13 @@ Biome's `noRestrictedImports` enforces this.
   `useRepositoryData()` (`/@/features/*/data.tsx`). Child pages read from context — they do not refetch.
 - Data that is refetched while on screen (polled, or revalidated after a mutation): `createLiveQuery(key, fetch)`
   (`/@/libs/liveQuery`) instead of a plain `createMemo`. A refetch then neither freezes the page nor, when it fails,
-  replaces it with the error view.
+  replaces it. For other fetches: `createKeeper` (`/@/libs/recovery`).
 - Mutations: `createMutation(request, failureMessage)` (`/@/libs/mutation`) → `onClick={m.run}`
   `loading={m.pending()}`. `request` calls `client.xxx()`, `toast.success(...)`, then awaits the refetch. Settings forms
   use `form.isSubmitting` and `handleAPIError(e, 'メッセージ')` instead.
 - A change whose result is known beforehand (e.g. the owner list) is shown before it is saved, see `/@/libs/owners`. An update that replaces a whole list is built from what the server has, not from what is on screen.
-- Polling: `onSettled(() => { const t = setInterval(refetch, 10000); return () => clearInterval(t) })`.
+- Polling, and refreshing when the user comes back to the window: `keepFresh(refetch, { every: 10000 })`
+  (`/@/libs/recovery`), never a bare `setInterval`. `refetch` must be quiet (`createLiveQuery`, `createDeferredFetch`).
 
 ## Waiting
 
@@ -80,11 +81,50 @@ Solid holds an update until all the data it needs is there, so the default is a 
 
 - Every action gets a reaction at once. An independent widget whose data follows the input (a list by scope, a chart
   by metric): `createDeferredFetch` (`/@/libs/liveQuery`), and fade the old content meanwhile. A control
-  whose own value is held: `latest(value)`. A button: `loading`. Navigation is covered by `NavigationProgress`.
+  whose own value is held: `latest(value)`. A button: `loading`. Navigation is covered by `NavigationProgress`, and
+  after 400ms by `SlowNavigation`: the skeleton of the next page.
 - Fetch high, wait low: start requests in the route's provider or `preload`, read the result where it is displayed.
 - A `<Loading>` shows its fallback for everything in it, so a secondary request (commit messages, the current user's
   permissions) must not be read next to the primary data: wrap the detail in `OptionalBoundary`
   (`/@/components/layouts`). Data a block is about goes under `SectionBoundary`.
+- Nothing jumps when the data arrives. Skeletons (`templates/Skeletons.tsx`) are the real layout components with
+  `Bone` / `BoneText` in place of the data, and headings that are known are already there. Change them along with what
+  they stand for (`e2e/motion.spec.ts` compares them).
+- What depends on the data (how many rows?) is remembered from the last visit: `SectionBoundary` does so, elsewhere
+  wrap the content in `<Measured>` and its skeleton in `<Reserved>` (`layouts/Measured.tsx`).
+- What is known needs no skeleton: `known` / `learn` (`/@/libs/api`) keep what lists and earlier visits have told, which
+  `createLiveQuery` shows while it fetches.
+- Pages do not scroll within themselves: the element below the header does (`pageScroller`), and keeps the place of its
+  scrollbar.
+- An unreachable server is no error view: the boundaries keep the skeleton (or the last data) and `/@/libs/recovery`
+  retries in the background, at once when the window is focused. Only what stays broken gets a snackbar
+  (`ConnectionNotice`). The error view is for what a retry will not solve (not found, forbidden, a bug).
+
+## Overflow
+
+Names, URLs, refs and commit messages are of any length and without a place to break. On a phone, everything is long.
+
+- A flex item does not get narrower than its content unless told to: `min-w-0` on what may shrink (then `truncate` or let
+  it wrap), `shrink-0` on what must stay whole (dates, badges, icons). `w-full` is neither. In a grid: `minmax(0,1fr)`.
+- A `ToolTip` is an element of its own: in a row, those classes go to `<ToolTip class=...>`, not to what is inside.
+- Text wraps anywhere if it must (`body`), but that does not make a flex item narrower. `overflow-wrap-anywhere` does.
+- Inputs in a row need a way out: `flex-wrap` with a `basis`, or `max-md:flex-col`.
+- E2E fails on whatever sticks out of its box on any page (`e2e/support/overflow.ts`), on a desktop and a phone.
+
+## Motion
+
+Motion answers what the user did, and is over before it gets in the way. Plain CSS in `src/animate.css` (durations and
+easing: the `--motion-*` variables), and `src/libs/motion` for what CSS cannot do.
+
+- Reacts at once: highlights and pressed states appear without a transition and fade out (`motion-tint`,
+  `motion-press`). Ease-out only, up to 350ms, no bounce.
+- Never blocks input: prefer transitions, which turn around midway. A layer that is closed or a row that is removed is
+  gone at once; what fades out is an inert copy (`leave`). Kobalte does not wait for exit animations, so a
+  `data-[closed]:` animation would never be seen: style `[data-leaving]` instead.
+- Things move from where they were: `Indicator` (selected tab), `animateList` (rows added and removed). Pages do
+  not move: motion of the whole screen is noise.
+- What the user did not touch does not move: no motion for polling, first load, or rows replaced by a search.
+- `prefers-reduced-motion`: fades stay, movement goes. Use the variables, or check `prefersReducedMotion()`.
 
 ## Routing
 
