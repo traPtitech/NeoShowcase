@@ -120,12 +120,16 @@ func (r *Runner) Run(ctx context.Context, job builder.IsolatedJob, logWriter io.
 	user := fmt.Sprintf("%d:%d", job.RunAs.UID, job.RunAs.GID)
 	for _, step := range job.Steps {
 		isolatedrunner.WriteStepStart(logWriter, step.Name)
-		err := run.runContainer(ctx, containerSpec{
+		deferredEnv, err := isolatedrunner.ResolveSecretEnv(ctx, step)
+		if err != nil {
+			return err
+		}
+		err = run.runContainer(ctx, containerSpec{
 			stepName: step.Name,
 			user:     user,
 			cmd:      step.Cmd,
 			workDir:  step.WorkDir,
-			env:      envList(step.Env, step.SecretEnv),
+			env:      envList(step.Env, step.SecretEnv, deferredEnv),
 		}, logWriter)
 		if err != nil {
 			return err

@@ -96,6 +96,16 @@ components:
 	require.Equal(t, want, opts)
 }
 
+func TestProvideBuildpackConfig_HarborRobotFromEnvironment(t *testing.T) {
+	t.Setenv("NS_COMPONENTS_BUILDER_BUILDPACK_HARBORROBOT_ENABLED", "true")
+	t.Setenv("NS_COMPONENTS_BUILDER_BUILDPACK_HARBORROBOT_USERNAME", "robot$export")
+	t.Setenv("NS_COMPONENTS_BUILDER_BUILDPACK_HARBORROBOT_PASSWORD", "export-secret")
+	robot := provideBuildpackConfig(loadConfig(t, "")).HarborRobot
+	require.True(t, robot.Enabled)
+	require.Equal(t, "robot$export", robot.Username)
+	require.Equal(t, "export-secret", robot.Password)
+}
+
 func TestProvideRunners_WithDefaults(t *testing.T) {
 	c := loadConfig(t, `
 components:

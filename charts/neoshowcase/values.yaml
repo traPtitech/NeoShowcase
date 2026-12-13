@@ -233,6 +233,8 @@ builder:
     # Build user of the image, as {uid, gid} (defaults to the build user of the default image).
     # Set it together with image when the image has another build user.
     runAs: {}
+    # Optional Secret in the release namespace with username and password keys for the Harbor export robot.
+    harborRobotSecret: ""
     # Resources of each container of build pods. Omit a value, or set resources to {}, for no request or limit.
     resources:
       requests:

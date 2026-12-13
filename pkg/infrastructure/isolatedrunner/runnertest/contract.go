@@ -120,6 +120,30 @@ func Run(t *testing.T, target Target) {
 		require.Empty(t, target.Leftovers(t, job.ID))
 	})
 
+	t.Run("deferred secret env is prepared after the previous step finishes", func(t *testing.T) {
+		const secret = "late-contract-secret"
+		var log bytes.Buffer
+		job := newJob(t,
+			builder.IsolatedStep{Name: "build", Cmd: sh(`test -z "$TOKEN" && echo build-done`)},
+			builder.IsolatedStep{
+				Name: "export",
+				Cmd:  sh(`test "$TOKEN" = "` + secret + `" && echo export-done`),
+				DeferredSecretEnv: map[string]func(context.Context) (string, error){
+					"TOKEN": func(context.Context) (string, error) {
+						if !strings.Contains(log.String(), "build-done") {
+							return "", errors.New("secret resolved before build completed")
+						}
+						return secret, nil
+					},
+				},
+			},
+		)
+		require.NoError(t, target.Runner.Run(t.Context(), job, &log), log.String())
+		require.Contains(t, log.String(), "export-done")
+		require.NotContains(t, log.String(), secret)
+		require.Empty(t, target.Leftovers(t, job.ID))
+	})
+
 	t.Run("env and command reach the step as given", func(t *testing.T) {
 		job := newJob(t, builder.IsolatedStep{
 			Name: "verbatim",

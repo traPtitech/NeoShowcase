@@ -139,6 +139,41 @@ func TestPack_PassesCredentialsOnlyToExport(t *testing.T) {
 	}
 }
 
+func TestPack_HarborDefersAuthOnlyForExport(t *testing.T) {
+	runner := &recordingRunner{}
+	config := Config{
+		Image:       "builder-image:1",
+		PlatformAPI: "0.11",
+		HarborRobot: HarborRobot{Enabled: true, Username: "export-robot", Password: "export-secret"},
+	}
+	// This HTTP dev registry cannot issue Harbor tokens. Pack should never contact it before export.
+	registry := builder.RegistryConfig{Scheme: "http", Addr: "registry.example.com", Username: "legacy-robot", Password: "legacy-secret"}
+	b := NewBuildpackBackend(config, runner)
+	_, err := b.Pack(t.Context(), "buildid", t.TempDir(), registry.Addr+"/project/app:buildid",
+		builder.ImageConfig{Registry: registry}, nil, io.Discard)
+	require.NoError(t, err)
+	for _, step := range runner.job.Steps {
+		require.Empty(t, step.SecretEnv)
+		require.NotContains(t, step.Env, "CNB_REGISTRY_AUTH")
+		if step.Name != "export" {
+			require.Empty(t, step.DeferredSecretEnv)
+		}
+	}
+	export := runner.step(t, "export")
+	require.Len(t, export.DeferredSecretEnv, 1)
+	resolve := export.DeferredSecretEnv["CNB_REGISTRY_AUTH"]
+	require.NotNil(t, resolve)
+	auth, err := resolve(t.Context())
+	require.ErrorContains(t, err, "HTTPS")
+	require.Empty(t, auth)
+
+	config.HarborRobot.Password = ""
+	b = NewBuildpackBackend(config, &recordingRunner{})
+	_, err = b.Pack(t.Context(), "buildid", t.TempDir(), registry.Addr+"/project/app:buildid",
+		builder.ImageConfig{Registry: registry}, nil, io.Discard)
+	require.ErrorContains(t, err, "requires both username and password")
+}
+
 // The built image runs as a user other than the one the build runs as, and only the build user owns the app directory.
 func TestPack_AppDirectoryIsAccessibleToAnyUser(t *testing.T) {
 	repo := t.TempDir()

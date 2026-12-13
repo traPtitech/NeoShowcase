@@ -9,7 +9,7 @@ import (
 //
 // Every implementation guarantees the following:
 //   - Steps run one at a time in the given order. A step starts only after every process of the previous step has exited.
-//   - The SecretEnv of a step is put only in the environment of the processes of that step.
+//   - SecretEnv and DeferredSecretEnv are put only in the environment of the processes of their step.
 //     The runner never puts it in other steps, in the Shared directories, or in the log.
 //     The step itself can still write it to them, so a step given SecretEnv must be trusted.
 //   - Only the contents of the Shared directories are passed between steps. Each step runs in a new container.
@@ -64,4 +64,7 @@ type IsolatedStep struct {
 	Env     map[string]string
 	// SecretEnv is passed only to this step.
 	SecretEnv map[string]string
+	// DeferredSecretEnv is resolved by the runner after the preceding steps have succeeded,
+	// immediately before giving this step its environment.
+	DeferredSecretEnv map[string]func(context.Context) (string, error)
 }

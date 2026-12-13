@@ -168,6 +168,17 @@ func secretKey(step builder.IsolatedStep, envName string) string {
 	return step.Name + "." + envName
 }
 
+func deferredSecretName(podName, stepName string) string {
+	return podName + "." + stepName
+}
+
+func secretEnvVar(name, secretName, key string) v1.EnvVar {
+	return v1.EnvVar{Name: name, ValueFrom: &v1.EnvVarSource{SecretKeyRef: &v1.SecretKeySelector{
+		LocalObjectReference: v1.LocalObjectReference{Name: secretName},
+		Key:                  key,
+	}}}
+}
+
 func (r *Runner) podSpec(name string, job builder.IsolatedJob) *v1.Pod {
 	var volumes []v1.Volume
 	var mounts []v1.VolumeMount
@@ -194,10 +205,10 @@ func (r *Runner) podSpec(name string, job builder.IsolatedJob) *v1.Pod {
 			env = append(env, v1.EnvVar{Name: k, Value: escapeExpansion(step.Env[k])})
 		}
 		for _, k := range slices.Sorted(maps.Keys(step.SecretEnv)) {
-			env = append(env, v1.EnvVar{Name: k, ValueFrom: &v1.EnvVarSource{SecretKeyRef: &v1.SecretKeySelector{
-				LocalObjectReference: v1.LocalObjectReference{Name: name},
-				Key:                  secretKey(step, k),
-			}}})
+			env = append(env, secretEnvVar(k, name, secretKey(step, k)))
+		}
+		for _, k := range slices.Sorted(maps.Keys(step.DeferredSecretEnv)) {
+			env = append(env, secretEnvVar(k, deferredSecretName(name, step.Name), k))
 		}
 		containers = append(containers, v1.Container{
 			Name:            step.Name,
@@ -234,17 +245,11 @@ func (r *Runner) podSpec(name string, job builder.IsolatedJob) *v1.Pod {
 	}
 }
 
-func (r *Runner) secretSpec(pod *v1.Pod, job builder.IsolatedJob) *v1.Secret {
-	data := map[string]string{}
-	for _, step := range job.Steps {
-		for k, v := range step.SecretEnv {
-			data[secretKey(step, k)] = v
-		}
-	}
-	return &v1.Secret{
-		Name:      pod.Name,
+func (r *Runner) createSecret(ctx context.Context, pod *v1.Pod, name string, data map[string]string) error {
+	secret := &v1.Secret{
+		Name:      name,
 		Namespace: pod.Namespace,
-		Labels:    r.labels(job),
+		Labels:    pod.Labels,
 		OwnerReferences: []metav1.OwnerReference{{
 			APIVersion: "v1",
 			Kind:       "Pod",
@@ -253,10 +258,11 @@ func (r *Runner) secretSpec(pod *v1.Pod, job builder.IsolatedJob) *v1.Secret {
 		}},
 		StringData: data,
 	}
-}
-
-func hasSecretEnv(job builder.IsolatedJob) bool {
-	return slices.ContainsFunc(job.Steps, func(s builder.IsolatedStep) bool { return len(s.SecretEnv) > 0 })
+	_, err := r.client.CoreV1().Secrets(pod.Namespace).Create(ctx, secret, metav1.CreateOptions{})
+	if err != nil {
+		return oops.Wrapf(err, "creating build secret")
+	}
+	return nil
 }
 
 func (r *Runner) Run(ctx context.Context, job builder.IsolatedJob, logWriter io.Writer) error {
@@ -270,17 +276,22 @@ func (r *Runner) Run(ctx context.Context, job builder.IsolatedJob, logWriter io.
 	if err != nil {
 		return oops.Wrapf(err, "creating build pod")
 	}
-	createdSecret := false
-	defer func() { r.cleanup(context.WithoutCancel(ctx), name, createdSecret) }()
+	var secretNames []string
+	defer func() { r.cleanup(context.WithoutCancel(ctx), name, secretNames) }()
 
 	// The secret is created after the pod so that it can be owned by the pod.
 	// The containers referring to it start only after the receive step, which waits for the input sent below.
-	if hasSecretEnv(job) {
-		_, err := r.client.CoreV1().Secrets(r.config.Namespace).Create(ctx, r.secretSpec(pod, job), metav1.CreateOptions{})
-		if err != nil {
-			return oops.Wrapf(err, "creating build secret")
+	staticEnv := map[string]string{}
+	for _, step := range job.Steps {
+		for k, v := range step.SecretEnv {
+			staticEnv[secretKey(step, k)] = v
 		}
-		createdSecret = true
+	}
+	if len(staticEnv) > 0 {
+		secretNames = append(secretNames, name)
+		if err := r.createSecret(ctx, pod, name, staticEnv); err != nil {
+			return err
+		}
 	}
 
 	if err := r.receive(ctx, name, job, logWriter); err != nil {
@@ -288,6 +299,18 @@ func (r *Runner) Run(ctx context.Context, job builder.IsolatedJob, logWriter io.
 	}
 	for _, step := range job.Steps {
 		isolatedrunner.WriteStepStart(logWriter, step.Name)
+		deferredEnv, err := isolatedrunner.ResolveSecretEnv(ctx, step)
+		if err != nil {
+			return err
+		}
+		if len(deferredEnv) > 0 {
+			// The required SecretKeyRef gates this container while the runner waits for the previous step.
+			secretName := deferredSecretName(name, step.Name)
+			secretNames = append(secretNames, secretName)
+			if err := r.createSecret(ctx, pod, secretName, deferredEnv); err != nil {
+				return err
+			}
+		}
 		if err := r.followStep(ctx, name, step.Name, logWriter); err != nil {
 			return err
 		}
@@ -515,14 +538,14 @@ func (r *Runner) waitPod(ctx context.Context, podName string, cond func(pod *v1.
 }
 
 // cleanup requests deletion of the pod and the secret without waiting for it to complete.
-func (r *Runner) cleanup(ctx context.Context, name string, deleteSecret bool) {
+func (r *Runner) cleanup(ctx context.Context, name string, secretNames []string) {
 	ctx, cancel := context.WithTimeout(ctx, cleanupTimeout)
 	defer cancel()
-	if deleteSecret {
+	for _, secretName := range secretNames {
 		// The secret is garbage collected with the pod, but deleting it directly removes it without waiting for the pod to terminate.
-		err := r.client.CoreV1().Secrets(r.config.Namespace).Delete(ctx, name, metav1.DeleteOptions{})
+		err := r.client.CoreV1().Secrets(r.config.Namespace).Delete(ctx, secretName, metav1.DeleteOptions{})
 		if err != nil && !k8serrors.IsNotFound(err) {
-			slog.ErrorContext(ctx, "failed to delete build secret", "name", name, "error", err)
+			slog.ErrorContext(ctx, "failed to delete build secret", "name", secretName, "error", err)
 		}
 	}
 	err := r.client.CoreV1().Pods(r.config.Namespace).Delete(ctx, name, metav1.DeleteOptions{

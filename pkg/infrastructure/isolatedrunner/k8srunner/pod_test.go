@@ -1,6 +1,7 @@
 package k8srunner
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -39,6 +40,31 @@ func TestPodSpec_AppliesSettingsToEveryContainer(t *testing.T) {
 	require.Equal(t, []v1.Toleration{{Key: "ns.trap.jp/builder", Operator: v1.TolerationOpExists, Effect: v1.TaintEffectNoSchedule}}, pod.Spec.Tolerations)
 	require.Equal(t, ptr.To[int64](60), pod.Spec.ActiveDeadlineSeconds)
 	require.Equal(t, ptr.To(false), pod.Spec.EnableServiceLinks)
+}
+
+func TestPodSpec_DeferredSecretIsRequiredOnlyByItsStep(t *testing.T) {
+	r, err := NewRunner(nil, nil, Options{Config: Config{Namespace: "builds"}, PullPolicy: isolatedrunner.PullIfNotPresent, ActiveDeadline: time.Minute})
+	require.NoError(t, err)
+	pod := r.podSpec("job", builder.IsolatedJob{Steps: []builder.IsolatedStep{
+		{Name: "build"},
+		{Name: "export", DeferredSecretEnv: map[string]func(context.Context) (string, error){
+			"CNB_REGISTRY_AUTH": func(context.Context) (string, error) {
+				t.Fatal("pod creation resolved a deferred secret")
+				return "", nil
+			},
+		}},
+	}})
+	for _, c := range pod.Spec.InitContainers {
+		require.Empty(t, c.Env, c.Name)
+	}
+	require.Equal(t, ptr.To(false), pod.Spec.AutomountServiceAccountToken)
+	require.Equal(t, []v1.EnvVar{{
+		Name: "CNB_REGISTRY_AUTH",
+		ValueFrom: &v1.EnvVarSource{SecretKeyRef: &v1.SecretKeySelector{
+			LocalObjectReference: v1.LocalObjectReference{Name: "job.export"},
+			Key:                  "CNB_REGISTRY_AUTH",
+		}},
+	}}, pod.Spec.Containers[0].Env)
 }
 
 func TestEndedAt_CountsFromTheLastContainerToExit(t *testing.T) {

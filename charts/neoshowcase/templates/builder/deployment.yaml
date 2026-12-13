@@ -105,6 +105,20 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.secret.ns.existingName }}
                   key: controller-token
+            {{- with .buildpack.harborRobotSecret }}
+            - name: NS_COMPONENTS_BUILDER_BUILDPACK_HARBORROBOT_ENABLED
+              value: "true"
+            - name: NS_COMPONENTS_BUILDER_BUILDPACK_HARBORROBOT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: username
+            - name: NS_COMPONENTS_BUILDER_BUILDPACK_HARBORROBOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: password
+            {{- end }}
           volumeMounts:
             - mountPath: /run/buildkit
               name: socket
