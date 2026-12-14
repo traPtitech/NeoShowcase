@@ -84,7 +84,10 @@ func (ts *testTokenServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		username, password = r.PostForm.Get("username"), r.PostForm.Get("password")
 	}
-	scopes := splitScopes(r.Form["scope"])
+	var scopes []string
+	for _, s := range r.Form["scope"] {
+		scopes = append(scopes, strings.Fields(s)...)
+	}
 	if username != "" && (username != tokenRobotUsername || password != tokenRobotPassword) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return

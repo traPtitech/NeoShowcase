@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	buildkit "github.com/moby/buildkit/client"
-	"github.com/moby/buildkit/session"
 	"github.com/moby/buildkit/util/progress/progressui"
 	"github.com/samber/lo"
 	"github.com/samber/oops"
@@ -88,15 +87,6 @@ func createScriptFile(filename string, script string) error {
 func dockerignoreExists(dir string) bool {
 	info, err := os.Stat(filepath.Join(dir, ".dockerignore"))
 	return err == nil && !info.IsDir()
-}
-
-// authSessions returns the sessions for a solve that builds the app, which give buildkitd access only to the app's
-// repositories in the registry. It writes the denied access to the repositories of other apps to buildLog.
-func (s *ServiceImpl) authSessions(appID string, buildLog io.Writer) []session.Attachable {
-	if s.imageConfig.Registry.Username == "" && s.imageConfig.Registry.Password == "" {
-		return nil
-	}
-	return []session.Attachable{newScopedRegistryAuth(s.imageConfig, appID, buildLog)}
 }
 
 func (s *ServiceImpl) solveDockerfile(

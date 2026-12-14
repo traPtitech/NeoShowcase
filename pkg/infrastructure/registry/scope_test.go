@@ -1,12 +1,10 @@
-package builder
+package registry
 
 import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 )
-
-var testAllowedRepos = []string{"ns-apps/abc", "ns-apps-tmp/abc"}
 
 func TestPartitionScopes(t *testing.T) {
 	tests := []struct {
