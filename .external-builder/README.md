@@ -1,4 +1,4 @@
-# ext-builder
+# External builder
 
 Join external builder instance from outside the production (cluster) deployment
 
