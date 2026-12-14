@@ -2,7 +2,39 @@
 
 Join external builder instance from outside the production (cluster) deployment
 
-## Usage
+## Apple Container on macOS
+
+Use a second Apple Container cluster with the [local environment](../.local-env/).
+Docker and the k3d configuration files below are unnecessary. Trust the repository
+and each directory with `mise trust` before first use.
+
+1. In `.local-env/`, run `mise -E macos run apple-container:up` if the environment
+   is not already running. This builds `ghcr.io/traptitech/ns-builder:local`.
+2. In `.external-builder/`, run `mise -E macos run apple-container:up`. The
+   builder reuses that image through the shared image store. Repeat this step
+   after rebuilding the image or changing the main cluster's IP.
+3. Submit a build in NeoShowcase. The internal builder stays active, so check
+   the build ID in `kubectl --context ns-external-builder logs deploy/ns-builder -c builder`.
+4. In `.external-builder/`, run `mise -E macos run apple-container:down` before
+   stopping the main cluster. This removes the two extra Services and deletes
+   the builder cluster.
+
+The `apple-container:up` task runs `apple-container:cluster-up`,
+`apple-container:expose`, and `apple-container:apply` in order. These tasks can
+also be run individually when only one step needs to be repeated.
+
+The main cluster defaults to `ns-apple-container` (`APPLE_CONTAINER_CLUSTER_NAME`).
+Use the same cluster names for startup and shutdown. Set
+`APPLE_CONTAINER_BUILDER_CLUSTER_NAME` to override `ns-external-builder`.
+The builder defaults to 2 CPUs and 3 GiB of memory. Set
+`APPLE_CONTAINER_BUILDER_CPUS` and `APPLE_CONTAINER_BUILDER_MEMORY` before creation
+to change these limits.
+
+Use only for trusted local workloads. The controller (10001) and registry (80)
+are reachable without TLS on the main VM's IP. The task uses the local controller
+token and an empty SSH known_hosts file.
+
+## Docker and k3d
 
 With Docker running, run `mise trust` in the repository root and again in
 `.external-builder/`. Run the following tasks from `.external-builder/`.

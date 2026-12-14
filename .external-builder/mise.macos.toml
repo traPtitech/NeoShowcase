@@ -1,0 +1,189 @@
+[env]
+APPLE_CONTAINER_CLUSTER_NAME = "{{ env.APPLE_CONTAINER_CLUSTER_NAME | default(value='ns-apple-container') }}"
+APPLE_CONTAINER_BUILDER_CLUSTER_NAME = "{{ env.APPLE_CONTAINER_BUILDER_CLUSTER_NAME | default(value='ns-external-builder') }}"
+APPLE_CONTAINER_BUILDER_TAG = "{{ env.APPLE_CONTAINER_BUILDER_TAG | default(value='local') }}"
+
+[tools]
+jq = "1.8.1"
+yq = "4.53.3"
+
+[tasks."apple-container:validate"]
+description = "Check cluster names and external builder ownership"
+tools = { kubectl = "1.36.1" }
+hide = true
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+main=${APPLE_CONTAINER_CLUSTER_NAME:-ns-apple-container}
+builder=${APPLE_CONTAINER_BUILDER_CLUSTER_NAME:-ns-external-builder}
+tag=${APPLE_CONTAINER_BUILDER_TAG:-local}
+image=ghcr.io/traptitech/ns-builder:$tag
+selector="dev.neoshowcase/external-builder=$builder"
+if [[ "$main" == "$builder" ]]; then
+  echo "The external builder needs a separate cluster." >&2
+  exit 1
+fi
+
+clusters=$(container cluster list --quiet)
+has_cluster() { grep -Fxq -- "$1" <<< "$clusters"; }
+primary=(kubectl --context "$main")
+external=(kubectl --context "$builder")
+
+if has_cluster "$builder"; then
+  owner=$("${external[@]}" get node "$builder" -o jsonpath='{.metadata.labels.neoshowcase-external-builder}')
+  if [[ "$owner" != "$main" ]]; then
+    echo "Cluster $builder is not an external builder for $main." >&2
+    exit 1
+  fi
+fi
+
+'''
+
+[tasks."apple-container:cluster-up"]
+description = "Create the external builder cluster"
+tools = { kubectl = "1.36.1" }
+depends = ["apple-container:validate"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+main=$APPLE_CONTAINER_CLUSTER_NAME
+builder=$APPLE_CONTAINER_BUILDER_CLUSTER_NAME
+tag=$APPLE_CONTAINER_BUILDER_TAG
+image=ghcr.io/traptitech/ns-builder:$tag
+selector="dev.neoshowcase/external-builder=$builder"
+clusters=$(container cluster list --quiet)
+has_cluster() { grep -Fxq -- "$1" <<< "$clusters"; }
+primary=(kubectl --context "$main")
+external=(kubectl --context "$builder")
+if ! has_cluster "$main" || ! digest=$(container image inspect "$image" | jq -er '.[0].variants[] | select(.platform.os == "linux" and .platform.architecture == "arm64") | .digest | strings'); then
+  echo "Run apple-container:up in .local-env first (expected $main and $image)." >&2
+  exit 1
+fi
+ip=$("${primary[@]}" get node "$main" -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
+[[ "$ip" =~ ^[0-9.]+$ ]] || { echo "Expected a single IPv4 node address." >&2; exit 1; }
+for deployment in ns-system/ns-controller registry/registry; do
+  "${primary[@]}" -n "${deployment%/*}" rollout status "deployment/${deployment#*/}" --timeout=2m
+done
+
+if ! has_cluster "$builder"; then
+  previous=$(kubectl config current-context 2>/dev/null || true)
+  container cluster create --name "$builder" --shared-image-store \
+    --cpus "${APPLE_CONTAINER_BUILDER_CPUS:-2}" --memory "${APPLE_CONTAINER_BUILDER_MEMORY:-3g}"
+  "${external[@]}" label node "$builder" "neoshowcase-external-builder=$main"
+  if [[ -n "$previous" ]]; then
+    kubectl config use-context "$previous"
+  fi
+fi
+'''
+
+[tasks."apple-container:expose"]
+description = "Expose the controller and registry to the external builder"
+tools = { kubectl = "1.36.1" }
+depends = ["apple-container:validate"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+main=$APPLE_CONTAINER_CLUSTER_NAME
+builder=$APPLE_CONTAINER_BUILDER_CLUSTER_NAME
+tag=$APPLE_CONTAINER_BUILDER_TAG
+image=ghcr.io/traptitech/ns-builder:$tag
+selector="dev.neoshowcase/external-builder=$builder"
+clusters=$(container cluster list --quiet)
+has_cluster() { grep -Fxq -- "$1" <<< "$clusters"; }
+primary=(kubectl --context "$main")
+external=(kubectl --context "$builder")
+if ! has_cluster "$main" || ! digest=$(container image inspect "$image" | jq -er '.[0].variants[] | select(.platform.os == "linux" and .platform.architecture == "arm64") | .digest | strings'); then
+  echo "Run apple-container:up in .local-env first (expected $main and $image)." >&2
+  exit 1
+fi
+ip=$("${primary[@]}" get node "$main" -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
+[[ "$ip" =~ ^[0-9.]+$ ]] || { echo "Expected a single IPv4 node address." >&2; exit 1; }
+for deployment in ns-system/ns-controller registry/registry; do
+  "${primary[@]}" -n "${deployment%/*}" rollout status "deployment/${deployment#*/}" --timeout=2m
+done
+
+# The two single-node clusters have overlapping service CIDRs. Use the main
+# node's address and keep registry.local:80 as advertised by the controller.
+expose() {
+  "${primary[@]}" -n "$1" expose deployment "$2" --name="ext-$builder-$3" --labels="$selector" \
+    --external-ip="$ip" --port="$4" --target-port="$5" --dry-run=client -o yaml |
+    "${primary[@]}" apply -f -
+}
+expose ns-system ns-controller controller 10001 builder-grpc
+expose registry registry registry 80 http
+'''
+
+[tasks."apple-container:apply"]
+description = "Apply manifests to the external builder cluster"
+tools = { kubectl = "1.36.1" }
+depends = ["apple-container:validate"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+main=$APPLE_CONTAINER_CLUSTER_NAME
+builder=$APPLE_CONTAINER_BUILDER_CLUSTER_NAME
+tag=$APPLE_CONTAINER_BUILDER_TAG
+image=ghcr.io/traptitech/ns-builder:$tag
+selector="dev.neoshowcase/external-builder=$builder"
+clusters=$(container cluster list --quiet)
+has_cluster() { grep -Fxq -- "$1" <<< "$clusters"; }
+primary=(kubectl --context "$main")
+external=(kubectl --context "$builder")
+if ! has_cluster "$main" || ! digest=$(container image inspect "$image" | jq -er '.[0].variants[] | select(.platform.os == "linux" and .platform.architecture == "arm64") | .digest | strings'); then
+  echo "Run apple-container:up in .local-env first (expected $main and $image)." >&2
+  exit 1
+fi
+ip=$("${primary[@]}" get node "$main" -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
+[[ "$ip" =~ ^[0-9.]+$ ]] || { echo "Expected a single IPv4 node address." >&2; exit 1; }
+for deployment in ns-system/ns-controller registry/registry; do
+  "${primary[@]}" -n "${deployment%/*}" rollout status "deployment/${deployment#*/}" --timeout=2m
+done
+
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+mkdir "$tmp/config"
+cp manifest/{builder-deployment,builder-rbac,kustomization}.yaml "$tmp/"
+cp manifest/config/{buildkitd.toml,ns.yaml} "$tmp/config/"
+touch "$tmp/config/known_hosts"
+printf '%s' "http://$ip:10001" > "$tmp/config/controller-url.txt"
+printf '%s' 'my-super-secret-token' > "$tmp/config/controller-token.txt"
+IP="$ip" yq '.data.Corefile |= sub("rewrite name registry.local .*", "hosts {\n            " + strenv(IP) + " registry.local\n            fallthrough\n        }")' \
+  ../.local-env/apple-container/coredns.yaml > "$tmp/coredns-configmap.yaml"
+
+kustomize build "$tmp" | yq -o=json |
+  jq -s --argjson digests "[{\"ghcr.io/traptitech/ns-builder:main\":\"$digest\"}]" \
+    --arg tag "$tag" --arg pull_policy Always -f ../.local-env/local-images.jq |
+  "${external[@]}" apply -f -
+"${external[@]}" -n kube-system rollout restart deployment/coredns
+"${external[@]}" -n kube-system rollout status deployment/coredns --timeout=2m
+"${external[@]}" rollout status deployment/ns-builder --timeout=5m
+'''
+
+[tasks."apple-container:up"]
+description = "Connect a separate Apple Container builder cluster to the local controller"
+run = [{ task = "apple-container:cluster-up" }, { task = "apple-container:expose" }, { task = "apple-container:apply" }]
+
+[tasks."apple-container:down"]
+description = "Remove the external builder cluster and its local service endpoints"
+tools = { kubectl = "1.36.1" }
+depends = ["apple-container:validate"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+main=$APPLE_CONTAINER_CLUSTER_NAME
+builder=$APPLE_CONTAINER_BUILDER_CLUSTER_NAME
+tag=$APPLE_CONTAINER_BUILDER_TAG
+image=ghcr.io/traptitech/ns-builder:$tag
+selector="dev.neoshowcase/external-builder=$builder"
+clusters=$(container cluster list --quiet)
+has_cluster() { grep -Fxq -- "$1" <<< "$clusters"; }
+primary=(kubectl --context "$main")
+external=(kubectl --context "$builder")
+if has_cluster "$main"; then
+  "${primary[@]}" -n ns-system delete service -l "$selector"
+  "${primary[@]}" -n registry delete service -l "$selector"
+fi
+if has_cluster "$builder"; then
+  container cluster delete --name "$builder"
+fi
+'''
