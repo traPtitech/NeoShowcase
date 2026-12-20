@@ -54,3 +54,8 @@ builder cannot reach the unpublished MySQL port, builds the Go Dockerfile fixtur
 through the published controller and registry endpoints, and checks the resulting
 image. It removes the test containers and volumes afterward.
 It requires Docker and free host ports 10000, 10001, 15000, 18080, and 19418.
+
+Run the test only on a Docker daemon without other NeoShowcase instances or
+app containers you want to keep, including stopped containers. The test
+controller synchronizes all NeoShowcase app containers on its Docker daemon and
+can remove containers belonging to another instance and their anonymous volumes.
