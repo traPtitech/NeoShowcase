@@ -4,7 +4,7 @@ services:
       - "${NS_E2E_DIR:?}/known_hosts:/root/.ssh/known_hosts:ro"
       - e2e-data:/data
     ports:
-      - "18080:8080"
+      - "127.0.0.1:18080:8080"
     extra_hosts:
       - "host.k3d.internal:host-gateway"
   ns-controller:

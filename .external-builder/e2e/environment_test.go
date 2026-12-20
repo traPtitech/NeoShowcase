@@ -41,7 +41,7 @@ func prepareEnvironment(t *testing.T) {
 		require.NoError(t, err)
 		return strings.TrimSpace(string(out))
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Minute)
 	defer cancel()
 	t.Cleanup(func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
