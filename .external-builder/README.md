@@ -1,11 +1,13 @@
-# ext-builder
+# External builder
 
 Join external builder instance from outside the production (cluster) deployment
 
 ## Usage
 
-tl;dr:
-Do "First time setup", and run `make up` / `make down`
+With Docker running, run `mise trust` in the repository root and again in
+`.external-builder/`. Run the following tasks from `.external-builder/`.
+After first-time setup, `mise run up` starts the builder and watches events.
+Ctrl+C stops the watch. Use `mise run down` to delete the cluster.
 
 ### First time setup
 
@@ -29,16 +31,31 @@ and given to the builder at [here](https://github.com/traPtitech/manifest/blob/2
 
 ### Spin up
 
-1. `make k3d-up` to spin up the k3d cluster
-2. `make import` to build and import the builder image
-3. `make apply` to spin up the builder
+1. `mise run k3d:up` to spin up the k3d cluster
+2. `mise run import` to build and import the builder image
+3. `mise run apply` to spin up the builder
 
 ### Managing
 
-- To scale the number of builder instances, `make scale REPLICAS=3`
-- To tail cluster events (pulling image, creating container etc.), `make events`
-- To tail builder pod / container logs, `make logs`
+- To scale the number of builder instances, `REPLICAS=3 mise run scale`
+- To watch cluster events, `mise run events`
+- To follow builder pod and container logs, `mise run logs`
 
 ### Spin down
 
-1. `make k3d-down` to take down the k3d cluster completely
+Run `mise run down` to delete the k3d cluster.
+
+### E2E test
+
+Run `mise run test:external-builder` from the repository root. The same task runs
+in [CI](../.github/workflows/test-builder-e2e.yaml). It starts the controller
+and external builder in separate Compose projects and networks. It checks that the
+builder cannot reach the unpublished MySQL port, builds the Go Dockerfile fixture
+through the published controller and registry endpoints, and checks the resulting
+image. It removes the test containers and volumes afterward.
+It requires Docker and free host ports 10000, 10001, 15000, 18080, and 19418.
+
+Run the test only on a Docker daemon without other NeoShowcase instances or
+app containers you want to keep, including stopped containers. The test
+controller synchronizes all NeoShowcase app containers on its Docker daemon and
+can remove containers belonging to another instance and their anonymous volumes.
