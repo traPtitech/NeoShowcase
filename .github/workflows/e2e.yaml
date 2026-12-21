@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 20
     services:
       mysql:
-        image: mariadb:11.8
+        image: mariadb:13.1
         options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=2s --health-timeout=2s --health-retries=30 --tmpfs /var/lib/mysql
         env:
           MYSQL_ROOT_PASSWORD: password
