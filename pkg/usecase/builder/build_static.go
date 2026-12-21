@@ -40,7 +40,7 @@ func (s *ServiceImpl) buildStaticExtract(
 		LocalMounts: map[string]fsutil.FS{
 			"local-src": mount,
 		},
-		Session: s.authSessions(),
+		Session: s.authSessions(st.app.ID, st.Logger()),
 	}, ch)
 	return err
 }

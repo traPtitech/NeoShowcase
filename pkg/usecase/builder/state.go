@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"sync"
 
 	"github.com/samber/lo"
 
@@ -15,10 +16,15 @@ import (
 	"github.com/traPtitech/neoshowcase/pkg/domain"
 )
 
+// logWriter keeps the build log and streams it to the controller.
+// It is safe for concurrent use. Writes after Close are kept but no longer streamed.
 type logWriter struct {
 	buildID string
-	send    chan<- []byte
-	buf     bytes.Buffer
+
+	mu     sync.Mutex
+	send   chan<- []byte
+	closed bool
+	buf    bytes.Buffer
 }
 
 func newLogWriter(buildID string, client domain.ControllerBuilderServiceClient) *logWriter {
@@ -33,13 +39,15 @@ func newLogWriter(buildID string, client domain.ControllerBuilderServiceClient) 
 	return &logWriter{
 		buildID: buildID,
 		send:    send,
-		buf:     bytes.Buffer{},
 	}
 }
 
 func (l *logWriter) Write(p []byte) (n int, err error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
 	n, err = l.buf.Write(p)
-	if err != nil {
+	if err != nil || l.closed {
 		return
 	}
 	// Make a copy to send to another goroutine
@@ -54,9 +62,24 @@ func (l *logWriter) Write(p []byte) (n int, err error) {
 	return
 }
 
+// Close stops streaming the log.
 func (l *logWriter) Close() error {
-	close(l.send)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	if !l.closed {
+		l.closed = true
+		close(l.send)
+	}
 	return nil
+}
+
+// Bytes returns a copy of the whole log written so far.
+func (l *logWriter) Bytes() []byte {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return bytes.Clone(l.buf.Bytes())
 }
 
 type state struct {
