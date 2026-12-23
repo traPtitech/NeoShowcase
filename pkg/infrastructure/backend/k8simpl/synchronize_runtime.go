@@ -15,6 +15,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	"github.com/traPtitech/neoshowcase/pkg/domain"
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/backend"
 	"github.com/traPtitech/neoshowcase/pkg/util/ds"
 	"github.com/traPtitech/neoshowcase/pkg/util/mapper"
 )
@@ -51,7 +52,7 @@ func (b *Backend) runtimeSpec(app *domain.RuntimeDesiredState) (*appsv1.Stateful
 
 	cont := v1.Container{
 		Name:            podContainerName,
-		Image:           app.ImageName + ":" + app.ImageTag,
+		Image:           app.ImageReference().String(),
 		Env:             envs,
 		Resources:       b.config.resourceRequirements(),
 		ImagePullPolicy: v1.PullAlways,
@@ -95,7 +96,7 @@ func (b *Backend) runtimeSpec(app *domain.RuntimeDesiredState) (*appsv1.Stateful
 
 	if b.useSablier(app.App) {
 		ssLabels["sablier.enable"] = "true"
-		ssLabels["sablier.group"] = sablierGroupName(app.App.ID)
+		ssLabels["sablier.group"] = backend.SablierGroupName(app.App.ID)
 		replicas = int32(0) // scaled by sablier
 	}
 

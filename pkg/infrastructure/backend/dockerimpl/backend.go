@@ -18,6 +18,7 @@ import (
 
 	"github.com/traPtitech/neoshowcase/pkg/domain"
 	"github.com/traPtitech/neoshowcase/pkg/domain/builder"
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/backend"
 	"github.com/traPtitech/neoshowcase/pkg/util/ds"
 )
 
@@ -179,7 +180,7 @@ func (b *Backend) containerLabels(app *domain.Application) map[string]string {
 		appIDLabel:          app.ID,
 		appRestartedAtLabel: app.UpdatedAt.Format(time.RFC3339Nano),
 		"sablier.enable":    lo.Ternary(b.useSablier(app), "true", "false"),
-		"sablier.group":     sablierGroupName(app.ID),
+		"sablier.group":     backend.SablierGroupName(app.ID),
 	})
 }
 
@@ -215,8 +216,4 @@ func ssHeaderMiddlewareName(ss *domain.StaticSite) string {
 
 func sablierMiddlewareName(app *domain.Application) string {
 	return app.ID + "-sablier"
-}
-
-func sablierGroupName(appID string) string {
-	return fmt.Sprintf("nsapp-%s", appID)
 }

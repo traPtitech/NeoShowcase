@@ -222,10 +222,6 @@ func (b *Backend) useSablier(app *domain.Application) bool {
 		app.Config.AutoShutdown.Enabled
 }
 
-func sablierGroupName(appID string) string {
-	return fmt.Sprintf("nsapp-%s", appID)
-}
-
 func certificateName(fqdn string) string {
 	wildcard := strings.HasPrefix(fqdn, "*.")
 	if wildcard {

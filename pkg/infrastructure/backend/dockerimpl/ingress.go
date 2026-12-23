@@ -15,6 +15,7 @@ import (
 
 	"github.com/traPtitech/neoshowcase/pkg/domain"
 	"github.com/traPtitech/neoshowcase/pkg/domain/web"
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/backend"
 )
 
 type (
@@ -48,11 +49,8 @@ func (b *Backend) routerBase(app *domain.Application, website *domain.Website, s
 		middlewares[middlewareName] = b.sablierMiddleware(app)
 	}
 
-	var rule string
-	if website.PathPrefix == "/" {
-		rule = fmt.Sprintf("Host(`%s`)", website.FQDN)
-	} else {
-		rule = fmt.Sprintf("Host(`%s`) && PathPrefix(`%s`)", website.FQDN, website.PathPrefix)
+	rule := web.WebsiteRoutingRule(website.FQDN, website.PathPrefix)
+	if website.PathPrefix != "/" {
 		if website.StripPrefix {
 			middlewareName := stripMiddlewareName(website)
 			middlewareNames = append(middlewareNames, middlewareName)
@@ -186,7 +184,7 @@ func (b *Backend) sablierMiddleware(app *domain.Application) m {
 	// ref: https://sablierapp.dev/#/plugins/traefik?id=configure-the-plugin-using-the-dynamic-configuration
 	var config = m{
 		"sablierUrl":      b.config.Middleware.Sablier.SablierURL,
-		"group":           sablierGroupName(app.ID),
+		"group":           backend.SablierGroupName(app.ID),
 		"sessionDuration": b.config.Middleware.Sablier.SessionDuration,
 	}
 
