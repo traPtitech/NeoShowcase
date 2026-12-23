@@ -1,9 +1,6 @@
 package image
 
-import (
-	"fmt"
-	"testing"
-)
+import "testing"
 
 func TestRepositoryReference(t *testing.T) {
 	repository := Repository{Registry: "localhost:5000", Path: "apps/app"}
@@ -33,7 +30,7 @@ func TestRepositoryString(t *testing.T) {
 	}
 	for _, tt := range tests {
 		repository := Repository{Registry: tt.registry, Path: tt.path}
-		if got := fmt.Sprintf("%s", repository); got != tt.want {
+		if got := repository.String(); got != tt.want {
 			t.Errorf("got %q, want %q", got, tt.want)
 		}
 	}
