@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"path/filepath"
 	"sync"
 	"time"
 
@@ -85,7 +84,7 @@ func (b *server) Reconcile(sites []*domain.StaticSite) error {
 		if site.SPA {
 			slog.Warn("SPA option is not supported in built-in static server")
 		}
-		artifactDir := filepath.Join(b.docsRoot, site.ArtifactID)
+		artifactDir := domain.StaticServerDocumentRootPath(b.docsRoot).ArtifactDir(site.ArtifactID)
 		e := echo.New()
 		e.Use(middleware.StaticWithConfig(middleware.StaticConfig{
 			Root:  artifactDir,

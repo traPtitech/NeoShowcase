@@ -10,6 +10,7 @@ import (
 	"github.com/moby/buildkit/session"
 
 	"github.com/traPtitech/neoshowcase/pkg/domain/builder"
+	"github.com/traPtitech/neoshowcase/pkg/domain/image"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/registry"
 )
 
@@ -57,6 +58,6 @@ func (l *deniedRegistryAccessLog) record(ctx context.Context, repos []string) {
 		}
 		l.recorded[repo] = struct{}{}
 		slog.WarnContext(ctx, "denied registry access to the repository of another app", "app_id", l.appID, "repository", repo)
-		_, _ = fmt.Fprintf(l.buildLog, "[ns-builder] Denied access to %s/%s: images of other apps cannot be read from the build of this app\n", l.imageConfig.Registry.Addr, repo)
+		_, _ = fmt.Fprintf(l.buildLog, "[ns-builder] Denied access to %s: images of other apps cannot be read from the build of this app\n", image.Repository{Registry: l.imageConfig.Registry.Addr, Path: repo})
 	}
 }

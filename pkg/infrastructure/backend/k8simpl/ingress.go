@@ -3,7 +3,6 @@ package k8simpl
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/traPtitech/neoshowcase/pkg/domain"
 	"github.com/traPtitech/neoshowcase/pkg/domain/web"
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/backend"
 	"github.com/traPtitech/neoshowcase/pkg/util/ds"
 )
 
@@ -82,7 +82,7 @@ func (b *Backend) jsonSablierConfig(app *domain.Application) []byte {
 
 	config := SablierConfig{
 		SablierURL:      b.config.Middleware.Sablier.SablierURL,
-		Group:           sablierGroupName(app.ID),
+		Group:           backend.SablierGroupName(app.ID),
 		SessionDuration: b.config.Middleware.Sablier.SessionDuration,
 	}
 
@@ -145,12 +145,9 @@ func (b *Backend) ingressRoute(
 	// The callback route takes the middlewares of the website except StripPrefix, which does not apply to /_oauth.
 	callbackMiddlewareRefs := slices.Clone(authRefs)
 
-	var rule string
+	rule := web.WebsiteRoutingRule(website.FQDN, website.PathPrefix)
 	var middlewares []*traefikv1alpha1.Middleware
-	if website.PathPrefix == "/" {
-		rule = fmt.Sprintf("Host(`%s`)", website.FQDN)
-	} else {
-		rule = fmt.Sprintf("Host(`%s`) && PathPrefix(`%s`)", website.FQDN, website.PathPrefix)
+	if website.PathPrefix != "/" {
 		if website.StripPrefix {
 			middleware := b.stripMiddleware(app, website)
 			middlewares = append(middlewares, middleware)
