@@ -42,6 +42,13 @@
       "groupName": "mise tools"
     },
     {
+      "description": "Review Apple Container kubectl updates separately against the cluster version.",
+      "matchManagers": ["mise"],
+      "matchFileNames": ["**/mise.macos.toml"],
+      "matchPackageNames": ["kubectl"],
+      "groupName": "Apple Container kubectl"
+    },
+    {
       "description": "pnpm's major version is written in package.json, mise.toml and dashboard/Dockerfile. Placed after the mise group to take precedence.",
       "matchPackageNames": ["pnpm", "ghcr.io/pnpm/pnpm"],
       "matchUpdateTypes": ["major"],
