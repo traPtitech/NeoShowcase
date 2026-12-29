@@ -45,7 +45,7 @@
       "description": "Review Apple Container kubectl updates separately against the cluster version.",
       "matchManagers": ["mise"],
       "matchFileNames": ["**/mise.macos.toml"],
-      "matchPackageNames": ["kubectl"],
+      "matchDepNames": ["kubectl"],
       "groupName": "Apple Container kubectl"
     },
     {
