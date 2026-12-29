@@ -21,7 +21,9 @@ and each directory with `mise trust` before first use.
 
 The `apple-container:up` task runs `apple-container:cluster-up`,
 `apple-container:expose`, and `apple-container:apply` in order. These tasks can
-also be run individually when only one step needs to be repeated.
+also be run individually when only one step needs to be repeated. Run
+`mise -E macos run apple-container:check` to recheck the CoreDNS and builder
+rollouts without applying the manifests again.
 
 The main cluster defaults to `ns-apple-container` (`APPLE_CONTAINER_CLUSTER_NAME`).
 Use the same cluster names for startup and shutdown. Set
