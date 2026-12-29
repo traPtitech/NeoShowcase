@@ -62,11 +62,13 @@ done
 
 if ! has_cluster "$builder"; then
   previous=$(kubectl config current-context 2>/dev/null || true)
+  trap 'if [[ -n "$previous" ]]; then kubectl config use-context "$previous"; fi' EXIT
   container cluster create --name "$builder" --shared-image-store \
     --cpus "${APPLE_CONTAINER_BUILDER_CPUS:-2}" --memory "${APPLE_CONTAINER_BUILDER_MEMORY:-3g}"
-  "${external[@]}" label node "$builder" "neoshowcase-external-builder=$main"
-  if [[ -n "$previous" ]]; then
-    kubectl config use-context "$previous"
+  if ! "${external[@]}" label node "$builder" "neoshowcase-external-builder=$main"; then
+    echo "Failed to label $builder; removing the newly created cluster." >&2
+    container cluster delete --name "$builder" || echo "Failed to remove $builder; delete it manually." >&2
+    exit 1
   fi
 fi
 '''
@@ -162,20 +164,33 @@ run = [{ task = "apple-container:cluster-up" }, { task = "apple-container:expose
 description = "Remove the external builder cluster and its local service endpoints"
 tools = { kubectl = "1.36.1" }
 depends = ["apple-container:validate"]
+depends_post = ["apple-container:remove-registry-service"]
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-main=$APPLE_CONTAINER_CLUSTER_NAME
-builder=$APPLE_CONTAINER_BUILDER_CLUSTER_NAME
-selector="dev.neoshowcase/external-builder=$builder"
-clusters=$(container cluster list --quiet)
-has_cluster() { grep -Fxq -- "$1" <<< "$clusters"; }
-primary=(kubectl --context "$main")
-if has_cluster "$main"; then
-  "${primary[@]}" -n ns-system delete service -l "$selector"
-  "${primary[@]}" -n registry delete service -l "$selector"
+if container cluster list --quiet | grep -Fxq -- "$APPLE_CONTAINER_CLUSTER_NAME"; then
+  kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" -n ns-system delete service -l "dev.neoshowcase/external-builder=$APPLE_CONTAINER_BUILDER_CLUSTER_NAME"
 fi
-if has_cluster "$builder"; then
-  container cluster delete --name "$builder"
+'''
+
+[tasks."apple-container:remove-registry-service"]
+hide = true
+tools = { kubectl = "1.36.1" }
+depends_post = ["apple-container:remove-cluster"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+if container cluster list --quiet | grep -Fxq -- "$APPLE_CONTAINER_CLUSTER_NAME"; then
+  kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" -n registry delete service -l "dev.neoshowcase/external-builder=$APPLE_CONTAINER_BUILDER_CLUSTER_NAME"
+fi
+'''
+
+[tasks."apple-container:remove-cluster"]
+hide = true
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+if container cluster list --quiet | grep -Fxq -- "$APPLE_CONTAINER_BUILDER_CLUSTER_NAME"; then
+  container cluster delete --name "$APPLE_CONTAINER_BUILDER_CLUSTER_NAME"
 fi
 '''
