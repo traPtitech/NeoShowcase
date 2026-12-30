@@ -1,15 +1,15 @@
 [env]
 APPLE_CONTAINER_CLUSTER_NAME = "{{ env.APPLE_CONTAINER_CLUSTER_NAME | default(value='ns-apple-container') }}"
-APPLE_CONTAINER_KUBECTL_VERSION = "1.36.1"
 
 [tasks."apple-container:cluster-up"]
 description = "Create an Apple Container cluster with a shared image store"
+tools = { kubectl = "1.36.1" }
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
 clusters=$(container cluster list --quiet)
 if grep -Fxq -- "$APPLE_CONTAINER_CLUSTER_NAME" <<< "$clusters"; then
-  if ! mise exec "kubectl@$APPLE_CONTAINER_KUBECTL_VERSION" -- kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" --request-timeout=10s get --raw=/readyz > /dev/null; then
+  if ! kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" --request-timeout=10s get --raw=/readyz > /dev/null; then
     echo "Cluster $APPLE_CONTAINER_CLUSTER_NAME exists but is not ready. Check its status and kubeconfig before recreating it." >&2
     exit 1
   fi
@@ -92,6 +92,7 @@ run = { task = "apple-container:build" }
 
 [tasks."apple-container:apply"]
 description = "Apply manifests to the Apple Container cluster"
+tools = { kubectl = "1.36.1" }
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
@@ -99,7 +100,7 @@ if [ ! -f .apple-container-build/images.json ]; then
   echo "Run apple-container:build before applying the Apple Container manifests." >&2
   exit 1
 fi
-kubectl_bin=$(mise exec "kubectl@$APPLE_CONTAINER_KUBECTL_VERSION" -- mise which kubectl --tool="kubectl@$APPLE_CONTAINER_KUBECTL_VERSION")
+kubectl_bin=$(command -v kubectl)
 "$kubectl_bin" config get-contexts -o name | grep -Fx -- "$APPLE_CONTAINER_CLUSTER_NAME"
 "$kubectl_bin" --context "$APPLE_CONTAINER_CLUSTER_NAME" --request-timeout=10s get --raw=/readyz > /dev/null
 container exec "$APPLE_CONTAINER_CLUSTER_NAME" sh -ec '
@@ -117,16 +118,18 @@ bash apply-kubernetes.sh "$kubectl_bin" "$APPLE_CONTAINER_CLUSTER_NAME" apple-co
 
 [tasks."apple-container:forward"]
 description = "Forward Apple Container cluster HTTP and HTTPS to the Mac"
+tools = { kubectl = "1.36.1" }
 run = '''
 # Explicit loopback binds on these ports require privileges on macOS.
-exec mise exec "kubectl@$APPLE_CONTAINER_KUBECTL_VERSION" -- kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" \
+exec kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" \
   -n traefik port-forward --address 0.0.0.0 service/traefik 80:web 443:web-secure
 '''
 
 [tasks."apple-container:forward:ssh"]
 description = "Forward the Apple Container cluster SSH service to localhost"
+tools = { kubectl = "1.36.1" }
 run = '''
-exec mise exec "kubectl@$APPLE_CONTAINER_KUBECTL_VERSION" -- kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" \
+exec kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" \
   -n ns-system port-forward service/ns-ssh 2201:2201
 '''
 
