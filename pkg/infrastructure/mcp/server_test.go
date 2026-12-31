@@ -42,10 +42,13 @@ func (apps) GetApplications(_ context.Context, c domain.GetApplicationCondition)
 	}}, nil
 }
 
-type builds struct{ domain.BuildRepository }
+type builds struct {
+	domain.BuildRepository
+	empty bool
+}
 
-func (builds) GetBuilds(_ context.Context, c domain.GetBuildCondition) ([]*domain.Build, error) {
-	if c.ApplicationID.V != "shop" || (c.ID.Valid && c.ID.V != "build") {
+func (b builds) GetBuilds(_ context.Context, c domain.GetBuildCondition) ([]*domain.Build, error) {
+	if b.empty || c.ApplicationID.V != "shop" || (c.ID.Valid && c.ID.V != "build") {
 		return nil, nil
 	}
 	return []*domain.Build{{
@@ -66,63 +69,143 @@ func (c *control) StopApplication(_ context.Context, id string) error {
 	return nil
 }
 
+type testServer struct{ http.Handler }
+
+func (h testServer) request(body, key, origin string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, "https://ns.test/mcp", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Accept", "application/json, text/event-stream")
+	r.Header.Set("MCP-Protocol-Version", "2025-11-25")
+	r.Header.Set("X-Forwarded-User", "admin")
+	if origin != "" {
+		r.Header.Set("Origin", origin)
+	}
+	if key != "" {
+		r.Header.Set("Authorization", "Bearer "+key)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+const list = `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`
+
+func (h testServer) rpc(t *testing.T, body string) string {
+	t.Helper()
+	w := h.request(body, testBearerToken, "")
+	require.Equal(t, 200, w.Code, w.Body.String())
+	require.NotContains(t, w.Body.String(), "private")
+	var response struct{ Result json.RawMessage }
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &response))
+	require.NotEmpty(t, response.Result, w.Body.String())
+	return string(response.Result)
+}
+
+func TestToolCatalog(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		builds, control bool
+		want            []string
+	}{
+		{"read", false, false, []string{"get_application", "list_applications"}},
+		{"builds", true, false, []string{"get_application", "list_applications", "get_build", "list_builds"}},
+		{"control", false, true, []string{"get_application", "list_applications", "start_application", "stop_application"}},
+		{"all", true, true, []string{"get_application", "list_applications", "get_build", "list_builds", "start_application", "stop_application"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := &usecase.Grant{UserID: "owner", ApplicationIDs: []string{"shop"}, ReadBuilds: tc.builds, ControlApplications: tc.control, ExpiresAt: time.Now().Add(time.Hour)}
+			server := testServer{NewHandler(usecase.NewService(apps{}, builds{}, &control{}), &testAuthenticator{grant: g})}
+			var catalog struct {
+				Tools []struct {
+					Name, Title, Description string
+					InputSchema              struct {
+						Properties map[string]struct{ Description string }
+					}
+					OutputSchema struct {
+						Type       string
+						Properties map[string]struct{ Type string }
+					}
+					Annotations struct{ ReadOnlyHint, OpenWorldHint, DestructiveHint *bool }
+				}
+			}
+			// The Go SDK accepts array results that older clients silently omit from tools/list.
+			require.NoError(t, json.Unmarshal([]byte(server.rpc(t, list)), &catalog))
+			var names []string
+			for _, tool := range catalog.Tools {
+				names = append(names, tool.Name)
+				require.Equal(t, "object", tool.OutputSchema.Type, tool.Name)
+				if strings.HasPrefix(tool.Name, "list_") {
+					field := strings.TrimPrefix(tool.Name, "list_")
+					require.Equal(t, "array", tool.OutputSchema.Properties[field].Type, tool.Name)
+				}
+				require.NotEmpty(t, tool.Title, tool.Name)
+				require.NotEmpty(t, tool.Description, tool.Name)
+				for name, param := range tool.InputSchema.Properties {
+					require.NotEmpty(t, param.Description, tool.Name+"."+name)
+				}
+				write := tool.Name == "start_application" || tool.Name == "stop_application"
+				require.Equal(t, new(!write), tool.Annotations.ReadOnlyHint, tool.Name)
+				require.Equal(t, new(tool.Name == "start_application"), tool.Annotations.OpenWorldHint, tool.Name)
+				if write {
+					require.Equal(t, new(true), tool.Annotations.DestructiveHint, tool.Name)
+				}
+			}
+			require.ElementsMatch(t, tc.want, names)
+		})
+	}
+}
+
+const listApps = `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_applications","arguments":{}}}`
+const listBuilds = `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_builds","arguments":{"application_id":"shop"}}}`
+
+func structuredContent(t *testing.T, result string) string {
+	t.Helper()
+	var response struct{ StructuredContent json.RawMessage }
+	require.NoError(t, json.Unmarshal([]byte(result), &response))
+	require.NotEmpty(t, response.StructuredContent, result)
+	return string(response.StructuredContent)
+}
+
+func TestEmptyLists(t *testing.T) {
+	g := &usecase.Grant{UserID: "owner", ApplicationIDs: []string{"shop"}, ReadBuilds: true, ExpiresAt: time.Now().Add(time.Hour)}
+	server := testServer{NewHandler(usecase.NewService(apps{}, builds{empty: true}, nil), &testAuthenticator{grant: g})}
+	require.JSONEq(t, `{"builds":[]}`, structuredContent(t, server.rpc(t, listBuilds)))
+	g.ApplicationIDs = []string{"removed"}
+	require.JSONEq(t, `{"applications":[]}`, structuredContent(t, server.rpc(t, listApps)))
+}
+
 func TestStreamableHTTP(t *testing.T) {
 	authenticator := &testAuthenticator{grant: &usecase.Grant{UserID: "owner", ApplicationIDs: []string{"shop"}, ExpiresAt: time.Now().Add(time.Hour)}}
 	operations := &control{}
-	handler := NewHandler(usecase.NewService(apps{}, builds{}, operations), authenticator)
-	request := func(body, key, origin string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(http.MethodPost, "https://ns.test/mcp", strings.NewReader(body))
-		r.Header.Set("Content-Type", "application/json")
-		r.Header.Set("Accept", "application/json, text/event-stream")
-		r.Header.Set("MCP-Protocol-Version", "2025-11-25")
-		r.Header.Set("X-Forwarded-User", "admin")
-		if origin != "" {
-			r.Header.Set("Origin", origin)
-		}
-		if key != "" {
-			r.Header.Set("Authorization", "Bearer "+key)
-		}
-		w := httptest.NewRecorder()
-		handler.ServeHTTP(w, r)
-		return w
-	}
-	const list = `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`
+	server := testServer{NewHandler(usecase.NewService(apps{}, builds{}, operations), authenticator)}
+	request := server.request
+	rpc := func(body string) string { return server.rpc(t, body) }
 	const key = testBearerToken
 	require.Equal(t, 401, request(list, "", "").Code)
 	require.Equal(t, 403, request(list, key, "https://other.test").Code)
-	rpc := func(body string) string {
-		w := request(body, key, "")
-		require.Equal(t, 200, w.Code, w.Body.String())
-		require.NotContains(t, w.Body.String(), "private")
-		var response struct{ Result json.RawMessage }
-		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &response))
-		require.NotEmpty(t, response.Result, w.Body.String())
-		return string(response.Result)
-	}
-	require.Contains(t, rpc(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`), "neoshowcase")
+	init := rpc(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`)
+	require.Contains(t, init, "neoshowcase")
+	var initialized mcp.InitializeResult
+	require.NoError(t, json.Unmarshal([]byte(init), &initialized))
+	require.NotNil(t, initialized.Capabilities.Tools)
+	require.False(t, initialized.Capabilities.Tools.ListChanged)
+	require.NotNil(t, initialized.Capabilities.Prompts)
+	require.False(t, initialized.Capabilities.Prompts.ListChanged)
 	require.NotContains(t, rpc(list), "list_builds")
-	require.Contains(t, rpc(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_applications","arguments":{}}}`), "Bookshop")
+	require.JSONEq(t, `{"applications":[{"id":"shop","name":"Bookshop","desired_running":true,"container":"running"}]}`, structuredContent(t, rpc(listApps)))
 	require.Contains(t, rpc(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_application","arguments":{"application_id":"shop"}}}`), "running")
 	authenticator.grant.ReadBuilds = true
 	require.Contains(t, rpc(list), "list_builds")
-	require.Contains(t, rpc(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_builds","arguments":{"application_id":"shop"}}}`), "succeeded")
+	require.JSONEq(t, `{"builds":[{"id":"build","application_id":"shop","status":"succeeded","queued_at":"2026-01-15T09:00:00Z"}]}`, structuredContent(t, rpc(listBuilds)))
 	require.Contains(t, rpc(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_build","arguments":{"application_id":"shop","build_id":"other"}}}`), "resource unavailable")
 	const start = `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"start_application","arguments":{"application_id":"shop"}}}`
 	require.NotContains(t, rpc(list), "start_application")
 	require.Contains(t, request(start, key, "").Body.String(), `"error"`)
 	require.Empty(t, operations.calls)
 	authenticator.grant.ControlApplications = true
-	var catalog mcp.ListToolsResult
-	require.NoError(t, json.Unmarshal([]byte(rpc(list)), &catalog))
-	require.Len(t, catalog.Tools, 6)
-	for _, tool := range catalog.Tools {
-		require.NotEmpty(t, tool.Description)
-		require.NotNil(t, tool.Annotations)
-		require.Equal(t, tool.Name != "start_application" && tool.Name != "stop_application", tool.Annotations.ReadOnlyHint, tool.Name)
-	}
 	authenticator.grant.ReadBuilds = false
 	require.NotContains(t, rpc(list), "list_builds")
-	require.Contains(t, rpc(strings.Replace(start, "shop", "other", 1)), "resource unavailable")
+	require.Contains(t, rpc(strings.Replace(start, "shop", "other", 1)), "Check get_application before retrying")
 	require.Empty(t, operations.calls)
 	require.Contains(t, rpc(start), `"accepted":true`)
 	require.Contains(t, rpc(strings.Replace(start, "start_application", "stop_application", 1)), `"accepted":true`)

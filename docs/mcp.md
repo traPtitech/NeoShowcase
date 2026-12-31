@@ -33,18 +33,23 @@ dashboard does not revoke a token. Issue a new token to change its permissions.
 | `start_application` | `application_id` | Acceptance of a start or restart request |
 | `stop_application` | `application_id` | Acceptance of a stop request |
 
+The list tools return objects with an `applications` or `builds` array, including
+when the array is empty. Use the application ID to distinguish apps with the same
+name. Settings shows each selected ID with its name and Git ref while you own it.
+
 Build tools require the optional build permission. Application control lets the
 client start and stop selected applications without further approval from the
-Gateway. Starting a running application restarts it. A start fetches the repository
-and may deploy a newer revision. Stopping interrupts service. An `accepted` result
+Gateway. Starting a running application restarts it. Each start refreshes the
+repository and can trigger builds and deployments for other running applications
+that track the same repository. Stopping interrupts service. An `accepted` result
 means the request succeeded, but the deployment may still be in progress.
 Check `get_application` before retrying a failed request because the desired state
 may already have changed.
 
-Administrator privileges do
-not extend the selection. Losing ownership removes access, and regaining ownership
-restores it while the grant remains valid. Logs, environment variables, deployment
-configuration, artifacts and all other write operations are excluded.
+Administrator privileges do not extend the selection. Losing ownership removes
+access, and regaining ownership restores it while the grant remains valid.
+Logs, environment variables, deployment configuration, artifacts and all other
+write operations are excluded.
 
 ## Deploy
 

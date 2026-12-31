@@ -6,9 +6,11 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -22,8 +24,17 @@ type applicationInput struct {
 }
 
 type buildInput struct {
-	ApplicationID string `json:"application_id"`
-	BuildID       string `json:"build_id"`
+	ApplicationID string `json:"application_id" jsonschema:"Application ID from list_applications"`
+	BuildID       string `json:"build_id" jsonschema:"Build ID from list_builds for this application"`
+}
+
+// MCP 2025-11-25 clients require an object at the root of structuredContent.
+type applicationList struct {
+	Applications []application `json:"applications"`
+}
+
+type buildList struct {
+	Builds []build `json:"builds"`
 }
 
 type application struct {
@@ -34,12 +45,12 @@ type application struct {
 }
 
 type build struct {
-	ID            string     `json:"id"`
-	ApplicationID string     `json:"application_id"`
-	Status        string     `json:"status"`
-	QueuedAt      time.Time  `json:"queued_at"`
-	StartedAt     *time.Time `json:"started_at,omitempty"`
-	FinishedAt    *time.Time `json:"finished_at,omitempty"`
+	ID            string    `json:"id"`
+	ApplicationID string    `json:"application_id"`
+	Status        string    `json:"status"`
+	QueuedAt      time.Time `json:"queued_at"`
+	StartedAt     time.Time `json:"started_at,omitzero"`
+	FinishedAt    time.Time `json:"finished_at,omitzero"`
 }
 
 func appStatus(a *domain.Application) application {
@@ -52,10 +63,10 @@ func appStatus(a *domain.Application) application {
 func buildStatus(b *domain.Build) build {
 	out := build{ID: b.ID, ApplicationID: b.ApplicationID, Status: b.Status.String(), QueuedAt: b.QueuedAt}
 	if b.StartedAt.Valid {
-		out.StartedAt = &b.StartedAt.V
+		out.StartedAt = b.StartedAt.V
 	}
 	if b.FinishedAt.Valid {
-		out.FinishedAt = &b.FinishedAt.V
+		out.FinishedAt = b.FinishedAt.V
 	}
 	return out
 }
@@ -64,14 +75,37 @@ func grant(ctx context.Context) *usecase.Grant {
 	return auth.TokenInfoFromContext(ctx).Extra["grant"].(*usecase.Grant)
 }
 
-func addTool[I, O any](server *mcp.Server, name, description string, readOnly bool, call func(context.Context, *usecase.Grant, I) (O, error)) {
-	tool := &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly}}
+func readTool(name, title, description string) *mcp.Tool {
+	return &mcp.Tool{Name: name, Title: title, Description: description, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)}}
+}
+
+// A nil slice would infer ["null", "array"], which some clients cannot represent.
+// Both list handlers allocate their results even when there are no matches.
+func listSchema[T any](field string) *jsonschema.Schema {
+	schema, err := jsonschema.For[T](nil)
+	if err != nil {
+		panic(err)
+	}
+	items := schema.Properties[field]
+	items.Type = "array"
+	items.Types = nil
+	return schema
+}
+
+func addTool[I, O any](server *mcp.Server, tool *mcp.Tool, call func(context.Context, *usecase.Grant, I) (O, error)) {
 	mcp.AddTool(server, tool, func(ctx context.Context, _ *mcp.CallToolRequest, in I) (*mcp.CallToolResult, O, error) {
 		g := grant(ctx)
 		out, err := call(ctx, g, in)
-		slog.InfoContext(ctx, "MCP tool call", "tool", name, "user_id", g.UserID, "token_id", g.TokenID, "success", err == nil)
+		logger := slog.Default()
+		if app, ok := any(in).(applicationInput); ok && slices.Contains(g.ApplicationIDs, app.ApplicationID) {
+			logger = logger.With("application_id", app.ApplicationID)
+		}
+		logger.InfoContext(ctx, "MCP tool call", "tool", tool.Name, "user_id", g.UserID, "token_id", g.TokenID, "success", err == nil)
 		if err != nil {
-			return nil, out, errors.New("resource unavailable")
+			if !tool.Annotations.ReadOnlyHint {
+				return nil, out, errors.New("resource unavailable or operation failed. Check get_application before retrying. Starting a running application restarts it")
+			}
+			return nil, out, errors.New("resource unavailable. Check the IDs and token permissions")
 		}
 		return nil, out, nil
 	})
@@ -87,16 +121,21 @@ type controlResult struct {
 }
 
 func newServer(s *usecase.Service, p permissions) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "neoshowcase", Version: "1"}, nil)
-	addTool(server, "list_applications", "List the applications accessible with this token.", true, func(ctx context.Context, g *usecase.Grant, _ struct{}) ([]application, error) {
+	// Each grant selects a fixed catalog. The SDK also serves an empty prompts/list.
+	server := mcp.NewServer(&mcp.Implementation{Name: "neoshowcase", Version: "1"}, &mcp.ServerOptions{Capabilities: &mcp.ServerCapabilities{
+		Tools: &mcp.ToolCapabilities{}, Prompts: &mcp.PromptCapabilities{},
+	}})
+	appsTool := readTool("list_applications", "List applications", "List accessible applications with IDs and current state. Use the ID to distinguish applications with the same name.")
+	appsTool.OutputSchema = listSchema[applicationList]("applications")
+	addTool(server, appsTool, func(ctx context.Context, g *usecase.Grant, _ struct{}) (applicationList, error) {
 		apps, err := s.Applications(ctx, g, "")
 		out := make([]application, 0, len(apps))
 		for _, a := range apps {
 			out = append(out, appStatus(a))
 		}
-		return out, err
+		return applicationList{Applications: out}, err
 	})
-	addTool(server, "get_application", "Get an application's desired and current container state.", true, func(ctx context.Context, g *usecase.Grant, in applicationInput) (application, error) {
+	addTool(server, readTool("get_application", "Get application status", "Get the desired running state and current container state. Container state applies only to runtime applications."), func(ctx context.Context, g *usecase.Grant, in applicationInput) (application, error) {
 		if in.ApplicationID == "" {
 			return application{}, errors.New("missing application ID")
 		}
@@ -107,11 +146,19 @@ func newServer(s *usecase.Service, p permissions) *mcp.Server {
 		return appStatus(apps[0]), nil
 	})
 	if p.controlApplications {
-		addTool(server, "start_application", "Start an application or restart it if already running. This fetches the repository and may deploy a new revision.", false, func(ctx context.Context, g *usecase.Grant, in applicationInput) (controlResult, error) {
+		addTool(server, &mcp.Tool{
+			Name: "start_application", Title: "Start or restart application",
+			Description: "Start an application or restart it if running. Refreshing the repository can also trigger deployments for other applications sharing it. Check get_application after the request.",
+			Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(true)},
+		}, func(ctx context.Context, g *usecase.Grant, in applicationInput) (controlResult, error) {
 			err := s.StartApplication(ctx, g, in.ApplicationID)
 			return controlResult{Accepted: err == nil}, err
 		})
-		addTool(server, "stop_application", "Stop an application, interrupting service.", false, func(ctx context.Context, g *usecase.Grant, in applicationInput) (controlResult, error) {
+		addTool(server, &mcp.Tool{
+			Name: "stop_application", Title: "Stop application",
+			Description: "Stop an application, interrupting service. Check get_application after the request.",
+			Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
+		}, func(ctx context.Context, g *usecase.Grant, in applicationInput) (controlResult, error) {
 			err := s.StopApplication(ctx, g, in.ApplicationID)
 			return controlResult{Accepted: err == nil}, err
 		})
@@ -119,15 +166,17 @@ func newServer(s *usecase.Service, p permissions) *mcp.Server {
 	if !p.readBuilds {
 		return server
 	}
-	addTool(server, "list_builds", "List up to 20 most recent builds of an application, newest first.", true, func(ctx context.Context, g *usecase.Grant, in applicationInput) ([]build, error) {
+	buildsTool := readTool("list_builds", "List builds", "List up to 20 recent builds, newest first. Use a returned build ID with get_build.")
+	buildsTool.OutputSchema = listSchema[buildList]("builds")
+	addTool(server, buildsTool, func(ctx context.Context, g *usecase.Grant, in applicationInput) (buildList, error) {
 		builds, err := s.Builds(ctx, g, in.ApplicationID, "")
 		out := make([]build, 0, len(builds))
 		for _, b := range builds {
 			out = append(out, buildStatus(b))
 		}
-		return out, err
+		return buildList{Builds: out}, err
 	})
-	addTool(server, "get_build", "Get the status and timing of one application build.", true, func(ctx context.Context, g *usecase.Grant, in buildInput) (build, error) {
+	addTool(server, readTool("get_build", "Get build status", "Get the status and timing of one build belonging to the specified application."), func(ctx context.Context, g *usecase.Grant, in buildInput) (build, error) {
 		if in.BuildID == "" {
 			return build{}, errors.New("missing build ID")
 		}
