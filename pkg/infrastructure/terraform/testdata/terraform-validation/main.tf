@@ -68,3 +68,23 @@ resource "neoshowcase_user_key" "validation" {
   name       = "example"
   public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIALWIALnhPWigJA3njldxcM91PEkQQN231Ow7czCg8zD"
 }
+
+data "neoshowcase_user" "owner" {
+  name = "example"
+}
+
+data "neoshowcase_repository" "existing" {
+  id = "repository-id"
+}
+
+data "neoshowcase_repository_refs" "remote" {
+  repository_id = data.neoshowcase_repository.existing.id
+}
+
+data "neoshowcase_application" "existing" {
+  id = "application-id"
+}
+
+data "neoshowcase_build" "existing" {
+  id = "build-id"
+}

@@ -41,12 +41,17 @@ The provider currently supports:
 - Resource: [`neoshowcase_user_key`](resources/user_key.md)
 - Data source: `neoshowcase_current_user`
 - Data source: `neoshowcase_system_info`
+- Data source: [`neoshowcase_user`](data-sources/user.md)
+- Data source: [`neoshowcase_repository`](data-sources/repository.md)
+- Data source: [`neoshowcase_repository_refs`](data-sources/repository_refs.md)
+- Data source: [`neoshowcase_application`](data-sources/application.md)
+- Data source: [`neoshowcase_build`](data-sources/build.md)
 
 Configuration examples are available under [`examples`](../examples).
 
 ### Repository ownership
 
-If you already own a repository with the configured URL, the provider can adopt it and reconcile its authentication and owners. A subsequent destroy can delete the adopted repository.
+Use the repository data source for read-only access. The repository resource checks your owned repositories before creation. If the configured URL matches, it will adopt the existing repository and reconcile its authentication and owners. A subsequent destroy can delete the adopted repository.
 
 The user resolved from the authenticated session is always included as the authoritative repository owner. `additional_owner_ids` is the exact set of other owners managed by Terraform; do not include the authenticated user in it.
 
@@ -68,6 +73,8 @@ Terraform detects added and removed environment-variable keys. Because write-onl
 
 The repository ID and the `use_mariadb` and `use_mongodb` settings cannot be changed in place and therefore replace the application. The provider creates an application in the stopped state, configures its owners and environment variables, and only then starts it when `running = true`.
 
-When a create or update requires a new build for a running application, the provider waits up to 10 minutes for that build. It checks immediately and then every 11 seconds, matching `neoshowcase-cli`; only a `SUCCEEDED` build completes the Terraform operation successfully.
+When a create or update requires a new build for a running application, the provider waits up to 10 minutes for that build. It checks immediately and then every 11 seconds. Only a `SUCCEEDED` build completes the Terraform operation successfully.
+
+Resending an unchanged environment variable with a higher version does not require a new build. When reverting to an earlier configuration, NeoShowcase may reuse an older build. The Gateway does not identify which historical build matches that configuration, so the wait can time out.
 
 The authenticated user is treated as the authoritative owner of applications, as it is for repositories. Other owners are managed separately through `additional_owner_ids`.

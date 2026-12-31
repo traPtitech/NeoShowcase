@@ -8,6 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 
 	currentuserdatasource "github.com/traPtitech/neoshowcase/pkg/infrastructure/terraform/internal/datasource/currentuser"
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/terraform/internal/datasource/lookup"
 	systeminfodatasource "github.com/traPtitech/neoshowcase/pkg/infrastructure/terraform/internal/datasource/systeminfo"
 	applicationresource "github.com/traPtitech/neoshowcase/pkg/infrastructure/terraform/internal/resource/application"
 	repositoryresource "github.com/traPtitech/neoshowcase/pkg/infrastructure/terraform/internal/resource/repository"
@@ -45,5 +46,10 @@ func (p *neoShowcaseProvider) DataSources(_ context.Context) []func() datasource
 	return []func() datasource.DataSource{
 		currentuserdatasource.New,
 		systeminfodatasource.New,
+		lookup.User,
+		lookup.Repository,
+		lookup.RepositoryRefs,
+		lookup.Application,
+		lookup.Build,
 	}
 }

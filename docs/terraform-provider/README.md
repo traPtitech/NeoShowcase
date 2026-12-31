@@ -29,7 +29,7 @@ mise exec terraform@1.17.3 -- go test -count=1 -tags=integration ./pkg/infrastru
 ```
 
 The integration test builds the plugin and runs Terraform against a local Connect test server.
-It checks create, update, clean plans, write-only secret handling and destroy without accessing a NeoShowcase deployment.
+It checks data source results, in-place updates, SSH key replacement, secret rotation, clean plans and destroy without accessing a NeoShowcase deployment.
 
 ## Reference
 
@@ -37,3 +37,5 @@ It checks create, update, clean plans, write-only secret handling and destroy wi
 - [Repository](docs/resources/repository.md) and [application](docs/resources/application.md) resources
 - [SSH public key](docs/resources/user_key.md) resource
 - [Current user](docs/data-sources/current_user.md) and [system info](docs/data-sources/system_info.md) data sources
+- [User](docs/data-sources/user.md), [repository](docs/data-sources/repository.md) and [Git refs](docs/data-sources/repository_refs.md) data sources
+- [Application](docs/data-sources/application.md) and [build](docs/data-sources/build.md) data sources
