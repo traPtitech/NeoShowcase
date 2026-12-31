@@ -34,6 +34,14 @@ spec:
       {{- end }}
 
       volumes:
+        {{- if .mcp.enabled }}
+        - name: mcp-directory
+          secret:
+            secretName: {{ required "gateway.mcp.existingSecret is required when MCP is enabled" .mcp.existingSecret | quote }}
+            items:
+              - key: token
+                path: token
+        {{- end }}
         - name: config
           configMap:
             name: ns-config
@@ -91,6 +99,11 @@ spec:
                   name: {{ $.Values.secret.ns.existingName }}
                   key: mongodb-password
           volumeMounts:
+            {{- if .mcp.enabled }}
+            - mountPath: /opt/mcp
+              name: mcp-directory
+              readOnly: true
+            {{- end }}
             - mountPath: /opt/config/ns.yaml
               name: config
               subPath: ns.yaml

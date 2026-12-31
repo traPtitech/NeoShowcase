@@ -13,6 +13,8 @@ Use and expose traefik when possible.
 Authentication is done by proxy authentication.
 By default, it uses [traefik-forward-auth](https://github.com/traPtitech/traefik-forward-auth).
 
+See [Remote MCP](mcp.md) to enable scoped, read-only access for MCP clients.
+
 ## Using docker
 
 See [../compose.yaml](../compose.yaml) for required components.

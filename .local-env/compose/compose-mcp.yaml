@@ -1,0 +1,16 @@
+# Optional overlay for a local test directory. The default dev login is shared.
+services:
+  ns-gateway:
+    environment:
+      NS_COMPONENTS_GATEWAY_MCP_ENABLED: "true"
+      NS_COMPONENTS_GATEWAY_MCP_TRAQORIGIN: ${NS_MCP_TRAQ_ORIGIN:?Set the test traQ origin}
+      NS_COMPONENTS_GATEWAY_MCP_TRAQTOKENFILE: /run/secrets/mcp-directory
+    secrets:
+      - mcp-directory
+    labels:
+      - "traefik.http.routers.ns-mcp.rule=Host(`ns.local.trapti.tech`) && Path(`/mcp`)"
+      - "traefik.http.routers.ns-mcp.service=ns-gateway"
+
+secrets:
+  mcp-directory:
+    file: ${NS_MCP_TRAQ_TOKEN_FILE:?Set the test directory credential file}

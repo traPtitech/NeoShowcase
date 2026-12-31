@@ -128,6 +128,12 @@ data:
         port: 8080
         avatarBaseURL: {{ $.Values.auth.avatarBaseURL }}
         authHeader: {{ $.Values.auth.header }}
+        {{- if $.Values.gateway.mcp.enabled }}
+        mcp:
+          enabled: true
+          traQOrigin: {{ $.Values.gateway.mcp.traQOrigin | quote }}
+          traQTokenFile: /opt/mcp/token
+        {{- end }}
         controller:
           url: http://{{ $.Release.Name }}-controller.{{ $.Release.Namespace }}.svc.cluster.local:10000
         mariadb:
