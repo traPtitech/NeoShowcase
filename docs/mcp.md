@@ -89,6 +89,23 @@ Incoming MCP tokens are never forwarded to traQ.
 
 ## Local testing
 
+### Try the tools with Codex
+
+Run `mise run test:mcp` from the repository root. Copy the printed command
+into another terminal to start your own Codex CLI session with the temporary
+`neoshowcase_local` server. The command leaves your saved configuration alone.
+Codex is never started by the test suite.
+
+Ask Codex to “Use neoshowcase_local to list my applications and check the
+latest build of Bookshop.” Expect one running application and a successful
+build. The server listens on loopback until Ctrl+C or one hour has elapsed.
+
+This uses the real MCP handler with sample data and a dummy bearer token.
+It requires no Docker, traQ account or PAT. To test token issuance and
+directory checks, use the full development environment below.
+
+### Run the Gateway with traQ
+
 Use an isolated test traQ instance with an account matching the development
 proxy user. The default development proxy shares one identity across browsers.
 Keep this setup private and use test data only.

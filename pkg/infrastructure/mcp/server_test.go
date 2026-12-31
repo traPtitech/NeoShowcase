@@ -16,13 +16,15 @@ import (
 	usecase "github.com/traPtitech/neoshowcase/pkg/usecase/mcp"
 )
 
+const testBearerToken = "external-token"
+
 type testAuthenticator struct {
 	grant *usecase.Grant
 	err   error
 }
 
 func (a *testAuthenticator) Authenticate(_ context.Context, key string) (*usecase.Grant, error) {
-	if key != "external-token" {
+	if key != testBearerToken {
 		return nil, usecase.ErrInvalidToken
 	}
 	return a.grant, a.err
@@ -34,7 +36,10 @@ func (apps) GetApplications(_ context.Context, c domain.GetApplicationCondition)
 	if c.UserID.V != "owner" || len(c.IDIn.V) != 1 || c.IDIn.V[0] != "shop" {
 		return nil, nil
 	}
-	return []*domain.Application{{ID: "shop", Name: "Bookshop", Container: domain.ContainerStateRunning, ContainerMessage: "private", OwnerIDs: []string{"private"}}}, nil
+	return []*domain.Application{{
+		ID: "shop", Name: "Bookshop", Running: true, Container: domain.ContainerStateRunning,
+		ContainerMessage: "private", OwnerIDs: []string{"private"},
+	}}, nil
 }
 
 type builds struct{ domain.BuildRepository }
@@ -43,7 +48,10 @@ func (builds) GetBuilds(_ context.Context, c domain.GetBuildCondition) ([]*domai
 	if c.ApplicationID.V != "shop" || (c.ID.Valid && c.ID.V != "build") {
 		return nil, nil
 	}
-	return []*domain.Build{{ID: "build", ApplicationID: "shop", Status: domain.BuildStatusSucceeded, ConfigHash: "private"}}, nil
+	return []*domain.Build{{
+		ID: "build", ApplicationID: "shop", Status: domain.BuildStatusSucceeded,
+		QueuedAt: time.Date(2026, time.January, 15, 9, 0, 0, 0, time.UTC), ConfigHash: "private",
+	}}, nil
 }
 
 func TestStreamableHTTP(t *testing.T) {
@@ -66,7 +74,7 @@ func TestStreamableHTTP(t *testing.T) {
 		return w
 	}
 	const list = `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`
-	const key = "external-token"
+	const key = testBearerToken
 	require.Equal(t, 401, request(list, "", "").Code)
 	require.Equal(t, 403, request(list, key, "https://other.test").Code)
 	rpc := func(body string) string {
@@ -108,7 +116,7 @@ func TestGoSDKClientWithoutPAT(t *testing.T) {
 	authenticator := &testAuthenticator{grant: &usecase.Grant{UserID: "owner", ApplicationIDs: []string{"shop"}, ExpiresAt: time.Now().Add(time.Hour)}}
 	handler := NewHandler(usecase.NewService(apps{}, builds{}), authenticator)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Header.Set("Authorization", "Bearer external-token")
+		r.Header.Set("Authorization", "Bearer "+testBearerToken)
 		handler.ServeHTTP(w, r)
 	}))
 	defer server.Close()
