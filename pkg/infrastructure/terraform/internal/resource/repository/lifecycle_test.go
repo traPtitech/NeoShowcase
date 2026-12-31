@@ -65,7 +65,7 @@ func (c *repositoryClient) GetRepository(context.Context, *pb.RepositoryIdReques
 	return c.existing, nil
 }
 
-func repositoryInputs(t *testing.T, version int64) (tfsdk.Plan, tfsdk.Config) {
+func repositoryInputs(t *testing.T, version int64, additionalOwners ...string) (tfsdk.Plan, tfsdk.Config) {
 	t.Helper()
 	auth := authModel{Method: types.StringValue("basic"), Username: types.StringValue("git"), PasswordVersion: types.Int64Value(version)}
 	object, diags := types.ObjectValueFrom(t.Context(), authAttributeTypes, auth)
@@ -79,6 +79,11 @@ func repositoryInputs(t *testing.T, version int64) (tfsdk.Plan, tfsdk.Config) {
 	}
 	if diags := plan.Set(t.Context(), model); diags.HasError() {
 		t.Fatal(diags)
+	}
+	if len(additionalOwners) > 0 {
+		if d := plan.SetAttribute(t.Context(), path.Root("additional_owner_ids"), additionalOwners); d.HasError() {
+			t.Fatal(d)
+		}
 	}
 	cfg := plan
 	if diags := cfg.SetAttribute(t.Context(), path.Root("auth").AtName("password_wo"), "new password"); diags.HasError() {
@@ -134,6 +139,42 @@ func TestRepositoryCreateAdoption(t *testing.T) {
 			}
 			if tc.wantUpdate && (client.updated.Id != tc.wantID || !slices.Equal(client.updated.GetOwnerIds().GetOwnerIds(), []string{"me"}) || client.updated.GetAuth().GetBasic().GetPassword() != "new password") {
 				t.Fatal("adoption must reconcile credentials and owners")
+			}
+		})
+	}
+}
+
+func TestRepositoryOwnerSyncAfterCreation(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		updateErr  error
+		wantOwners []string
+	}{
+		{"sync succeeds", nil, []string{"me", "other"}},
+		{"sync fails but created ID is retained", connect.NewError(connect.CodeUnavailable, "unavailable"), []string{"me"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &repositoryClient{updateErr: tc.updateErr}
+			r := repositoryResource{session: &gateway.Session{Client: client, CurrentUser: &pb.User{Id: "me"}}}
+			plan, cfg := repositoryInputs(t, 1, "other")
+			resp := resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema}}
+			r.Create(t.Context(), resource.CreateRequest{Plan: plan, Config: cfg}, &resp)
+			if resp.Diagnostics.HasError() != (tc.updateErr != nil) {
+				t.Fatalf("unexpected owner sync diagnostics: %v", resp.Diagnostics)
+			}
+			if client.updated.GetId() != "created" || !slices.Equal(client.updated.GetOwnerIds().GetOwnerIds(), []string{"me", "other"}) {
+				t.Fatal("expected owner sync on the newly created repository")
+			}
+			if resp.State.Raw.IsNull() {
+				t.Fatal("owner sync must preserve the created repository in state")
+			}
+			var state resourceModel
+			if d := resp.State.Get(t.Context(), &state); d.HasError() {
+				t.Fatal(d)
+			}
+			owners, d := stringsFromSet(t.Context(), state.EffectiveOwnerIDs)
+			if d.HasError() || state.ID.ValueString() != "created" || !slices.Equal(owners, tc.wantOwners) {
+				t.Fatalf("state ID = %s, owners = %v, want created and %v", state.ID, owners, tc.wantOwners)
 			}
 		})
 	}
