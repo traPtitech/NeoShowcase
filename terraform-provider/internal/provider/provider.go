@@ -9,6 +9,7 @@ import (
 
 	currentuserdatasource "github.com/traPtitech/neoshowcase/terraform-provider/internal/provider/datasource/currentuser"
 	systeminfodatasource "github.com/traPtitech/neoshowcase/terraform-provider/internal/provider/datasource/systeminfo"
+	repositoryresource "github.com/traPtitech/neoshowcase/terraform-provider/internal/provider/resource/repository"
 )
 
 const typeName = "neoshowcase"
@@ -32,6 +33,7 @@ func (p *neoShowcaseProvider) Metadata(_ context.Context, _ provider.MetadataReq
 
 func (p *neoShowcaseProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
+		repositoryresource.New,
 	}
 }
 
