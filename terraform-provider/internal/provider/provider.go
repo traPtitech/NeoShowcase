@@ -1,0 +1,43 @@
+package provider
+
+import (
+	"context"
+
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/provider"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+
+	currentuserdatasource "github.com/traPtitech/neoshowcase/terraform-provider/internal/provider/datasource/currentuser"
+	systeminfodatasource "github.com/traPtitech/neoshowcase/terraform-provider/internal/provider/datasource/systeminfo"
+)
+
+const typeName = "neoshowcase"
+
+var _ provider.Provider = (*neoShowcaseProvider)(nil)
+
+type neoShowcaseProvider struct {
+	version string
+}
+
+func New(version string) func() provider.Provider {
+	return func() provider.Provider {
+		return &neoShowcaseProvider{version: version}
+	}
+}
+
+func (p *neoShowcaseProvider) Metadata(_ context.Context, _ provider.MetadataRequest, response *provider.MetadataResponse) {
+	response.TypeName = typeName
+	response.Version = p.version
+}
+
+func (p *neoShowcaseProvider) Resources(_ context.Context) []func() resource.Resource {
+	return []func() resource.Resource{
+	}
+}
+
+func (p *neoShowcaseProvider) DataSources(_ context.Context) []func() datasource.DataSource {
+	return []func() datasource.DataSource{
+		currentuserdatasource.New,
+		systeminfodatasource.New,
+	}
+}
