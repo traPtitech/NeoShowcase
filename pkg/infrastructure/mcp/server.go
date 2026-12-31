@@ -129,6 +129,9 @@ func NewHandler(s *usecase.Service) http.Handler {
 		}
 		return apps
 	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	// TODO: When an OAuth 2.1 authorization server is available, advertise it via
+	// protected resource metadata and inject a verifier here. Validate the issuer,
+	// this MCP endpoint's audience, token validity and scopes before dispatching tools.
 	verify := func(ctx context.Context, key string, _ *http.Request) (*auth.TokenInfo, error) {
 		t, err := s.Authenticate(ctx, key)
 		if errors.Is(err, usecase.ErrInvalidToken) {

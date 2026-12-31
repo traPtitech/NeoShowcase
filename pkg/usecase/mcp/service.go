@@ -70,6 +70,10 @@ func (s *Service) Revoke(ctx context.Context, userID, id string) error {
 	return s.tokens.Revoke(ctx, userID, id)
 }
 
+// TODO: When adding external access tokens, separate the grant used by Applications
+// and Builds from the stored PAT. Map (issuer, subject) to a local user ID and
+// resolve the permitted application IDs and operations for both token types.
+// Keep current ownership checks local even when the authorization server grants a scope.
 func (s *Service) Authenticate(ctx context.Context, key string) (*domain.MCPToken, error) {
 	if !strings.HasPrefix(key, prefix) {
 		return nil, ErrInvalidToken
