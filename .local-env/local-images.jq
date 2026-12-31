@@ -5,7 +5,8 @@ def is_local_image:
 
 def use_local_image:
   if is_local_image then
-    .image |= sub(":main$"; ":" + $tag)
+    .image |= (if $pull_policy == "Never" then sub("^ghcr.io/traptitech/"; "") else . end
+               | sub(":main$"; ":" + $tag))
     | .imagePullPolicy = $pull_policy
   else
     .

@@ -112,6 +112,8 @@ services:
 
   # Uncomment if testing gitea integration
   #  ns-gitea-integration:
+  #    image: ns-gitea-integration:local
+  #    pull_policy: never
   #    build:
   #      context: .
   #      target: ns-gitea-integration
@@ -143,6 +145,8 @@ services:
       - default
 
   ns-auth-dev:
+    image: ns-auth-dev:local
+    pull_policy: never
     build:
       context: .
       target: ns-auth-dev
@@ -287,6 +291,8 @@ services:
       - default
 
   ns-ssgen:
+    image: ns-ssgen:local
+    pull_policy: never
     build:
       context: .
       target: ns-ssgen
