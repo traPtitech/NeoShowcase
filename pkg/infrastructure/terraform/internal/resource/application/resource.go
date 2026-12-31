@@ -284,8 +284,16 @@ func (r *applicationResource) Update(ctx context.Context, request resource.Updat
 		return
 	}
 	environmentVariablesChanged := environmentVariablesDiffer(planVariables, stateVariables)
-	buildInputsChanged := !plan.RefName.Equal(state.RefName) || buildConfigChanged(plan.Build, state.Build) || environmentVariablesChanged
+	buildInputsChanged := !plan.RefName.Equal(state.RefName) || buildConfigChanged(plan.Build, state.Build)
 	shouldWaitForBuild := plan.Running.ValueBool() && (buildInputsChanged || (!state.Running.ValueBool() && state.CurrentBuildID.ValueString() == ""))
+	if plan.Running.ValueBool() && !shouldWaitForBuild && environmentVariablesChanged {
+		var err error
+		shouldWaitForBuild, err = r.environmentBuildInputsChanged(ctx, state.ID.ValueString(), planVariables, configVariables, stateVariables)
+		if err != nil {
+			response.Diagnostics.AddError("Unable to check environment variables before updating NeoShowcase application", err.Error())
+			return
+		}
+	}
 	var excludedBuildIDs map[string]struct{}
 	if shouldWaitForBuild {
 		var cancel context.CancelFunc
@@ -369,6 +377,36 @@ func (r *applicationResource) Delete(ctx context.Context, request resource.Delet
 	if _, err := r.session.Client.DeleteApplication(ctx, &pb.ApplicationIdRequest{Id: application.GetId()}); err != nil && !gateway.IsNotFound(err) {
 		response.Diagnostics.AddError("Unable to delete NeoShowcase application", err.Error())
 	}
+}
+
+// CD deduplicates builds by actual values, irrespective of Terraform's write-only
+// version counters. Compare only the writes about to be sent, without storing secrets in state.
+func (r *applicationResource) environmentBuildInputsChanged(ctx context.Context, applicationID string, desired, configured, prior map[string]environmentVariableModel) (bool, error) {
+	if len(desired) != len(prior) {
+		return true, nil
+	}
+	current, err := r.session.Client.GetEnvVars(ctx, &pb.ApplicationIdRequest{Id: applicationID})
+	if err != nil {
+		return false, err
+	}
+	values := make(map[string]string, len(current.GetVariables()))
+	for _, variable := range current.GetVariables() {
+		if !variable.GetSystem() {
+			values[variable.GetKey()] = variable.GetValue()
+		}
+	}
+	for key, variable := range desired {
+		previous, existed := prior[key]
+		if !existed {
+			return true, nil
+		}
+		if !variable.Version.Equal(previous.Version) {
+			if value, ok := values[key]; !ok || value != configured[key].Value.ValueString() {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 func (r *applicationResource) reconcileEnvironmentVariables(ctx context.Context, applicationID string, desired, configured, prior map[string]environmentVariableModel, diagnostics *diag.Diagnostics) {
