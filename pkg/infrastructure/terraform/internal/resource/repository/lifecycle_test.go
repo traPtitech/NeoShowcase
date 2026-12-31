@@ -141,15 +141,19 @@ func TestRepositoryCreateAdoption(t *testing.T) {
 
 func TestRepositoryPasswordRotation(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		version int64
-		rotate  bool
+		name      string
+		priorName string
+		version   int64
+		rename    bool
+		rotate    bool
 	}{
-		{"rename only", 1, false},
-		{"new password version", 2, true},
+		{"unchanged", "desired", 1, false, false},
+		{"rename only", "original", 1, true, false},
+		{"password only", "desired", 2, false, true},
+		{"rename and password", "original", 2, true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			client := &repositoryClient{existing: &pb.Repository{Id: "existing", Name: "original", Url: "https://example.com/repo.git", OwnerIds: []string{"me"}, AuthMethod: pb.Repository_BASIC}}
+			client := &repositoryClient{existing: &pb.Repository{Id: "existing", Name: tc.priorName, Url: "https://example.com/repo.git", OwnerIds: []string{"me"}, AuthMethod: pb.Repository_BASIC}}
 			r := repositoryResource{session: &gateway.Session{Client: client, CurrentUser: &pb.User{Id: "me"}}}
 			old, _ := repositoryInputs(t, 1)
 			var model resourceModel
@@ -170,8 +174,16 @@ func TestRepositoryPasswordRotation(t *testing.T) {
 			if resp.Diagnostics.HasError() {
 				t.Fatal(resp.Diagnostics)
 			}
-			if client.updated.GetName() != "desired" {
-				t.Fatal("missing rename")
+			if (client.updated != nil) != (tc.rename || tc.rotate) {
+				t.Fatalf("UpdateRepository called = %t", client.updated != nil)
+			}
+			if update := client.updated; update != nil {
+				if update.Id != "existing" || update.Url != nil || update.OwnerIds != nil {
+					t.Fatal("expected only name or authentication changes on the existing repository")
+				}
+				if (update.Name != nil) != tc.rename || (tc.rename && update.GetName() != "desired") {
+					t.Fatalf("unexpected name update: %q", update.GetName())
+				}
 			}
 			if tc.rotate {
 				basic := client.updated.GetAuth().GetBasic()
@@ -179,7 +191,7 @@ func TestRepositoryPasswordRotation(t *testing.T) {
 					t.Fatal("missing BASIC credentials")
 				}
 			} else if client.updated.GetAuth() != nil {
-				t.Fatal("unexpected credentials on rename")
+				t.Fatal("unexpected credentials with unchanged password version")
 			}
 			if d := resp.State.Get(t.Context(), &model); d.HasError() {
 				t.Fatal(d)
