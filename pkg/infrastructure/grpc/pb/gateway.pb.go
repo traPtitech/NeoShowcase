@@ -268,7 +268,7 @@ func (x Repository_AuthMethod) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Repository_AuthMethod.Descriptor instead.
 func (Repository_AuthMethod) EnumDescriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{7, 0}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{12, 0}
 }
 
 type AutoShutdownConfig_StartupBehavior int32
@@ -317,7 +317,7 @@ func (x AutoShutdownConfig_StartupBehavior) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AutoShutdownConfig_StartupBehavior.Descriptor instead.
 func (AutoShutdownConfig_StartupBehavior) EnumDescriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{9, 0}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{14, 0}
 }
 
 type Application_ContainerState int32
@@ -378,7 +378,7 @@ func (x Application_ContainerState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Application_ContainerState.Descriptor instead.
 func (Application_ContainerState) EnumDescriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{21, 0}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{26, 0}
 }
 
 type GetRepositoriesRequest_Scope int32
@@ -431,7 +431,7 @@ func (x GetRepositoriesRequest_Scope) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use GetRepositoriesRequest_Scope.Descriptor instead.
 func (GetRepositoriesRequest_Scope) EnumDescriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{44, 0}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{49, 0}
 }
 
 type GetApplicationsRequest_Scope int32
@@ -480,7 +480,7 @@ func (x GetApplicationsRequest_Scope) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use GetApplicationsRequest_Scope.Descriptor instead.
 func (GetApplicationsRequest_Scope) EnumDescriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{52, 0}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{57, 0}
 }
 
 type SSHInfo struct {
@@ -732,6 +732,7 @@ type SystemInfo struct {
 	Version string `protobuf:"bytes,6,opt,name=version,proto3" json:"version,omitempty"`
 	// revision NeoShowcase version
 	Revision      string `protobuf:"bytes,7,opt,name=revision,proto3" json:"revision,omitempty"`
+	McpEnabled    bool   `protobuf:"varint,8,opt,name=mcp_enabled,json=mcpEnabled,proto3" json:"mcp_enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -815,6 +816,289 @@ func (x *SystemInfo) GetRevision() string {
 	return ""
 }
 
+func (x *SystemInfo) GetMcpEnabled() bool {
+	if x != nil {
+		return x.McpEnabled
+	}
+	return false
+}
+
+type MCPToken struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	ApplicationIds []string               `protobuf:"bytes,3,rep,name=application_ids,json=applicationIds,proto3" json:"application_ids,omitempty"`
+	ReadBuilds     bool                   `protobuf:"varint,4,opt,name=read_builds,json=readBuilds,proto3" json:"read_builds,omitempty"`
+	ExpiresAt      *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *MCPToken) Reset() {
+	*x = MCPToken{}
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPToken) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPToken) ProtoMessage() {}
+
+func (x *MCPToken) ProtoReflect() protoreflect.Message {
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPToken.ProtoReflect.Descriptor instead.
+func (*MCPToken) Descriptor() ([]byte, []int) {
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *MCPToken) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *MCPToken) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *MCPToken) GetApplicationIds() []string {
+	if x != nil {
+		return x.ApplicationIds
+	}
+	return nil
+}
+
+func (x *MCPToken) GetReadBuilds() bool {
+	if x != nil {
+		return x.ReadBuilds
+	}
+	return false
+}
+
+func (x *MCPToken) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type CreateMCPTokenRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	ApplicationIds []string               `protobuf:"bytes,2,rep,name=application_ids,json=applicationIds,proto3" json:"application_ids,omitempty"`
+	ReadBuilds     bool                   `protobuf:"varint,3,opt,name=read_builds,json=readBuilds,proto3" json:"read_builds,omitempty"`
+	LifetimeDays   int32                  `protobuf:"varint,4,opt,name=lifetime_days,json=lifetimeDays,proto3" json:"lifetime_days,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CreateMCPTokenRequest) Reset() {
+	*x = CreateMCPTokenRequest{}
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateMCPTokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateMCPTokenRequest) ProtoMessage() {}
+
+func (x *CreateMCPTokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateMCPTokenRequest.ProtoReflect.Descriptor instead.
+func (*CreateMCPTokenRequest) Descriptor() ([]byte, []int) {
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *CreateMCPTokenRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateMCPTokenRequest) GetApplicationIds() []string {
+	if x != nil {
+		return x.ApplicationIds
+	}
+	return nil
+}
+
+func (x *CreateMCPTokenRequest) GetReadBuilds() bool {
+	if x != nil {
+		return x.ReadBuilds
+	}
+	return false
+}
+
+func (x *CreateMCPTokenRequest) GetLifetimeDays() int32 {
+	if x != nil {
+		return x.LifetimeDays
+	}
+	return 0
+}
+
+type CreateMCPTokenResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateMCPTokenResponse) Reset() {
+	*x = CreateMCPTokenResponse{}
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateMCPTokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateMCPTokenResponse) ProtoMessage() {}
+
+func (x *CreateMCPTokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateMCPTokenResponse.ProtoReflect.Descriptor instead.
+func (*CreateMCPTokenResponse) Descriptor() ([]byte, []int) {
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *CreateMCPTokenResponse) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type GetMCPTokensResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tokens        []*MCPToken            `protobuf:"bytes,1,rep,name=tokens,proto3" json:"tokens,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMCPTokensResponse) Reset() {
+	*x = GetMCPTokensResponse{}
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMCPTokensResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMCPTokensResponse) ProtoMessage() {}
+
+func (x *GetMCPTokensResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMCPTokensResponse.ProtoReflect.Descriptor instead.
+func (*GetMCPTokensResponse) Descriptor() ([]byte, []int) {
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetMCPTokensResponse) GetTokens() []*MCPToken {
+	if x != nil {
+		return x.Tokens
+	}
+	return nil
+}
+
+type RevokeMCPTokenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeMCPTokenRequest) Reset() {
+	*x = RevokeMCPTokenRequest{}
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeMCPTokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeMCPTokenRequest) ProtoMessage() {}
+
+func (x *RevokeMCPTokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeMCPTokenRequest.ProtoReflect.Descriptor instead.
+func (*RevokeMCPTokenRequest) Descriptor() ([]byte, []int) {
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RevokeMCPTokenRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
 type User struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -827,7 +1111,7 @@ type User struct {
 
 func (x *User) Reset() {
 	*x = User{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[5]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -839,7 +1123,7 @@ func (x *User) String() string {
 func (*User) ProtoMessage() {}
 
 func (x *User) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[5]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -852,7 +1136,7 @@ func (x *User) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use User.ProtoReflect.Descriptor instead.
 func (*User) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{5}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *User) GetId() string {
@@ -896,7 +1180,7 @@ type UserKey struct {
 
 func (x *UserKey) Reset() {
 	*x = UserKey{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[6]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -908,7 +1192,7 @@ func (x *UserKey) String() string {
 func (*UserKey) ProtoMessage() {}
 
 func (x *UserKey) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[6]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -921,7 +1205,7 @@ func (x *UserKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserKey.ProtoReflect.Descriptor instead.
 func (*UserKey) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{6}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UserKey) GetId() string {
@@ -973,7 +1257,7 @@ type Repository struct {
 
 func (x *Repository) Reset() {
 	*x = Repository{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[7]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -985,7 +1269,7 @@ func (x *Repository) String() string {
 func (*Repository) ProtoMessage() {}
 
 func (x *Repository) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[7]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -998,7 +1282,7 @@ func (x *Repository) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Repository.ProtoReflect.Descriptor instead.
 func (*Repository) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{7}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Repository) GetId() string {
@@ -1055,7 +1339,7 @@ type SimpleCommit struct {
 
 func (x *SimpleCommit) Reset() {
 	*x = SimpleCommit{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[8]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1067,7 +1351,7 @@ func (x *SimpleCommit) String() string {
 func (*SimpleCommit) ProtoMessage() {}
 
 func (x *SimpleCommit) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[8]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1080,7 +1364,7 @@ func (x *SimpleCommit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SimpleCommit.ProtoReflect.Descriptor instead.
 func (*SimpleCommit) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{8}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SimpleCommit) GetHash() string {
@@ -1121,7 +1405,7 @@ type AutoShutdownConfig struct {
 
 func (x *AutoShutdownConfig) Reset() {
 	*x = AutoShutdownConfig{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[9]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1133,7 +1417,7 @@ func (x *AutoShutdownConfig) String() string {
 func (*AutoShutdownConfig) ProtoMessage() {}
 
 func (x *AutoShutdownConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[9]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1146,7 +1430,7 @@ func (x *AutoShutdownConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutoShutdownConfig.ProtoReflect.Descriptor instead.
 func (*AutoShutdownConfig) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{9}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AutoShutdownConfig) GetEnabled() bool {
@@ -1175,7 +1459,7 @@ type RuntimeConfig struct {
 
 func (x *RuntimeConfig) Reset() {
 	*x = RuntimeConfig{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[10]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1187,7 +1471,7 @@ func (x *RuntimeConfig) String() string {
 func (*RuntimeConfig) ProtoMessage() {}
 
 func (x *RuntimeConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[10]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1200,7 +1484,7 @@ func (x *RuntimeConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeConfig.ProtoReflect.Descriptor instead.
 func (*RuntimeConfig) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{10}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RuntimeConfig) GetUseMariadb() bool {
@@ -1241,7 +1525,7 @@ type BuildConfigRuntimeBuildpack struct {
 
 func (x *BuildConfigRuntimeBuildpack) Reset() {
 	*x = BuildConfigRuntimeBuildpack{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[11]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1253,7 +1537,7 @@ func (x *BuildConfigRuntimeBuildpack) String() string {
 func (*BuildConfigRuntimeBuildpack) ProtoMessage() {}
 
 func (x *BuildConfigRuntimeBuildpack) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[11]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1266,7 +1550,7 @@ func (x *BuildConfigRuntimeBuildpack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildConfigRuntimeBuildpack.ProtoReflect.Descriptor instead.
 func (*BuildConfigRuntimeBuildpack) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{11}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *BuildConfigRuntimeBuildpack) GetRuntimeConfig() *RuntimeConfig {
@@ -1294,7 +1578,7 @@ type BuildConfigRuntimeCmd struct {
 
 func (x *BuildConfigRuntimeCmd) Reset() {
 	*x = BuildConfigRuntimeCmd{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[12]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1306,7 +1590,7 @@ func (x *BuildConfigRuntimeCmd) String() string {
 func (*BuildConfigRuntimeCmd) ProtoMessage() {}
 
 func (x *BuildConfigRuntimeCmd) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[12]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1319,7 +1603,7 @@ func (x *BuildConfigRuntimeCmd) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildConfigRuntimeCmd.ProtoReflect.Descriptor instead.
 func (*BuildConfigRuntimeCmd) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{12}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *BuildConfigRuntimeCmd) GetRuntimeConfig() *RuntimeConfig {
@@ -1354,7 +1638,7 @@ type BuildConfigRuntimeDockerfile struct {
 
 func (x *BuildConfigRuntimeDockerfile) Reset() {
 	*x = BuildConfigRuntimeDockerfile{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[13]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1366,7 +1650,7 @@ func (x *BuildConfigRuntimeDockerfile) String() string {
 func (*BuildConfigRuntimeDockerfile) ProtoMessage() {}
 
 func (x *BuildConfigRuntimeDockerfile) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[13]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1379,7 +1663,7 @@ func (x *BuildConfigRuntimeDockerfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildConfigRuntimeDockerfile.ProtoReflect.Descriptor instead.
 func (*BuildConfigRuntimeDockerfile) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{13}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *BuildConfigRuntimeDockerfile) GetRuntimeConfig() *RuntimeConfig {
@@ -1413,7 +1697,7 @@ type StaticConfig struct {
 
 func (x *StaticConfig) Reset() {
 	*x = StaticConfig{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[14]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1425,7 +1709,7 @@ func (x *StaticConfig) String() string {
 func (*StaticConfig) ProtoMessage() {}
 
 func (x *StaticConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[14]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1438,7 +1722,7 @@ func (x *StaticConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StaticConfig.ProtoReflect.Descriptor instead.
 func (*StaticConfig) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{14}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *StaticConfig) GetArtifactPath() string {
@@ -1465,7 +1749,7 @@ type BuildConfigStaticBuildpack struct {
 
 func (x *BuildConfigStaticBuildpack) Reset() {
 	*x = BuildConfigStaticBuildpack{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[15]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1477,7 +1761,7 @@ func (x *BuildConfigStaticBuildpack) String() string {
 func (*BuildConfigStaticBuildpack) ProtoMessage() {}
 
 func (x *BuildConfigStaticBuildpack) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[15]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1490,7 +1774,7 @@ func (x *BuildConfigStaticBuildpack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildConfigStaticBuildpack.ProtoReflect.Descriptor instead.
 func (*BuildConfigStaticBuildpack) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{15}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *BuildConfigStaticBuildpack) GetStaticConfig() *StaticConfig {
@@ -1518,7 +1802,7 @@ type BuildConfigStaticCmd struct {
 
 func (x *BuildConfigStaticCmd) Reset() {
 	*x = BuildConfigStaticCmd{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[16]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1530,7 +1814,7 @@ func (x *BuildConfigStaticCmd) String() string {
 func (*BuildConfigStaticCmd) ProtoMessage() {}
 
 func (x *BuildConfigStaticCmd) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[16]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1543,7 +1827,7 @@ func (x *BuildConfigStaticCmd) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildConfigStaticCmd.ProtoReflect.Descriptor instead.
 func (*BuildConfigStaticCmd) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{16}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *BuildConfigStaticCmd) GetStaticConfig() *StaticConfig {
@@ -1578,7 +1862,7 @@ type BuildConfigStaticDockerfile struct {
 
 func (x *BuildConfigStaticDockerfile) Reset() {
 	*x = BuildConfigStaticDockerfile{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[17]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1590,7 +1874,7 @@ func (x *BuildConfigStaticDockerfile) String() string {
 func (*BuildConfigStaticDockerfile) ProtoMessage() {}
 
 func (x *BuildConfigStaticDockerfile) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[17]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1603,7 +1887,7 @@ func (x *BuildConfigStaticDockerfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildConfigStaticDockerfile.ProtoReflect.Descriptor instead.
 func (*BuildConfigStaticDockerfile) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{17}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *BuildConfigStaticDockerfile) GetStaticConfig() *StaticConfig {
@@ -1645,7 +1929,7 @@ type ApplicationConfig struct {
 
 func (x *ApplicationConfig) Reset() {
 	*x = ApplicationConfig{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[18]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1657,7 +1941,7 @@ func (x *ApplicationConfig) String() string {
 func (*ApplicationConfig) ProtoMessage() {}
 
 func (x *ApplicationConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[18]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1670,7 +1954,7 @@ func (x *ApplicationConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationConfig.ProtoReflect.Descriptor instead.
 func (*ApplicationConfig) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{18}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ApplicationConfig) GetBuildConfig() isApplicationConfig_BuildConfig {
@@ -1797,7 +2081,7 @@ type Website struct {
 
 func (x *Website) Reset() {
 	*x = Website{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[19]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1809,7 +2093,7 @@ func (x *Website) String() string {
 func (*Website) ProtoMessage() {}
 
 func (x *Website) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[19]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1822,7 +2106,7 @@ func (x *Website) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Website.ProtoReflect.Descriptor instead.
 func (*Website) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{19}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Website) GetId() string {
@@ -1892,7 +2176,7 @@ type PortPublication struct {
 
 func (x *PortPublication) Reset() {
 	*x = PortPublication{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[20]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1904,7 +2188,7 @@ func (x *PortPublication) String() string {
 func (*PortPublication) ProtoMessage() {}
 
 func (x *PortPublication) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[20]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1917,7 +2201,7 @@ func (x *PortPublication) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PortPublication.ProtoReflect.Descriptor instead.
 func (*PortPublication) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{20}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *PortPublication) GetInternetPort() int32 {
@@ -1966,7 +2250,7 @@ type Application struct {
 
 func (x *Application) Reset() {
 	*x = Application{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[21]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1978,7 +2262,7 @@ func (x *Application) String() string {
 func (*Application) ProtoMessage() {}
 
 func (x *Application) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[21]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1991,7 +2275,7 @@ func (x *Application) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Application.ProtoReflect.Descriptor instead.
 func (*Application) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{21}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Application) GetId() string {
@@ -2125,7 +2409,7 @@ type ApplicationEnvVar struct {
 
 func (x *ApplicationEnvVar) Reset() {
 	*x = ApplicationEnvVar{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[22]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2137,7 +2421,7 @@ func (x *ApplicationEnvVar) String() string {
 func (*ApplicationEnvVar) ProtoMessage() {}
 
 func (x *ApplicationEnvVar) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[22]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2150,7 +2434,7 @@ func (x *ApplicationEnvVar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationEnvVar.ProtoReflect.Descriptor instead.
 func (*ApplicationEnvVar) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{22}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ApplicationEnvVar) GetApplicationId() string {
@@ -2190,7 +2474,7 @@ type ApplicationEnvVars struct {
 
 func (x *ApplicationEnvVars) Reset() {
 	*x = ApplicationEnvVars{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[23]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2202,7 +2486,7 @@ func (x *ApplicationEnvVars) String() string {
 func (*ApplicationEnvVars) ProtoMessage() {}
 
 func (x *ApplicationEnvVars) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[23]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2215,7 +2499,7 @@ func (x *ApplicationEnvVars) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationEnvVars.ProtoReflect.Descriptor instead.
 func (*ApplicationEnvVars) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{23}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ApplicationEnvVars) GetVariables() []*ApplicationEnvVar {
@@ -2239,7 +2523,7 @@ type Artifact struct {
 
 func (x *Artifact) Reset() {
 	*x = Artifact{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[24]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2251,7 +2535,7 @@ func (x *Artifact) String() string {
 func (*Artifact) ProtoMessage() {}
 
 func (x *Artifact) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[24]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2264,7 +2548,7 @@ func (x *Artifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Artifact.ProtoReflect.Descriptor instead.
 func (*Artifact) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{24}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *Artifact) GetId() string {
@@ -2319,7 +2603,7 @@ type ArtifactContent struct {
 
 func (x *ArtifactContent) Reset() {
 	*x = ArtifactContent{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[25]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2331,7 +2615,7 @@ func (x *ArtifactContent) String() string {
 func (*ArtifactContent) ProtoMessage() {}
 
 func (x *ArtifactContent) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[25]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2344,7 +2628,7 @@ func (x *ArtifactContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArtifactContent.ProtoReflect.Descriptor instead.
 func (*ArtifactContent) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{25}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ArtifactContent) GetFilename() string {
@@ -2373,7 +2657,7 @@ type RuntimeImage struct {
 
 func (x *RuntimeImage) Reset() {
 	*x = RuntimeImage{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[26]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2385,7 +2669,7 @@ func (x *RuntimeImage) String() string {
 func (*RuntimeImage) ProtoMessage() {}
 
 func (x *RuntimeImage) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[26]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2398,7 +2682,7 @@ func (x *RuntimeImage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeImage.ProtoReflect.Descriptor instead.
 func (*RuntimeImage) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{26}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RuntimeImage) GetId() string {
@@ -2438,7 +2722,7 @@ type AvailableMetrics struct {
 
 func (x *AvailableMetrics) Reset() {
 	*x = AvailableMetrics{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[27]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2450,7 +2734,7 @@ func (x *AvailableMetrics) String() string {
 func (*AvailableMetrics) ProtoMessage() {}
 
 func (x *AvailableMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[27]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2463,7 +2747,7 @@ func (x *AvailableMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AvailableMetrics.ProtoReflect.Descriptor instead.
 func (*AvailableMetrics) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{27}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *AvailableMetrics) GetMetricsNames() []string {
@@ -2483,7 +2767,7 @@ type ApplicationMetric struct {
 
 func (x *ApplicationMetric) Reset() {
 	*x = ApplicationMetric{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[28]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2495,7 +2779,7 @@ func (x *ApplicationMetric) String() string {
 func (*ApplicationMetric) ProtoMessage() {}
 
 func (x *ApplicationMetric) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[28]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2508,7 +2792,7 @@ func (x *ApplicationMetric) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationMetric.ProtoReflect.Descriptor instead.
 func (*ApplicationMetric) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{28}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ApplicationMetric) GetTime() *timestamppb.Timestamp {
@@ -2534,7 +2818,7 @@ type ApplicationMetrics struct {
 
 func (x *ApplicationMetrics) Reset() {
 	*x = ApplicationMetrics{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[29]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2546,7 +2830,7 @@ func (x *ApplicationMetrics) String() string {
 func (*ApplicationMetrics) ProtoMessage() {}
 
 func (x *ApplicationMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[29]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2559,7 +2843,7 @@ func (x *ApplicationMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationMetrics.ProtoReflect.Descriptor instead.
 func (*ApplicationMetrics) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{29}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ApplicationMetrics) GetMetrics() []*ApplicationMetric {
@@ -2579,7 +2863,7 @@ type ApplicationOutput struct {
 
 func (x *ApplicationOutput) Reset() {
 	*x = ApplicationOutput{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[30]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2591,7 +2875,7 @@ func (x *ApplicationOutput) String() string {
 func (*ApplicationOutput) ProtoMessage() {}
 
 func (x *ApplicationOutput) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[30]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2604,7 +2888,7 @@ func (x *ApplicationOutput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationOutput.ProtoReflect.Descriptor instead.
 func (*ApplicationOutput) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{30}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ApplicationOutput) GetTime() *timestamppb.Timestamp {
@@ -2630,7 +2914,7 @@ type ApplicationOutputs struct {
 
 func (x *ApplicationOutputs) Reset() {
 	*x = ApplicationOutputs{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[31]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2642,7 +2926,7 @@ func (x *ApplicationOutputs) String() string {
 func (*ApplicationOutputs) ProtoMessage() {}
 
 func (x *ApplicationOutputs) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[31]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2655,7 +2939,7 @@ func (x *ApplicationOutputs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationOutputs.ProtoReflect.Descriptor instead.
 func (*ApplicationOutputs) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{31}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ApplicationOutputs) GetOutputs() []*ApplicationOutput {
@@ -2684,7 +2968,7 @@ type Build struct {
 
 func (x *Build) Reset() {
 	*x = Build{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[32]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2696,7 +2980,7 @@ func (x *Build) String() string {
 func (*Build) ProtoMessage() {}
 
 func (x *Build) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[32]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2709,7 +2993,7 @@ func (x *Build) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Build.ProtoReflect.Descriptor instead.
 func (*Build) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{32}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *Build) GetId() string {
@@ -2798,7 +3082,7 @@ type BuildLog struct {
 
 func (x *BuildLog) Reset() {
 	*x = BuildLog{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[33]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2810,7 +3094,7 @@ func (x *BuildLog) String() string {
 func (*BuildLog) ProtoMessage() {}
 
 func (x *BuildLog) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[33]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2823,7 +3107,7 @@ func (x *BuildLog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildLog.ProtoReflect.Descriptor instead.
 func (*BuildLog) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{33}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *BuildLog) GetLog() []byte {
@@ -2843,7 +3127,7 @@ type GitRef struct {
 
 func (x *GitRef) Reset() {
 	*x = GitRef{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[34]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2855,7 +3139,7 @@ func (x *GitRef) String() string {
 func (*GitRef) ProtoMessage() {}
 
 func (x *GitRef) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[34]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2868,7 +3152,7 @@ func (x *GitRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitRef.ProtoReflect.Descriptor instead.
 func (*GitRef) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{34}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GitRef) GetRefName() string {
@@ -2895,7 +3179,7 @@ type GenerateKeyPairResponse struct {
 
 func (x *GenerateKeyPairResponse) Reset() {
 	*x = GenerateKeyPairResponse{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[35]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2907,7 +3191,7 @@ func (x *GenerateKeyPairResponse) String() string {
 func (*GenerateKeyPairResponse) ProtoMessage() {}
 
 func (x *GenerateKeyPairResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[35]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2920,7 +3204,7 @@ func (x *GenerateKeyPairResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateKeyPairResponse.ProtoReflect.Descriptor instead.
 func (*GenerateKeyPairResponse) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{35}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GenerateKeyPairResponse) GetKeyId() string {
@@ -2946,7 +3230,7 @@ type GetUsersResponse struct {
 
 func (x *GetUsersResponse) Reset() {
 	*x = GetUsersResponse{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[36]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2958,7 +3242,7 @@ func (x *GetUsersResponse) String() string {
 func (*GetUsersResponse) ProtoMessage() {}
 
 func (x *GetUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[36]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2971,7 +3255,7 @@ func (x *GetUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUsersResponse.ProtoReflect.Descriptor instead.
 func (*GetUsersResponse) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{36}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetUsersResponse) GetUsers() []*User {
@@ -2990,7 +3274,7 @@ type GetUserKeysResponse struct {
 
 func (x *GetUserKeysResponse) Reset() {
 	*x = GetUserKeysResponse{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[37]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3002,7 +3286,7 @@ func (x *GetUserKeysResponse) String() string {
 func (*GetUserKeysResponse) ProtoMessage() {}
 
 func (x *GetUserKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[37]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3015,7 +3299,7 @@ func (x *GetUserKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUserKeysResponse.ProtoReflect.Descriptor instead.
 func (*GetUserKeysResponse) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{37}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetUserKeysResponse) GetKeys() []*UserKey {
@@ -3035,7 +3319,7 @@ type CreateUserKeyRequest struct {
 
 func (x *CreateUserKeyRequest) Reset() {
 	*x = CreateUserKeyRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[38]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3047,7 +3331,7 @@ func (x *CreateUserKeyRequest) String() string {
 func (*CreateUserKeyRequest) ProtoMessage() {}
 
 func (x *CreateUserKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[38]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3060,7 +3344,7 @@ func (x *CreateUserKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateUserKeyRequest.ProtoReflect.Descriptor instead.
 func (*CreateUserKeyRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{38}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CreateUserKeyRequest) GetPublicKey() string {
@@ -3086,7 +3370,7 @@ type DeleteUserKeyRequest struct {
 
 func (x *DeleteUserKeyRequest) Reset() {
 	*x = DeleteUserKeyRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[39]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3098,7 +3382,7 @@ func (x *DeleteUserKeyRequest) String() string {
 func (*DeleteUserKeyRequest) ProtoMessage() {}
 
 func (x *DeleteUserKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[39]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3111,7 +3395,7 @@ func (x *DeleteUserKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserKeyRequest.ProtoReflect.Descriptor instead.
 func (*DeleteUserKeyRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{39}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *DeleteUserKeyRequest) GetKeyId() string {
@@ -3131,7 +3415,7 @@ type CreateRepositoryAuthBasic struct {
 
 func (x *CreateRepositoryAuthBasic) Reset() {
 	*x = CreateRepositoryAuthBasic{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[40]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3143,7 +3427,7 @@ func (x *CreateRepositoryAuthBasic) String() string {
 func (*CreateRepositoryAuthBasic) ProtoMessage() {}
 
 func (x *CreateRepositoryAuthBasic) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[40]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3156,7 +3440,7 @@ func (x *CreateRepositoryAuthBasic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRepositoryAuthBasic.ProtoReflect.Descriptor instead.
 func (*CreateRepositoryAuthBasic) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{40}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CreateRepositoryAuthBasic) GetUsername() string {
@@ -3182,7 +3466,7 @@ type CreateRepositoryAuthSSH struct {
 
 func (x *CreateRepositoryAuthSSH) Reset() {
 	*x = CreateRepositoryAuthSSH{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[41]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3194,7 +3478,7 @@ func (x *CreateRepositoryAuthSSH) String() string {
 func (*CreateRepositoryAuthSSH) ProtoMessage() {}
 
 func (x *CreateRepositoryAuthSSH) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[41]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3207,7 +3491,7 @@ func (x *CreateRepositoryAuthSSH) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRepositoryAuthSSH.ProtoReflect.Descriptor instead.
 func (*CreateRepositoryAuthSSH) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{41}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CreateRepositoryAuthSSH) GetKeyId() string {
@@ -3231,7 +3515,7 @@ type CreateRepositoryAuth struct {
 
 func (x *CreateRepositoryAuth) Reset() {
 	*x = CreateRepositoryAuth{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[42]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3243,7 +3527,7 @@ func (x *CreateRepositoryAuth) String() string {
 func (*CreateRepositoryAuth) ProtoMessage() {}
 
 func (x *CreateRepositoryAuth) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[42]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3256,7 +3540,7 @@ func (x *CreateRepositoryAuth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRepositoryAuth.ProtoReflect.Descriptor instead.
 func (*CreateRepositoryAuth) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{42}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CreateRepositoryAuth) GetAuth() isCreateRepositoryAuth_Auth {
@@ -3326,7 +3610,7 @@ type CreateRepositoryRequest struct {
 
 func (x *CreateRepositoryRequest) Reset() {
 	*x = CreateRepositoryRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[43]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3338,7 +3622,7 @@ func (x *CreateRepositoryRequest) String() string {
 func (*CreateRepositoryRequest) ProtoMessage() {}
 
 func (x *CreateRepositoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[43]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3351,7 +3635,7 @@ func (x *CreateRepositoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRepositoryRequest.ProtoReflect.Descriptor instead.
 func (*CreateRepositoryRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{43}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CreateRepositoryRequest) GetName() string {
@@ -3384,7 +3668,7 @@ type GetRepositoriesRequest struct {
 
 func (x *GetRepositoriesRequest) Reset() {
 	*x = GetRepositoriesRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[44]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3396,7 +3680,7 @@ func (x *GetRepositoriesRequest) String() string {
 func (*GetRepositoriesRequest) ProtoMessage() {}
 
 func (x *GetRepositoriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[44]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3409,7 +3693,7 @@ func (x *GetRepositoriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRepositoriesRequest.ProtoReflect.Descriptor instead.
 func (*GetRepositoriesRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{44}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetRepositoriesRequest) GetScope() GetRepositoriesRequest_Scope {
@@ -3432,7 +3716,7 @@ type UpdateRepositoryRequest struct {
 
 func (x *UpdateRepositoryRequest) Reset() {
 	*x = UpdateRepositoryRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[45]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3444,7 +3728,7 @@ func (x *UpdateRepositoryRequest) String() string {
 func (*UpdateRepositoryRequest) ProtoMessage() {}
 
 func (x *UpdateRepositoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[45]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3457,7 +3741,7 @@ func (x *UpdateRepositoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRepositoryRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRepositoryRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{45}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *UpdateRepositoryRequest) GetId() string {
@@ -3504,7 +3788,7 @@ type RepositoryIdRequest struct {
 
 func (x *RepositoryIdRequest) Reset() {
 	*x = RepositoryIdRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[46]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3516,7 +3800,7 @@ func (x *RepositoryIdRequest) String() string {
 func (*RepositoryIdRequest) ProtoMessage() {}
 
 func (x *RepositoryIdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[46]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3529,7 +3813,7 @@ func (x *RepositoryIdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RepositoryIdRequest.ProtoReflect.Descriptor instead.
 func (*RepositoryIdRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{46}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *RepositoryIdRequest) GetRepositoryId() string {
@@ -3548,7 +3832,7 @@ type GetRepositoryCommitsRequest struct {
 
 func (x *GetRepositoryCommitsRequest) Reset() {
 	*x = GetRepositoryCommitsRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[47]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3560,7 +3844,7 @@ func (x *GetRepositoryCommitsRequest) String() string {
 func (*GetRepositoryCommitsRequest) ProtoMessage() {}
 
 func (x *GetRepositoryCommitsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[47]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3573,7 +3857,7 @@ func (x *GetRepositoryCommitsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRepositoryCommitsRequest.ProtoReflect.Descriptor instead.
 func (*GetRepositoryCommitsRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{47}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetRepositoryCommitsRequest) GetHashes() []string {
@@ -3592,7 +3876,7 @@ type GetRepositoryCommitsResponse struct {
 
 func (x *GetRepositoryCommitsResponse) Reset() {
 	*x = GetRepositoryCommitsResponse{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[48]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3604,7 +3888,7 @@ func (x *GetRepositoryCommitsResponse) String() string {
 func (*GetRepositoryCommitsResponse) ProtoMessage() {}
 
 func (x *GetRepositoryCommitsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[48]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3617,7 +3901,7 @@ func (x *GetRepositoryCommitsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRepositoryCommitsResponse.ProtoReflect.Descriptor instead.
 func (*GetRepositoryCommitsResponse) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{48}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *GetRepositoryCommitsResponse) GetCommits() []*SimpleCommit {
@@ -3642,7 +3926,7 @@ type CreateWebsiteRequest struct {
 
 func (x *CreateWebsiteRequest) Reset() {
 	*x = CreateWebsiteRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[49]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3654,7 +3938,7 @@ func (x *CreateWebsiteRequest) String() string {
 func (*CreateWebsiteRequest) ProtoMessage() {}
 
 func (x *CreateWebsiteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[49]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3667,7 +3951,7 @@ func (x *CreateWebsiteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWebsiteRequest.ProtoReflect.Descriptor instead.
 func (*CreateWebsiteRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{49}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *CreateWebsiteRequest) GetFqdn() string {
@@ -3728,7 +4012,7 @@ type DeleteWebsiteRequest struct {
 
 func (x *DeleteWebsiteRequest) Reset() {
 	*x = DeleteWebsiteRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[50]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3740,7 +4024,7 @@ func (x *DeleteWebsiteRequest) String() string {
 func (*DeleteWebsiteRequest) ProtoMessage() {}
 
 func (x *DeleteWebsiteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[50]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3753,7 +4037,7 @@ func (x *DeleteWebsiteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWebsiteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWebsiteRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{50}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *DeleteWebsiteRequest) GetId() string {
@@ -3778,7 +4062,7 @@ type CreateApplicationRequest struct {
 
 func (x *CreateApplicationRequest) Reset() {
 	*x = CreateApplicationRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[51]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3790,7 +4074,7 @@ func (x *CreateApplicationRequest) String() string {
 func (*CreateApplicationRequest) ProtoMessage() {}
 
 func (x *CreateApplicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[51]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3803,7 +4087,7 @@ func (x *CreateApplicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateApplicationRequest.ProtoReflect.Descriptor instead.
 func (*CreateApplicationRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{51}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *CreateApplicationRequest) GetName() string {
@@ -3865,7 +4149,7 @@ type GetApplicationsRequest struct {
 
 func (x *GetApplicationsRequest) Reset() {
 	*x = GetApplicationsRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[52]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3877,7 +4161,7 @@ func (x *GetApplicationsRequest) String() string {
 func (*GetApplicationsRequest) ProtoMessage() {}
 
 func (x *GetApplicationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[52]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3890,7 +4174,7 @@ func (x *GetApplicationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetApplicationsRequest.ProtoReflect.Descriptor instead.
 func (*GetApplicationsRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{52}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *GetApplicationsRequest) GetScope() GetApplicationsRequest_Scope {
@@ -3922,7 +4206,7 @@ type UpdateApplicationRequest struct {
 
 func (x *UpdateApplicationRequest) Reset() {
 	*x = UpdateApplicationRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[53]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3934,7 +4218,7 @@ func (x *UpdateApplicationRequest) String() string {
 func (*UpdateApplicationRequest) ProtoMessage() {}
 
 func (x *UpdateApplicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[53]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3947,7 +4231,7 @@ func (x *UpdateApplicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateApplicationRequest.ProtoReflect.Descriptor instead.
 func (*UpdateApplicationRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{53}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *UpdateApplicationRequest) GetId() string {
@@ -4008,7 +4292,7 @@ type GetRepositoriesResponse struct {
 
 func (x *GetRepositoriesResponse) Reset() {
 	*x = GetRepositoriesResponse{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[54]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4020,7 +4304,7 @@ func (x *GetRepositoriesResponse) String() string {
 func (*GetRepositoriesResponse) ProtoMessage() {}
 
 func (x *GetRepositoriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[54]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4033,7 +4317,7 @@ func (x *GetRepositoriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRepositoriesResponse.ProtoReflect.Descriptor instead.
 func (*GetRepositoriesResponse) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{54}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *GetRepositoriesResponse) GetRepositories() []*Repository {
@@ -4052,7 +4336,7 @@ type GetApplicationsResponse struct {
 
 func (x *GetApplicationsResponse) Reset() {
 	*x = GetApplicationsResponse{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[55]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4064,7 +4348,7 @@ func (x *GetApplicationsResponse) String() string {
 func (*GetApplicationsResponse) ProtoMessage() {}
 
 func (x *GetApplicationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[55]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4077,7 +4361,7 @@ func (x *GetApplicationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetApplicationsResponse.ProtoReflect.Descriptor instead.
 func (*GetApplicationsResponse) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{55}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetApplicationsResponse) GetApplications() []*Application {
@@ -4096,7 +4380,7 @@ type ApplicationIdRequest struct {
 
 func (x *ApplicationIdRequest) Reset() {
 	*x = ApplicationIdRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[56]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4108,7 +4392,7 @@ func (x *ApplicationIdRequest) String() string {
 func (*ApplicationIdRequest) ProtoMessage() {}
 
 func (x *ApplicationIdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[56]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4121,7 +4405,7 @@ func (x *ApplicationIdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationIdRequest.ProtoReflect.Descriptor instead.
 func (*ApplicationIdRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{56}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ApplicationIdRequest) GetId() string {
@@ -4142,7 +4426,7 @@ type GetAllBuildsRequest struct {
 
 func (x *GetAllBuildsRequest) Reset() {
 	*x = GetAllBuildsRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[57]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4154,7 +4438,7 @@ func (x *GetAllBuildsRequest) String() string {
 func (*GetAllBuildsRequest) ProtoMessage() {}
 
 func (x *GetAllBuildsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[57]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4167,7 +4451,7 @@ func (x *GetAllBuildsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAllBuildsRequest.ProtoReflect.Descriptor instead.
 func (*GetAllBuildsRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{57}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *GetAllBuildsRequest) GetPage() int32 {
@@ -4193,7 +4477,7 @@ type BuildIdRequest struct {
 
 func (x *BuildIdRequest) Reset() {
 	*x = BuildIdRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[58]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4205,7 +4489,7 @@ func (x *BuildIdRequest) String() string {
 func (*BuildIdRequest) ProtoMessage() {}
 
 func (x *BuildIdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[58]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4218,7 +4502,7 @@ func (x *BuildIdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildIdRequest.ProtoReflect.Descriptor instead.
 func (*BuildIdRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{58}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *BuildIdRequest) GetBuildId() string {
@@ -4237,7 +4521,7 @@ type ArtifactIdRequest struct {
 
 func (x *ArtifactIdRequest) Reset() {
 	*x = ArtifactIdRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[59]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4249,7 +4533,7 @@ func (x *ArtifactIdRequest) String() string {
 func (*ArtifactIdRequest) ProtoMessage() {}
 
 func (x *ArtifactIdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[59]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4262,7 +4546,7 @@ func (x *ArtifactIdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArtifactIdRequest.ProtoReflect.Descriptor instead.
 func (*ArtifactIdRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{59}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ArtifactIdRequest) GetArtifactId() string {
@@ -4281,7 +4565,7 @@ type GetBuildsResponse struct {
 
 func (x *GetBuildsResponse) Reset() {
 	*x = GetBuildsResponse{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[60]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4293,7 +4577,7 @@ func (x *GetBuildsResponse) String() string {
 func (*GetBuildsResponse) ProtoMessage() {}
 
 func (x *GetBuildsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[60]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4306,7 +4590,7 @@ func (x *GetBuildsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBuildsResponse.ProtoReflect.Descriptor instead.
 func (*GetBuildsResponse) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{60}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *GetBuildsResponse) GetBuilds() []*Build {
@@ -4327,7 +4611,7 @@ type SetApplicationEnvVarRequest struct {
 
 func (x *SetApplicationEnvVarRequest) Reset() {
 	*x = SetApplicationEnvVarRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[61]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4339,7 +4623,7 @@ func (x *SetApplicationEnvVarRequest) String() string {
 func (*SetApplicationEnvVarRequest) ProtoMessage() {}
 
 func (x *SetApplicationEnvVarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[61]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4352,7 +4636,7 @@ func (x *SetApplicationEnvVarRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetApplicationEnvVarRequest.ProtoReflect.Descriptor instead.
 func (*SetApplicationEnvVarRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{61}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *SetApplicationEnvVarRequest) GetApplicationId() string {
@@ -4386,7 +4670,7 @@ type DeleteApplicationEnvVarRequest struct {
 
 func (x *DeleteApplicationEnvVarRequest) Reset() {
 	*x = DeleteApplicationEnvVarRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[62]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4398,7 +4682,7 @@ func (x *DeleteApplicationEnvVarRequest) String() string {
 func (*DeleteApplicationEnvVarRequest) ProtoMessage() {}
 
 func (x *DeleteApplicationEnvVarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[62]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4411,7 +4695,7 @@ func (x *DeleteApplicationEnvVarRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteApplicationEnvVarRequest.ProtoReflect.Descriptor instead.
 func (*DeleteApplicationEnvVarRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{62}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *DeleteApplicationEnvVarRequest) GetApplicationId() string {
@@ -4440,7 +4724,7 @@ type GetApplicationMetricsRequest struct {
 
 func (x *GetApplicationMetricsRequest) Reset() {
 	*x = GetApplicationMetricsRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[63]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4452,7 +4736,7 @@ func (x *GetApplicationMetricsRequest) String() string {
 func (*GetApplicationMetricsRequest) ProtoMessage() {}
 
 func (x *GetApplicationMetricsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[63]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4465,7 +4749,7 @@ func (x *GetApplicationMetricsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetApplicationMetricsRequest.ProtoReflect.Descriptor instead.
 func (*GetApplicationMetricsRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{63}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *GetApplicationMetricsRequest) GetApplicationId() string {
@@ -4507,7 +4791,7 @@ type GetOutputRequest struct {
 
 func (x *GetOutputRequest) Reset() {
 	*x = GetOutputRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[64]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4519,7 +4803,7 @@ func (x *GetOutputRequest) String() string {
 func (*GetOutputRequest) ProtoMessage() {}
 
 func (x *GetOutputRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[64]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4532,7 +4816,7 @@ func (x *GetOutputRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOutputRequest.ProtoReflect.Descriptor instead.
 func (*GetOutputRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{64}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *GetOutputRequest) GetApplicationId() string {
@@ -4566,7 +4850,7 @@ type GetOutputStreamRequest struct {
 
 func (x *GetOutputStreamRequest) Reset() {
 	*x = GetOutputStreamRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[65]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4578,7 +4862,7 @@ func (x *GetOutputStreamRequest) String() string {
 func (*GetOutputStreamRequest) ProtoMessage() {}
 
 func (x *GetOutputStreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[65]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4591,7 +4875,7 @@ func (x *GetOutputStreamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOutputStreamRequest.ProtoReflect.Descriptor instead.
 func (*GetOutputStreamRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{65}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *GetOutputStreamRequest) GetApplicationId() string {
@@ -4618,7 +4902,7 @@ type RetryCommitBuildRequest struct {
 
 func (x *RetryCommitBuildRequest) Reset() {
 	*x = RetryCommitBuildRequest{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[66]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4630,7 +4914,7 @@ func (x *RetryCommitBuildRequest) String() string {
 func (*RetryCommitBuildRequest) ProtoMessage() {}
 
 func (x *RetryCommitBuildRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[66]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4643,7 +4927,7 @@ func (x *RetryCommitBuildRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryCommitBuildRequest.ProtoReflect.Descriptor instead.
 func (*RetryCommitBuildRequest) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{66}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *RetryCommitBuildRequest) GetApplicationId() string {
@@ -4669,7 +4953,7 @@ type GetRepositoryRefsResponse struct {
 
 func (x *GetRepositoryRefsResponse) Reset() {
 	*x = GetRepositoryRefsResponse{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[67]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4681,7 +4965,7 @@ func (x *GetRepositoryRefsResponse) String() string {
 func (*GetRepositoryRefsResponse) ProtoMessage() {}
 
 func (x *GetRepositoryRefsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[67]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4694,7 +4978,7 @@ func (x *GetRepositoryRefsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRepositoryRefsResponse.ProtoReflect.Descriptor instead.
 func (*GetRepositoryRefsResponse) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{67}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *GetRepositoryRefsResponse) GetRefs() []*GitRef {
@@ -4713,7 +4997,7 @@ type UpdateRepositoryRequest_UpdateOwners struct {
 
 func (x *UpdateRepositoryRequest_UpdateOwners) Reset() {
 	*x = UpdateRepositoryRequest_UpdateOwners{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[68]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4725,7 +5009,7 @@ func (x *UpdateRepositoryRequest_UpdateOwners) String() string {
 func (*UpdateRepositoryRequest_UpdateOwners) ProtoMessage() {}
 
 func (x *UpdateRepositoryRequest_UpdateOwners) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[68]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4738,7 +5022,7 @@ func (x *UpdateRepositoryRequest_UpdateOwners) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use UpdateRepositoryRequest_UpdateOwners.ProtoReflect.Descriptor instead.
 func (*UpdateRepositoryRequest_UpdateOwners) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{45, 0}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{50, 0}
 }
 
 func (x *UpdateRepositoryRequest_UpdateOwners) GetOwnerIds() []string {
@@ -4757,7 +5041,7 @@ type UpdateApplicationRequest_UpdateWebsites struct {
 
 func (x *UpdateApplicationRequest_UpdateWebsites) Reset() {
 	*x = UpdateApplicationRequest_UpdateWebsites{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[69]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4769,7 +5053,7 @@ func (x *UpdateApplicationRequest_UpdateWebsites) String() string {
 func (*UpdateApplicationRequest_UpdateWebsites) ProtoMessage() {}
 
 func (x *UpdateApplicationRequest_UpdateWebsites) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[69]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4782,7 +5066,7 @@ func (x *UpdateApplicationRequest_UpdateWebsites) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use UpdateApplicationRequest_UpdateWebsites.ProtoReflect.Descriptor instead.
 func (*UpdateApplicationRequest_UpdateWebsites) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{53, 0}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{58, 0}
 }
 
 func (x *UpdateApplicationRequest_UpdateWebsites) GetWebsites() []*CreateWebsiteRequest {
@@ -4801,7 +5085,7 @@ type UpdateApplicationRequest_UpdatePorts struct {
 
 func (x *UpdateApplicationRequest_UpdatePorts) Reset() {
 	*x = UpdateApplicationRequest_UpdatePorts{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[70]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4813,7 +5097,7 @@ func (x *UpdateApplicationRequest_UpdatePorts) String() string {
 func (*UpdateApplicationRequest_UpdatePorts) ProtoMessage() {}
 
 func (x *UpdateApplicationRequest_UpdatePorts) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[70]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4826,7 +5110,7 @@ func (x *UpdateApplicationRequest_UpdatePorts) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use UpdateApplicationRequest_UpdatePorts.ProtoReflect.Descriptor instead.
 func (*UpdateApplicationRequest_UpdatePorts) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{53, 1}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{58, 1}
 }
 
 func (x *UpdateApplicationRequest_UpdatePorts) GetPortPublications() []*PortPublication {
@@ -4845,7 +5129,7 @@ type UpdateApplicationRequest_UpdateOwners struct {
 
 func (x *UpdateApplicationRequest_UpdateOwners) Reset() {
 	*x = UpdateApplicationRequest_UpdateOwners{}
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[71]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4857,7 +5141,7 @@ func (x *UpdateApplicationRequest_UpdateOwners) String() string {
 func (*UpdateApplicationRequest_UpdateOwners) ProtoMessage() {}
 
 func (x *UpdateApplicationRequest_UpdateOwners) ProtoReflect() protoreflect.Message {
-	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[71]
+	mi := &file_neoshowcase_protobuf_gateway_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4870,7 +5154,7 @@ func (x *UpdateApplicationRequest_UpdateOwners) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use UpdateApplicationRequest_UpdateOwners.ProtoReflect.Descriptor instead.
 func (*UpdateApplicationRequest_UpdateOwners) Descriptor() ([]byte, []int) {
-	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{53, 2}
+	return file_neoshowcase_protobuf_gateway_proto_rawDescGZIP(), []int{58, 2}
 }
 
 func (x *UpdateApplicationRequest_UpdateOwners) GetOwnerIds() []string {
@@ -4900,7 +5184,7 @@ const file_neoshowcase_protobuf_gateway_proto_rawDesc = "" +
 	"\bprotocol\x18\x03 \x01(\x0e2-.neoshowcase.protobuf.PortPublicationProtocolR\bprotocol\"6\n" +
 	"\x0eAdditionalLink\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
-	"\x03url\x18\x02 \x01(\tR\x03url\"\xdf\x02\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\"\x80\x03\n" +
 	"\n" +
 	"SystemInfo\x12\x1d\n" +
 	"\n" +
@@ -4910,7 +5194,29 @@ const file_neoshowcase_protobuf_gateway_proto_rawDesc = "" +
 	"\x05ports\x18\x04 \x03(\v2#.neoshowcase.protobuf.AvailablePortR\x05ports\x12O\n" +
 	"\x10additional_links\x18\x05 \x03(\v2$.neoshowcase.protobuf.AdditionalLinkR\x0fadditionalLinks\x12\x18\n" +
 	"\aversion\x18\x06 \x01(\tR\aversion\x12\x1a\n" +
-	"\brevision\x18\a \x01(\tR\brevision\"_\n" +
+	"\brevision\x18\a \x01(\tR\brevision\x12\x1f\n" +
+	"\vmcp_enabled\x18\b \x01(\bR\n" +
+	"mcpEnabled\"\xb3\x01\n" +
+	"\bMCPToken\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
+	"\x0fapplication_ids\x18\x03 \x03(\tR\x0eapplicationIds\x12\x1f\n" +
+	"\vread_builds\x18\x04 \x01(\bR\n" +
+	"readBuilds\x129\n" +
+	"\n" +
+	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x9a\x01\n" +
+	"\x15CreateMCPTokenRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12'\n" +
+	"\x0fapplication_ids\x18\x02 \x03(\tR\x0eapplicationIds\x12\x1f\n" +
+	"\vread_builds\x18\x03 \x01(\bR\n" +
+	"readBuilds\x12#\n" +
+	"\rlifetime_days\x18\x04 \x01(\x05R\flifetimeDays\".\n" +
+	"\x16CreateMCPTokenResponse\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"N\n" +
+	"\x14GetMCPTokensResponse\x126\n" +
+	"\x06tokens\x18\x01 \x03(\v2\x1e.neoshowcase.protobuf.MCPTokenR\x06tokens\"'\n" +
+	"\x15RevokeMCPTokenRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"_\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -5270,7 +5576,7 @@ const file_neoshowcase_protobuf_gateway_proto_rawDesc = "" +
 	"\n" +
 	"\x06FAILED\x10\x03\x12\r\n" +
 	"\tCANCELLED\x10\x04\x12\v\n" +
-	"\aSKIPPED\x10\x052\xee\x1b\n" +
+	"\aSKIPPED\x10\x052\x8b\x1e\n" +
 	"\n" +
 	"APIService\x12N\n" +
 	"\rGetSystemInfo\x12\x16.google.protobuf.Empty\x1a .neoshowcase.protobuf.SystemInfo\"\x03\x90\x02\x01\x12X\n" +
@@ -5279,7 +5585,10 @@ const file_neoshowcase_protobuf_gateway_proto_rawDesc = "" +
 	"\bGetUsers\x12\x16.google.protobuf.Empty\x1a&.neoshowcase.protobuf.GetUsersResponse\"\x03\x90\x02\x01\x12Z\n" +
 	"\rCreateUserKey\x12*.neoshowcase.protobuf.CreateUserKeyRequest\x1a\x1d.neoshowcase.protobuf.UserKey\x12U\n" +
 	"\vGetUserKeys\x12\x16.google.protobuf.Empty\x1a).neoshowcase.protobuf.GetUserKeysResponse\"\x03\x90\x02\x01\x12S\n" +
-	"\rDeleteUserKey\x12*.neoshowcase.protobuf.DeleteUserKeyRequest\x1a\x16.google.protobuf.Empty\x12c\n" +
+	"\rDeleteUserKey\x12*.neoshowcase.protobuf.DeleteUserKeyRequest\x1a\x16.google.protobuf.Empty\x12k\n" +
+	"\x0eCreateMCPToken\x12+.neoshowcase.protobuf.CreateMCPTokenRequest\x1a,.neoshowcase.protobuf.CreateMCPTokenResponse\x12W\n" +
+	"\fGetMCPTokens\x12\x16.google.protobuf.Empty\x1a*.neoshowcase.protobuf.GetMCPTokensResponse\"\x03\x90\x02\x01\x12U\n" +
+	"\x0eRevokeMCPToken\x12+.neoshowcase.protobuf.RevokeMCPTokenRequest\x1a\x16.google.protobuf.Empty\x12c\n" +
 	"\x10CreateRepository\x12-.neoshowcase.protobuf.CreateRepositoryRequest\x1a .neoshowcase.protobuf.Repository\x12s\n" +
 	"\x0fGetRepositories\x12,.neoshowcase.protobuf.GetRepositoriesRequest\x1a-.neoshowcase.protobuf.GetRepositoriesResponse\"\x03\x90\x02\x01\x12\x82\x01\n" +
 	"\x14GetRepositoryCommits\x121.neoshowcase.protobuf.GetRepositoryCommitsRequest\x1a2.neoshowcase.protobuf.GetRepositoryCommitsResponse\"\x03\x90\x02\x01\x12a\n" +
@@ -5326,7 +5635,7 @@ func file_neoshowcase_protobuf_gateway_proto_rawDescGZIP() []byte {
 }
 
 var file_neoshowcase_protobuf_gateway_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_neoshowcase_protobuf_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 72)
+var file_neoshowcase_protobuf_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 77)
 var file_neoshowcase_protobuf_gateway_proto_goTypes = []any{
 	(DeployType)(0),                                 // 0: neoshowcase.protobuf.DeployType
 	(AuthenticationType)(0),                         // 1: neoshowcase.protobuf.AuthenticationType
@@ -5342,76 +5651,81 @@ var file_neoshowcase_protobuf_gateway_proto_goTypes = []any{
 	(*AvailablePort)(nil),                           // 11: neoshowcase.protobuf.AvailablePort
 	(*AdditionalLink)(nil),                          // 12: neoshowcase.protobuf.AdditionalLink
 	(*SystemInfo)(nil),                              // 13: neoshowcase.protobuf.SystemInfo
-	(*User)(nil),                                    // 14: neoshowcase.protobuf.User
-	(*UserKey)(nil),                                 // 15: neoshowcase.protobuf.UserKey
-	(*Repository)(nil),                              // 16: neoshowcase.protobuf.Repository
-	(*SimpleCommit)(nil),                            // 17: neoshowcase.protobuf.SimpleCommit
-	(*AutoShutdownConfig)(nil),                      // 18: neoshowcase.protobuf.AutoShutdownConfig
-	(*RuntimeConfig)(nil),                           // 19: neoshowcase.protobuf.RuntimeConfig
-	(*BuildConfigRuntimeBuildpack)(nil),             // 20: neoshowcase.protobuf.BuildConfigRuntimeBuildpack
-	(*BuildConfigRuntimeCmd)(nil),                   // 21: neoshowcase.protobuf.BuildConfigRuntimeCmd
-	(*BuildConfigRuntimeDockerfile)(nil),            // 22: neoshowcase.protobuf.BuildConfigRuntimeDockerfile
-	(*StaticConfig)(nil),                            // 23: neoshowcase.protobuf.StaticConfig
-	(*BuildConfigStaticBuildpack)(nil),              // 24: neoshowcase.protobuf.BuildConfigStaticBuildpack
-	(*BuildConfigStaticCmd)(nil),                    // 25: neoshowcase.protobuf.BuildConfigStaticCmd
-	(*BuildConfigStaticDockerfile)(nil),             // 26: neoshowcase.protobuf.BuildConfigStaticDockerfile
-	(*ApplicationConfig)(nil),                       // 27: neoshowcase.protobuf.ApplicationConfig
-	(*Website)(nil),                                 // 28: neoshowcase.protobuf.Website
-	(*PortPublication)(nil),                         // 29: neoshowcase.protobuf.PortPublication
-	(*Application)(nil),                             // 30: neoshowcase.protobuf.Application
-	(*ApplicationEnvVar)(nil),                       // 31: neoshowcase.protobuf.ApplicationEnvVar
-	(*ApplicationEnvVars)(nil),                      // 32: neoshowcase.protobuf.ApplicationEnvVars
-	(*Artifact)(nil),                                // 33: neoshowcase.protobuf.Artifact
-	(*ArtifactContent)(nil),                         // 34: neoshowcase.protobuf.ArtifactContent
-	(*RuntimeImage)(nil),                            // 35: neoshowcase.protobuf.RuntimeImage
-	(*AvailableMetrics)(nil),                        // 36: neoshowcase.protobuf.AvailableMetrics
-	(*ApplicationMetric)(nil),                       // 37: neoshowcase.protobuf.ApplicationMetric
-	(*ApplicationMetrics)(nil),                      // 38: neoshowcase.protobuf.ApplicationMetrics
-	(*ApplicationOutput)(nil),                       // 39: neoshowcase.protobuf.ApplicationOutput
-	(*ApplicationOutputs)(nil),                      // 40: neoshowcase.protobuf.ApplicationOutputs
-	(*Build)(nil),                                   // 41: neoshowcase.protobuf.Build
-	(*BuildLog)(nil),                                // 42: neoshowcase.protobuf.BuildLog
-	(*GitRef)(nil),                                  // 43: neoshowcase.protobuf.GitRef
-	(*GenerateKeyPairResponse)(nil),                 // 44: neoshowcase.protobuf.GenerateKeyPairResponse
-	(*GetUsersResponse)(nil),                        // 45: neoshowcase.protobuf.GetUsersResponse
-	(*GetUserKeysResponse)(nil),                     // 46: neoshowcase.protobuf.GetUserKeysResponse
-	(*CreateUserKeyRequest)(nil),                    // 47: neoshowcase.protobuf.CreateUserKeyRequest
-	(*DeleteUserKeyRequest)(nil),                    // 48: neoshowcase.protobuf.DeleteUserKeyRequest
-	(*CreateRepositoryAuthBasic)(nil),               // 49: neoshowcase.protobuf.CreateRepositoryAuthBasic
-	(*CreateRepositoryAuthSSH)(nil),                 // 50: neoshowcase.protobuf.CreateRepositoryAuthSSH
-	(*CreateRepositoryAuth)(nil),                    // 51: neoshowcase.protobuf.CreateRepositoryAuth
-	(*CreateRepositoryRequest)(nil),                 // 52: neoshowcase.protobuf.CreateRepositoryRequest
-	(*GetRepositoriesRequest)(nil),                  // 53: neoshowcase.protobuf.GetRepositoriesRequest
-	(*UpdateRepositoryRequest)(nil),                 // 54: neoshowcase.protobuf.UpdateRepositoryRequest
-	(*RepositoryIdRequest)(nil),                     // 55: neoshowcase.protobuf.RepositoryIdRequest
-	(*GetRepositoryCommitsRequest)(nil),             // 56: neoshowcase.protobuf.GetRepositoryCommitsRequest
-	(*GetRepositoryCommitsResponse)(nil),            // 57: neoshowcase.protobuf.GetRepositoryCommitsResponse
-	(*CreateWebsiteRequest)(nil),                    // 58: neoshowcase.protobuf.CreateWebsiteRequest
-	(*DeleteWebsiteRequest)(nil),                    // 59: neoshowcase.protobuf.DeleteWebsiteRequest
-	(*CreateApplicationRequest)(nil),                // 60: neoshowcase.protobuf.CreateApplicationRequest
-	(*GetApplicationsRequest)(nil),                  // 61: neoshowcase.protobuf.GetApplicationsRequest
-	(*UpdateApplicationRequest)(nil),                // 62: neoshowcase.protobuf.UpdateApplicationRequest
-	(*GetRepositoriesResponse)(nil),                 // 63: neoshowcase.protobuf.GetRepositoriesResponse
-	(*GetApplicationsResponse)(nil),                 // 64: neoshowcase.protobuf.GetApplicationsResponse
-	(*ApplicationIdRequest)(nil),                    // 65: neoshowcase.protobuf.ApplicationIdRequest
-	(*GetAllBuildsRequest)(nil),                     // 66: neoshowcase.protobuf.GetAllBuildsRequest
-	(*BuildIdRequest)(nil),                          // 67: neoshowcase.protobuf.BuildIdRequest
-	(*ArtifactIdRequest)(nil),                       // 68: neoshowcase.protobuf.ArtifactIdRequest
-	(*GetBuildsResponse)(nil),                       // 69: neoshowcase.protobuf.GetBuildsResponse
-	(*SetApplicationEnvVarRequest)(nil),             // 70: neoshowcase.protobuf.SetApplicationEnvVarRequest
-	(*DeleteApplicationEnvVarRequest)(nil),          // 71: neoshowcase.protobuf.DeleteApplicationEnvVarRequest
-	(*GetApplicationMetricsRequest)(nil),            // 72: neoshowcase.protobuf.GetApplicationMetricsRequest
-	(*GetOutputRequest)(nil),                        // 73: neoshowcase.protobuf.GetOutputRequest
-	(*GetOutputStreamRequest)(nil),                  // 74: neoshowcase.protobuf.GetOutputStreamRequest
-	(*RetryCommitBuildRequest)(nil),                 // 75: neoshowcase.protobuf.RetryCommitBuildRequest
-	(*GetRepositoryRefsResponse)(nil),               // 76: neoshowcase.protobuf.GetRepositoryRefsResponse
-	(*UpdateRepositoryRequest_UpdateOwners)(nil),    // 77: neoshowcase.protobuf.UpdateRepositoryRequest.UpdateOwners
-	(*UpdateApplicationRequest_UpdateWebsites)(nil), // 78: neoshowcase.protobuf.UpdateApplicationRequest.UpdateWebsites
-	(*UpdateApplicationRequest_UpdatePorts)(nil),    // 79: neoshowcase.protobuf.UpdateApplicationRequest.UpdatePorts
-	(*UpdateApplicationRequest_UpdateOwners)(nil),   // 80: neoshowcase.protobuf.UpdateApplicationRequest.UpdateOwners
-	(*timestamppb.Timestamp)(nil),                   // 81: google.protobuf.Timestamp
-	(*NullTimestamp)(nil),                           // 82: neoshowcase.protobuf.NullTimestamp
-	(*emptypb.Empty)(nil),                           // 83: google.protobuf.Empty
+	(*MCPToken)(nil),                                // 14: neoshowcase.protobuf.MCPToken
+	(*CreateMCPTokenRequest)(nil),                   // 15: neoshowcase.protobuf.CreateMCPTokenRequest
+	(*CreateMCPTokenResponse)(nil),                  // 16: neoshowcase.protobuf.CreateMCPTokenResponse
+	(*GetMCPTokensResponse)(nil),                    // 17: neoshowcase.protobuf.GetMCPTokensResponse
+	(*RevokeMCPTokenRequest)(nil),                   // 18: neoshowcase.protobuf.RevokeMCPTokenRequest
+	(*User)(nil),                                    // 19: neoshowcase.protobuf.User
+	(*UserKey)(nil),                                 // 20: neoshowcase.protobuf.UserKey
+	(*Repository)(nil),                              // 21: neoshowcase.protobuf.Repository
+	(*SimpleCommit)(nil),                            // 22: neoshowcase.protobuf.SimpleCommit
+	(*AutoShutdownConfig)(nil),                      // 23: neoshowcase.protobuf.AutoShutdownConfig
+	(*RuntimeConfig)(nil),                           // 24: neoshowcase.protobuf.RuntimeConfig
+	(*BuildConfigRuntimeBuildpack)(nil),             // 25: neoshowcase.protobuf.BuildConfigRuntimeBuildpack
+	(*BuildConfigRuntimeCmd)(nil),                   // 26: neoshowcase.protobuf.BuildConfigRuntimeCmd
+	(*BuildConfigRuntimeDockerfile)(nil),            // 27: neoshowcase.protobuf.BuildConfigRuntimeDockerfile
+	(*StaticConfig)(nil),                            // 28: neoshowcase.protobuf.StaticConfig
+	(*BuildConfigStaticBuildpack)(nil),              // 29: neoshowcase.protobuf.BuildConfigStaticBuildpack
+	(*BuildConfigStaticCmd)(nil),                    // 30: neoshowcase.protobuf.BuildConfigStaticCmd
+	(*BuildConfigStaticDockerfile)(nil),             // 31: neoshowcase.protobuf.BuildConfigStaticDockerfile
+	(*ApplicationConfig)(nil),                       // 32: neoshowcase.protobuf.ApplicationConfig
+	(*Website)(nil),                                 // 33: neoshowcase.protobuf.Website
+	(*PortPublication)(nil),                         // 34: neoshowcase.protobuf.PortPublication
+	(*Application)(nil),                             // 35: neoshowcase.protobuf.Application
+	(*ApplicationEnvVar)(nil),                       // 36: neoshowcase.protobuf.ApplicationEnvVar
+	(*ApplicationEnvVars)(nil),                      // 37: neoshowcase.protobuf.ApplicationEnvVars
+	(*Artifact)(nil),                                // 38: neoshowcase.protobuf.Artifact
+	(*ArtifactContent)(nil),                         // 39: neoshowcase.protobuf.ArtifactContent
+	(*RuntimeImage)(nil),                            // 40: neoshowcase.protobuf.RuntimeImage
+	(*AvailableMetrics)(nil),                        // 41: neoshowcase.protobuf.AvailableMetrics
+	(*ApplicationMetric)(nil),                       // 42: neoshowcase.protobuf.ApplicationMetric
+	(*ApplicationMetrics)(nil),                      // 43: neoshowcase.protobuf.ApplicationMetrics
+	(*ApplicationOutput)(nil),                       // 44: neoshowcase.protobuf.ApplicationOutput
+	(*ApplicationOutputs)(nil),                      // 45: neoshowcase.protobuf.ApplicationOutputs
+	(*Build)(nil),                                   // 46: neoshowcase.protobuf.Build
+	(*BuildLog)(nil),                                // 47: neoshowcase.protobuf.BuildLog
+	(*GitRef)(nil),                                  // 48: neoshowcase.protobuf.GitRef
+	(*GenerateKeyPairResponse)(nil),                 // 49: neoshowcase.protobuf.GenerateKeyPairResponse
+	(*GetUsersResponse)(nil),                        // 50: neoshowcase.protobuf.GetUsersResponse
+	(*GetUserKeysResponse)(nil),                     // 51: neoshowcase.protobuf.GetUserKeysResponse
+	(*CreateUserKeyRequest)(nil),                    // 52: neoshowcase.protobuf.CreateUserKeyRequest
+	(*DeleteUserKeyRequest)(nil),                    // 53: neoshowcase.protobuf.DeleteUserKeyRequest
+	(*CreateRepositoryAuthBasic)(nil),               // 54: neoshowcase.protobuf.CreateRepositoryAuthBasic
+	(*CreateRepositoryAuthSSH)(nil),                 // 55: neoshowcase.protobuf.CreateRepositoryAuthSSH
+	(*CreateRepositoryAuth)(nil),                    // 56: neoshowcase.protobuf.CreateRepositoryAuth
+	(*CreateRepositoryRequest)(nil),                 // 57: neoshowcase.protobuf.CreateRepositoryRequest
+	(*GetRepositoriesRequest)(nil),                  // 58: neoshowcase.protobuf.GetRepositoriesRequest
+	(*UpdateRepositoryRequest)(nil),                 // 59: neoshowcase.protobuf.UpdateRepositoryRequest
+	(*RepositoryIdRequest)(nil),                     // 60: neoshowcase.protobuf.RepositoryIdRequest
+	(*GetRepositoryCommitsRequest)(nil),             // 61: neoshowcase.protobuf.GetRepositoryCommitsRequest
+	(*GetRepositoryCommitsResponse)(nil),            // 62: neoshowcase.protobuf.GetRepositoryCommitsResponse
+	(*CreateWebsiteRequest)(nil),                    // 63: neoshowcase.protobuf.CreateWebsiteRequest
+	(*DeleteWebsiteRequest)(nil),                    // 64: neoshowcase.protobuf.DeleteWebsiteRequest
+	(*CreateApplicationRequest)(nil),                // 65: neoshowcase.protobuf.CreateApplicationRequest
+	(*GetApplicationsRequest)(nil),                  // 66: neoshowcase.protobuf.GetApplicationsRequest
+	(*UpdateApplicationRequest)(nil),                // 67: neoshowcase.protobuf.UpdateApplicationRequest
+	(*GetRepositoriesResponse)(nil),                 // 68: neoshowcase.protobuf.GetRepositoriesResponse
+	(*GetApplicationsResponse)(nil),                 // 69: neoshowcase.protobuf.GetApplicationsResponse
+	(*ApplicationIdRequest)(nil),                    // 70: neoshowcase.protobuf.ApplicationIdRequest
+	(*GetAllBuildsRequest)(nil),                     // 71: neoshowcase.protobuf.GetAllBuildsRequest
+	(*BuildIdRequest)(nil),                          // 72: neoshowcase.protobuf.BuildIdRequest
+	(*ArtifactIdRequest)(nil),                       // 73: neoshowcase.protobuf.ArtifactIdRequest
+	(*GetBuildsResponse)(nil),                       // 74: neoshowcase.protobuf.GetBuildsResponse
+	(*SetApplicationEnvVarRequest)(nil),             // 75: neoshowcase.protobuf.SetApplicationEnvVarRequest
+	(*DeleteApplicationEnvVarRequest)(nil),          // 76: neoshowcase.protobuf.DeleteApplicationEnvVarRequest
+	(*GetApplicationMetricsRequest)(nil),            // 77: neoshowcase.protobuf.GetApplicationMetricsRequest
+	(*GetOutputRequest)(nil),                        // 78: neoshowcase.protobuf.GetOutputRequest
+	(*GetOutputStreamRequest)(nil),                  // 79: neoshowcase.protobuf.GetOutputStreamRequest
+	(*RetryCommitBuildRequest)(nil),                 // 80: neoshowcase.protobuf.RetryCommitBuildRequest
+	(*GetRepositoryRefsResponse)(nil),               // 81: neoshowcase.protobuf.GetRepositoryRefsResponse
+	(*UpdateRepositoryRequest_UpdateOwners)(nil),    // 82: neoshowcase.protobuf.UpdateRepositoryRequest.UpdateOwners
+	(*UpdateApplicationRequest_UpdateWebsites)(nil), // 83: neoshowcase.protobuf.UpdateApplicationRequest.UpdateWebsites
+	(*UpdateApplicationRequest_UpdatePorts)(nil),    // 84: neoshowcase.protobuf.UpdateApplicationRequest.UpdatePorts
+	(*UpdateApplicationRequest_UpdateOwners)(nil),   // 85: neoshowcase.protobuf.UpdateApplicationRequest.UpdateOwners
+	(*timestamppb.Timestamp)(nil),                   // 86: google.protobuf.Timestamp
+	(*NullTimestamp)(nil),                           // 87: neoshowcase.protobuf.NullTimestamp
+	(*emptypb.Empty)(nil),                           // 88: google.protobuf.Empty
 }
 var file_neoshowcase_protobuf_gateway_proto_depIdxs = []int32{
 	2,   // 0: neoshowcase.protobuf.AvailablePort.protocol:type_name -> neoshowcase.protobuf.PortPublicationProtocol
@@ -5419,155 +5733,163 @@ var file_neoshowcase_protobuf_gateway_proto_depIdxs = []int32{
 	10,  // 2: neoshowcase.protobuf.SystemInfo.domains:type_name -> neoshowcase.protobuf.AvailableDomain
 	11,  // 3: neoshowcase.protobuf.SystemInfo.ports:type_name -> neoshowcase.protobuf.AvailablePort
 	12,  // 4: neoshowcase.protobuf.SystemInfo.additional_links:type_name -> neoshowcase.protobuf.AdditionalLink
-	81,  // 5: neoshowcase.protobuf.UserKey.created_at:type_name -> google.protobuf.Timestamp
-	4,   // 6: neoshowcase.protobuf.Repository.auth_method:type_name -> neoshowcase.protobuf.Repository.AuthMethod
-	81,  // 7: neoshowcase.protobuf.SimpleCommit.commit_date:type_name -> google.protobuf.Timestamp
-	5,   // 8: neoshowcase.protobuf.AutoShutdownConfig.startup:type_name -> neoshowcase.protobuf.AutoShutdownConfig.StartupBehavior
-	19,  // 9: neoshowcase.protobuf.BuildConfigRuntimeBuildpack.runtime_config:type_name -> neoshowcase.protobuf.RuntimeConfig
-	19,  // 10: neoshowcase.protobuf.BuildConfigRuntimeCmd.runtime_config:type_name -> neoshowcase.protobuf.RuntimeConfig
-	19,  // 11: neoshowcase.protobuf.BuildConfigRuntimeDockerfile.runtime_config:type_name -> neoshowcase.protobuf.RuntimeConfig
-	23,  // 12: neoshowcase.protobuf.BuildConfigStaticBuildpack.static_config:type_name -> neoshowcase.protobuf.StaticConfig
-	23,  // 13: neoshowcase.protobuf.BuildConfigStaticCmd.static_config:type_name -> neoshowcase.protobuf.StaticConfig
-	23,  // 14: neoshowcase.protobuf.BuildConfigStaticDockerfile.static_config:type_name -> neoshowcase.protobuf.StaticConfig
-	20,  // 15: neoshowcase.protobuf.ApplicationConfig.runtime_buildpack:type_name -> neoshowcase.protobuf.BuildConfigRuntimeBuildpack
-	21,  // 16: neoshowcase.protobuf.ApplicationConfig.runtime_cmd:type_name -> neoshowcase.protobuf.BuildConfigRuntimeCmd
-	22,  // 17: neoshowcase.protobuf.ApplicationConfig.runtime_dockerfile:type_name -> neoshowcase.protobuf.BuildConfigRuntimeDockerfile
-	24,  // 18: neoshowcase.protobuf.ApplicationConfig.static_buildpack:type_name -> neoshowcase.protobuf.BuildConfigStaticBuildpack
-	25,  // 19: neoshowcase.protobuf.ApplicationConfig.static_cmd:type_name -> neoshowcase.protobuf.BuildConfigStaticCmd
-	26,  // 20: neoshowcase.protobuf.ApplicationConfig.static_dockerfile:type_name -> neoshowcase.protobuf.BuildConfigStaticDockerfile
-	18,  // 21: neoshowcase.protobuf.ApplicationConfig.auto_shutdown:type_name -> neoshowcase.protobuf.AutoShutdownConfig
-	1,   // 22: neoshowcase.protobuf.Website.authentication:type_name -> neoshowcase.protobuf.AuthenticationType
-	2,   // 23: neoshowcase.protobuf.PortPublication.protocol:type_name -> neoshowcase.protobuf.PortPublicationProtocol
-	0,   // 24: neoshowcase.protobuf.Application.deploy_type:type_name -> neoshowcase.protobuf.DeployType
-	6,   // 25: neoshowcase.protobuf.Application.container:type_name -> neoshowcase.protobuf.Application.ContainerState
-	81,  // 26: neoshowcase.protobuf.Application.created_at:type_name -> google.protobuf.Timestamp
-	81,  // 27: neoshowcase.protobuf.Application.updated_at:type_name -> google.protobuf.Timestamp
-	27,  // 28: neoshowcase.protobuf.Application.config:type_name -> neoshowcase.protobuf.ApplicationConfig
-	28,  // 29: neoshowcase.protobuf.Application.websites:type_name -> neoshowcase.protobuf.Website
-	29,  // 30: neoshowcase.protobuf.Application.port_publications:type_name -> neoshowcase.protobuf.PortPublication
-	3,   // 31: neoshowcase.protobuf.Application.latest_build_status:type_name -> neoshowcase.protobuf.BuildStatus
-	31,  // 32: neoshowcase.protobuf.ApplicationEnvVars.variables:type_name -> neoshowcase.protobuf.ApplicationEnvVar
-	81,  // 33: neoshowcase.protobuf.Artifact.created_at:type_name -> google.protobuf.Timestamp
-	82,  // 34: neoshowcase.protobuf.Artifact.deleted_at:type_name -> neoshowcase.protobuf.NullTimestamp
-	81,  // 35: neoshowcase.protobuf.RuntimeImage.created_at:type_name -> google.protobuf.Timestamp
-	81,  // 36: neoshowcase.protobuf.ApplicationMetric.time:type_name -> google.protobuf.Timestamp
-	37,  // 37: neoshowcase.protobuf.ApplicationMetrics.metrics:type_name -> neoshowcase.protobuf.ApplicationMetric
-	81,  // 38: neoshowcase.protobuf.ApplicationOutput.time:type_name -> google.protobuf.Timestamp
-	39,  // 39: neoshowcase.protobuf.ApplicationOutputs.outputs:type_name -> neoshowcase.protobuf.ApplicationOutput
-	3,   // 40: neoshowcase.protobuf.Build.status:type_name -> neoshowcase.protobuf.BuildStatus
-	81,  // 41: neoshowcase.protobuf.Build.queued_at:type_name -> google.protobuf.Timestamp
-	82,  // 42: neoshowcase.protobuf.Build.started_at:type_name -> neoshowcase.protobuf.NullTimestamp
-	82,  // 43: neoshowcase.protobuf.Build.updated_at:type_name -> neoshowcase.protobuf.NullTimestamp
-	82,  // 44: neoshowcase.protobuf.Build.finished_at:type_name -> neoshowcase.protobuf.NullTimestamp
-	33,  // 45: neoshowcase.protobuf.Build.artifacts:type_name -> neoshowcase.protobuf.Artifact
-	35,  // 46: neoshowcase.protobuf.Build.runtime_image:type_name -> neoshowcase.protobuf.RuntimeImage
-	14,  // 47: neoshowcase.protobuf.GetUsersResponse.users:type_name -> neoshowcase.protobuf.User
-	15,  // 48: neoshowcase.protobuf.GetUserKeysResponse.keys:type_name -> neoshowcase.protobuf.UserKey
-	83,  // 49: neoshowcase.protobuf.CreateRepositoryAuth.none:type_name -> google.protobuf.Empty
-	49,  // 50: neoshowcase.protobuf.CreateRepositoryAuth.basic:type_name -> neoshowcase.protobuf.CreateRepositoryAuthBasic
-	50,  // 51: neoshowcase.protobuf.CreateRepositoryAuth.ssh:type_name -> neoshowcase.protobuf.CreateRepositoryAuthSSH
-	51,  // 52: neoshowcase.protobuf.CreateRepositoryRequest.auth:type_name -> neoshowcase.protobuf.CreateRepositoryAuth
-	7,   // 53: neoshowcase.protobuf.GetRepositoriesRequest.scope:type_name -> neoshowcase.protobuf.GetRepositoriesRequest.Scope
-	51,  // 54: neoshowcase.protobuf.UpdateRepositoryRequest.auth:type_name -> neoshowcase.protobuf.CreateRepositoryAuth
-	77,  // 55: neoshowcase.protobuf.UpdateRepositoryRequest.owner_ids:type_name -> neoshowcase.protobuf.UpdateRepositoryRequest.UpdateOwners
-	17,  // 56: neoshowcase.protobuf.GetRepositoryCommitsResponse.commits:type_name -> neoshowcase.protobuf.SimpleCommit
-	1,   // 57: neoshowcase.protobuf.CreateWebsiteRequest.authentication:type_name -> neoshowcase.protobuf.AuthenticationType
-	27,  // 58: neoshowcase.protobuf.CreateApplicationRequest.config:type_name -> neoshowcase.protobuf.ApplicationConfig
-	58,  // 59: neoshowcase.protobuf.CreateApplicationRequest.websites:type_name -> neoshowcase.protobuf.CreateWebsiteRequest
-	29,  // 60: neoshowcase.protobuf.CreateApplicationRequest.port_publications:type_name -> neoshowcase.protobuf.PortPublication
-	8,   // 61: neoshowcase.protobuf.GetApplicationsRequest.scope:type_name -> neoshowcase.protobuf.GetApplicationsRequest.Scope
-	27,  // 62: neoshowcase.protobuf.UpdateApplicationRequest.config:type_name -> neoshowcase.protobuf.ApplicationConfig
-	78,  // 63: neoshowcase.protobuf.UpdateApplicationRequest.websites:type_name -> neoshowcase.protobuf.UpdateApplicationRequest.UpdateWebsites
-	79,  // 64: neoshowcase.protobuf.UpdateApplicationRequest.port_publications:type_name -> neoshowcase.protobuf.UpdateApplicationRequest.UpdatePorts
-	80,  // 65: neoshowcase.protobuf.UpdateApplicationRequest.owner_ids:type_name -> neoshowcase.protobuf.UpdateApplicationRequest.UpdateOwners
-	16,  // 66: neoshowcase.protobuf.GetRepositoriesResponse.repositories:type_name -> neoshowcase.protobuf.Repository
-	30,  // 67: neoshowcase.protobuf.GetApplicationsResponse.applications:type_name -> neoshowcase.protobuf.Application
-	41,  // 68: neoshowcase.protobuf.GetBuildsResponse.builds:type_name -> neoshowcase.protobuf.Build
-	81,  // 69: neoshowcase.protobuf.GetApplicationMetricsRequest.before:type_name -> google.protobuf.Timestamp
-	81,  // 70: neoshowcase.protobuf.GetOutputRequest.before:type_name -> google.protobuf.Timestamp
-	81,  // 71: neoshowcase.protobuf.GetOutputStreamRequest.begin:type_name -> google.protobuf.Timestamp
-	43,  // 72: neoshowcase.protobuf.GetRepositoryRefsResponse.refs:type_name -> neoshowcase.protobuf.GitRef
-	58,  // 73: neoshowcase.protobuf.UpdateApplicationRequest.UpdateWebsites.websites:type_name -> neoshowcase.protobuf.CreateWebsiteRequest
-	29,  // 74: neoshowcase.protobuf.UpdateApplicationRequest.UpdatePorts.port_publications:type_name -> neoshowcase.protobuf.PortPublication
-	83,  // 75: neoshowcase.protobuf.APIService.GetSystemInfo:input_type -> google.protobuf.Empty
-	83,  // 76: neoshowcase.protobuf.APIService.GenerateKeyPair:input_type -> google.protobuf.Empty
-	83,  // 77: neoshowcase.protobuf.APIService.GetMe:input_type -> google.protobuf.Empty
-	83,  // 78: neoshowcase.protobuf.APIService.GetUsers:input_type -> google.protobuf.Empty
-	47,  // 79: neoshowcase.protobuf.APIService.CreateUserKey:input_type -> neoshowcase.protobuf.CreateUserKeyRequest
-	83,  // 80: neoshowcase.protobuf.APIService.GetUserKeys:input_type -> google.protobuf.Empty
-	48,  // 81: neoshowcase.protobuf.APIService.DeleteUserKey:input_type -> neoshowcase.protobuf.DeleteUserKeyRequest
-	52,  // 82: neoshowcase.protobuf.APIService.CreateRepository:input_type -> neoshowcase.protobuf.CreateRepositoryRequest
-	53,  // 83: neoshowcase.protobuf.APIService.GetRepositories:input_type -> neoshowcase.protobuf.GetRepositoriesRequest
-	56,  // 84: neoshowcase.protobuf.APIService.GetRepositoryCommits:input_type -> neoshowcase.protobuf.GetRepositoryCommitsRequest
-	55,  // 85: neoshowcase.protobuf.APIService.GetRepository:input_type -> neoshowcase.protobuf.RepositoryIdRequest
-	55,  // 86: neoshowcase.protobuf.APIService.GetRepositoryRefs:input_type -> neoshowcase.protobuf.RepositoryIdRequest
-	54,  // 87: neoshowcase.protobuf.APIService.UpdateRepository:input_type -> neoshowcase.protobuf.UpdateRepositoryRequest
-	55,  // 88: neoshowcase.protobuf.APIService.RefreshRepository:input_type -> neoshowcase.protobuf.RepositoryIdRequest
-	55,  // 89: neoshowcase.protobuf.APIService.DeleteRepository:input_type -> neoshowcase.protobuf.RepositoryIdRequest
-	60,  // 90: neoshowcase.protobuf.APIService.CreateApplication:input_type -> neoshowcase.protobuf.CreateApplicationRequest
-	61,  // 91: neoshowcase.protobuf.APIService.GetApplications:input_type -> neoshowcase.protobuf.GetApplicationsRequest
-	65,  // 92: neoshowcase.protobuf.APIService.GetApplication:input_type -> neoshowcase.protobuf.ApplicationIdRequest
-	62,  // 93: neoshowcase.protobuf.APIService.UpdateApplication:input_type -> neoshowcase.protobuf.UpdateApplicationRequest
-	65,  // 94: neoshowcase.protobuf.APIService.DeleteApplication:input_type -> neoshowcase.protobuf.ApplicationIdRequest
-	83,  // 95: neoshowcase.protobuf.APIService.GetAvailableMetrics:input_type -> google.protobuf.Empty
-	72,  // 96: neoshowcase.protobuf.APIService.GetApplicationMetrics:input_type -> neoshowcase.protobuf.GetApplicationMetricsRequest
-	73,  // 97: neoshowcase.protobuf.APIService.GetOutput:input_type -> neoshowcase.protobuf.GetOutputRequest
-	74,  // 98: neoshowcase.protobuf.APIService.GetOutputStream:input_type -> neoshowcase.protobuf.GetOutputStreamRequest
-	65,  // 99: neoshowcase.protobuf.APIService.GetEnvVars:input_type -> neoshowcase.protobuf.ApplicationIdRequest
-	70,  // 100: neoshowcase.protobuf.APIService.SetEnvVar:input_type -> neoshowcase.protobuf.SetApplicationEnvVarRequest
-	71,  // 101: neoshowcase.protobuf.APIService.DeleteEnvVar:input_type -> neoshowcase.protobuf.DeleteApplicationEnvVarRequest
-	65,  // 102: neoshowcase.protobuf.APIService.StartApplication:input_type -> neoshowcase.protobuf.ApplicationIdRequest
-	65,  // 103: neoshowcase.protobuf.APIService.StopApplication:input_type -> neoshowcase.protobuf.ApplicationIdRequest
-	66,  // 104: neoshowcase.protobuf.APIService.GetAllBuilds:input_type -> neoshowcase.protobuf.GetAllBuildsRequest
-	65,  // 105: neoshowcase.protobuf.APIService.GetBuilds:input_type -> neoshowcase.protobuf.ApplicationIdRequest
-	67,  // 106: neoshowcase.protobuf.APIService.GetBuild:input_type -> neoshowcase.protobuf.BuildIdRequest
-	75,  // 107: neoshowcase.protobuf.APIService.RetryCommitBuild:input_type -> neoshowcase.protobuf.RetryCommitBuildRequest
-	67,  // 108: neoshowcase.protobuf.APIService.CancelBuild:input_type -> neoshowcase.protobuf.BuildIdRequest
-	67,  // 109: neoshowcase.protobuf.APIService.GetBuildLog:input_type -> neoshowcase.protobuf.BuildIdRequest
-	67,  // 110: neoshowcase.protobuf.APIService.GetBuildLogStream:input_type -> neoshowcase.protobuf.BuildIdRequest
-	68,  // 111: neoshowcase.protobuf.APIService.GetBuildArtifact:input_type -> neoshowcase.protobuf.ArtifactIdRequest
-	13,  // 112: neoshowcase.protobuf.APIService.GetSystemInfo:output_type -> neoshowcase.protobuf.SystemInfo
-	44,  // 113: neoshowcase.protobuf.APIService.GenerateKeyPair:output_type -> neoshowcase.protobuf.GenerateKeyPairResponse
-	14,  // 114: neoshowcase.protobuf.APIService.GetMe:output_type -> neoshowcase.protobuf.User
-	45,  // 115: neoshowcase.protobuf.APIService.GetUsers:output_type -> neoshowcase.protobuf.GetUsersResponse
-	15,  // 116: neoshowcase.protobuf.APIService.CreateUserKey:output_type -> neoshowcase.protobuf.UserKey
-	46,  // 117: neoshowcase.protobuf.APIService.GetUserKeys:output_type -> neoshowcase.protobuf.GetUserKeysResponse
-	83,  // 118: neoshowcase.protobuf.APIService.DeleteUserKey:output_type -> google.protobuf.Empty
-	16,  // 119: neoshowcase.protobuf.APIService.CreateRepository:output_type -> neoshowcase.protobuf.Repository
-	63,  // 120: neoshowcase.protobuf.APIService.GetRepositories:output_type -> neoshowcase.protobuf.GetRepositoriesResponse
-	57,  // 121: neoshowcase.protobuf.APIService.GetRepositoryCommits:output_type -> neoshowcase.protobuf.GetRepositoryCommitsResponse
-	16,  // 122: neoshowcase.protobuf.APIService.GetRepository:output_type -> neoshowcase.protobuf.Repository
-	76,  // 123: neoshowcase.protobuf.APIService.GetRepositoryRefs:output_type -> neoshowcase.protobuf.GetRepositoryRefsResponse
-	83,  // 124: neoshowcase.protobuf.APIService.UpdateRepository:output_type -> google.protobuf.Empty
-	83,  // 125: neoshowcase.protobuf.APIService.RefreshRepository:output_type -> google.protobuf.Empty
-	83,  // 126: neoshowcase.protobuf.APIService.DeleteRepository:output_type -> google.protobuf.Empty
-	30,  // 127: neoshowcase.protobuf.APIService.CreateApplication:output_type -> neoshowcase.protobuf.Application
-	64,  // 128: neoshowcase.protobuf.APIService.GetApplications:output_type -> neoshowcase.protobuf.GetApplicationsResponse
-	30,  // 129: neoshowcase.protobuf.APIService.GetApplication:output_type -> neoshowcase.protobuf.Application
-	83,  // 130: neoshowcase.protobuf.APIService.UpdateApplication:output_type -> google.protobuf.Empty
-	83,  // 131: neoshowcase.protobuf.APIService.DeleteApplication:output_type -> google.protobuf.Empty
-	36,  // 132: neoshowcase.protobuf.APIService.GetAvailableMetrics:output_type -> neoshowcase.protobuf.AvailableMetrics
-	38,  // 133: neoshowcase.protobuf.APIService.GetApplicationMetrics:output_type -> neoshowcase.protobuf.ApplicationMetrics
-	40,  // 134: neoshowcase.protobuf.APIService.GetOutput:output_type -> neoshowcase.protobuf.ApplicationOutputs
-	39,  // 135: neoshowcase.protobuf.APIService.GetOutputStream:output_type -> neoshowcase.protobuf.ApplicationOutput
-	32,  // 136: neoshowcase.protobuf.APIService.GetEnvVars:output_type -> neoshowcase.protobuf.ApplicationEnvVars
-	83,  // 137: neoshowcase.protobuf.APIService.SetEnvVar:output_type -> google.protobuf.Empty
-	83,  // 138: neoshowcase.protobuf.APIService.DeleteEnvVar:output_type -> google.protobuf.Empty
-	83,  // 139: neoshowcase.protobuf.APIService.StartApplication:output_type -> google.protobuf.Empty
-	83,  // 140: neoshowcase.protobuf.APIService.StopApplication:output_type -> google.protobuf.Empty
-	69,  // 141: neoshowcase.protobuf.APIService.GetAllBuilds:output_type -> neoshowcase.protobuf.GetBuildsResponse
-	69,  // 142: neoshowcase.protobuf.APIService.GetBuilds:output_type -> neoshowcase.protobuf.GetBuildsResponse
-	41,  // 143: neoshowcase.protobuf.APIService.GetBuild:output_type -> neoshowcase.protobuf.Build
-	83,  // 144: neoshowcase.protobuf.APIService.RetryCommitBuild:output_type -> google.protobuf.Empty
-	83,  // 145: neoshowcase.protobuf.APIService.CancelBuild:output_type -> google.protobuf.Empty
-	42,  // 146: neoshowcase.protobuf.APIService.GetBuildLog:output_type -> neoshowcase.protobuf.BuildLog
-	42,  // 147: neoshowcase.protobuf.APIService.GetBuildLogStream:output_type -> neoshowcase.protobuf.BuildLog
-	34,  // 148: neoshowcase.protobuf.APIService.GetBuildArtifact:output_type -> neoshowcase.protobuf.ArtifactContent
-	112, // [112:149] is the sub-list for method output_type
-	75,  // [75:112] is the sub-list for method input_type
-	75,  // [75:75] is the sub-list for extension type_name
-	75,  // [75:75] is the sub-list for extension extendee
-	0,   // [0:75] is the sub-list for field type_name
+	86,  // 5: neoshowcase.protobuf.MCPToken.expires_at:type_name -> google.protobuf.Timestamp
+	14,  // 6: neoshowcase.protobuf.GetMCPTokensResponse.tokens:type_name -> neoshowcase.protobuf.MCPToken
+	86,  // 7: neoshowcase.protobuf.UserKey.created_at:type_name -> google.protobuf.Timestamp
+	4,   // 8: neoshowcase.protobuf.Repository.auth_method:type_name -> neoshowcase.protobuf.Repository.AuthMethod
+	86,  // 9: neoshowcase.protobuf.SimpleCommit.commit_date:type_name -> google.protobuf.Timestamp
+	5,   // 10: neoshowcase.protobuf.AutoShutdownConfig.startup:type_name -> neoshowcase.protobuf.AutoShutdownConfig.StartupBehavior
+	24,  // 11: neoshowcase.protobuf.BuildConfigRuntimeBuildpack.runtime_config:type_name -> neoshowcase.protobuf.RuntimeConfig
+	24,  // 12: neoshowcase.protobuf.BuildConfigRuntimeCmd.runtime_config:type_name -> neoshowcase.protobuf.RuntimeConfig
+	24,  // 13: neoshowcase.protobuf.BuildConfigRuntimeDockerfile.runtime_config:type_name -> neoshowcase.protobuf.RuntimeConfig
+	28,  // 14: neoshowcase.protobuf.BuildConfigStaticBuildpack.static_config:type_name -> neoshowcase.protobuf.StaticConfig
+	28,  // 15: neoshowcase.protobuf.BuildConfigStaticCmd.static_config:type_name -> neoshowcase.protobuf.StaticConfig
+	28,  // 16: neoshowcase.protobuf.BuildConfigStaticDockerfile.static_config:type_name -> neoshowcase.protobuf.StaticConfig
+	25,  // 17: neoshowcase.protobuf.ApplicationConfig.runtime_buildpack:type_name -> neoshowcase.protobuf.BuildConfigRuntimeBuildpack
+	26,  // 18: neoshowcase.protobuf.ApplicationConfig.runtime_cmd:type_name -> neoshowcase.protobuf.BuildConfigRuntimeCmd
+	27,  // 19: neoshowcase.protobuf.ApplicationConfig.runtime_dockerfile:type_name -> neoshowcase.protobuf.BuildConfigRuntimeDockerfile
+	29,  // 20: neoshowcase.protobuf.ApplicationConfig.static_buildpack:type_name -> neoshowcase.protobuf.BuildConfigStaticBuildpack
+	30,  // 21: neoshowcase.protobuf.ApplicationConfig.static_cmd:type_name -> neoshowcase.protobuf.BuildConfigStaticCmd
+	31,  // 22: neoshowcase.protobuf.ApplicationConfig.static_dockerfile:type_name -> neoshowcase.protobuf.BuildConfigStaticDockerfile
+	23,  // 23: neoshowcase.protobuf.ApplicationConfig.auto_shutdown:type_name -> neoshowcase.protobuf.AutoShutdownConfig
+	1,   // 24: neoshowcase.protobuf.Website.authentication:type_name -> neoshowcase.protobuf.AuthenticationType
+	2,   // 25: neoshowcase.protobuf.PortPublication.protocol:type_name -> neoshowcase.protobuf.PortPublicationProtocol
+	0,   // 26: neoshowcase.protobuf.Application.deploy_type:type_name -> neoshowcase.protobuf.DeployType
+	6,   // 27: neoshowcase.protobuf.Application.container:type_name -> neoshowcase.protobuf.Application.ContainerState
+	86,  // 28: neoshowcase.protobuf.Application.created_at:type_name -> google.protobuf.Timestamp
+	86,  // 29: neoshowcase.protobuf.Application.updated_at:type_name -> google.protobuf.Timestamp
+	32,  // 30: neoshowcase.protobuf.Application.config:type_name -> neoshowcase.protobuf.ApplicationConfig
+	33,  // 31: neoshowcase.protobuf.Application.websites:type_name -> neoshowcase.protobuf.Website
+	34,  // 32: neoshowcase.protobuf.Application.port_publications:type_name -> neoshowcase.protobuf.PortPublication
+	3,   // 33: neoshowcase.protobuf.Application.latest_build_status:type_name -> neoshowcase.protobuf.BuildStatus
+	36,  // 34: neoshowcase.protobuf.ApplicationEnvVars.variables:type_name -> neoshowcase.protobuf.ApplicationEnvVar
+	86,  // 35: neoshowcase.protobuf.Artifact.created_at:type_name -> google.protobuf.Timestamp
+	87,  // 36: neoshowcase.protobuf.Artifact.deleted_at:type_name -> neoshowcase.protobuf.NullTimestamp
+	86,  // 37: neoshowcase.protobuf.RuntimeImage.created_at:type_name -> google.protobuf.Timestamp
+	86,  // 38: neoshowcase.protobuf.ApplicationMetric.time:type_name -> google.protobuf.Timestamp
+	42,  // 39: neoshowcase.protobuf.ApplicationMetrics.metrics:type_name -> neoshowcase.protobuf.ApplicationMetric
+	86,  // 40: neoshowcase.protobuf.ApplicationOutput.time:type_name -> google.protobuf.Timestamp
+	44,  // 41: neoshowcase.protobuf.ApplicationOutputs.outputs:type_name -> neoshowcase.protobuf.ApplicationOutput
+	3,   // 42: neoshowcase.protobuf.Build.status:type_name -> neoshowcase.protobuf.BuildStatus
+	86,  // 43: neoshowcase.protobuf.Build.queued_at:type_name -> google.protobuf.Timestamp
+	87,  // 44: neoshowcase.protobuf.Build.started_at:type_name -> neoshowcase.protobuf.NullTimestamp
+	87,  // 45: neoshowcase.protobuf.Build.updated_at:type_name -> neoshowcase.protobuf.NullTimestamp
+	87,  // 46: neoshowcase.protobuf.Build.finished_at:type_name -> neoshowcase.protobuf.NullTimestamp
+	38,  // 47: neoshowcase.protobuf.Build.artifacts:type_name -> neoshowcase.protobuf.Artifact
+	40,  // 48: neoshowcase.protobuf.Build.runtime_image:type_name -> neoshowcase.protobuf.RuntimeImage
+	19,  // 49: neoshowcase.protobuf.GetUsersResponse.users:type_name -> neoshowcase.protobuf.User
+	20,  // 50: neoshowcase.protobuf.GetUserKeysResponse.keys:type_name -> neoshowcase.protobuf.UserKey
+	88,  // 51: neoshowcase.protobuf.CreateRepositoryAuth.none:type_name -> google.protobuf.Empty
+	54,  // 52: neoshowcase.protobuf.CreateRepositoryAuth.basic:type_name -> neoshowcase.protobuf.CreateRepositoryAuthBasic
+	55,  // 53: neoshowcase.protobuf.CreateRepositoryAuth.ssh:type_name -> neoshowcase.protobuf.CreateRepositoryAuthSSH
+	56,  // 54: neoshowcase.protobuf.CreateRepositoryRequest.auth:type_name -> neoshowcase.protobuf.CreateRepositoryAuth
+	7,   // 55: neoshowcase.protobuf.GetRepositoriesRequest.scope:type_name -> neoshowcase.protobuf.GetRepositoriesRequest.Scope
+	56,  // 56: neoshowcase.protobuf.UpdateRepositoryRequest.auth:type_name -> neoshowcase.protobuf.CreateRepositoryAuth
+	82,  // 57: neoshowcase.protobuf.UpdateRepositoryRequest.owner_ids:type_name -> neoshowcase.protobuf.UpdateRepositoryRequest.UpdateOwners
+	22,  // 58: neoshowcase.protobuf.GetRepositoryCommitsResponse.commits:type_name -> neoshowcase.protobuf.SimpleCommit
+	1,   // 59: neoshowcase.protobuf.CreateWebsiteRequest.authentication:type_name -> neoshowcase.protobuf.AuthenticationType
+	32,  // 60: neoshowcase.protobuf.CreateApplicationRequest.config:type_name -> neoshowcase.protobuf.ApplicationConfig
+	63,  // 61: neoshowcase.protobuf.CreateApplicationRequest.websites:type_name -> neoshowcase.protobuf.CreateWebsiteRequest
+	34,  // 62: neoshowcase.protobuf.CreateApplicationRequest.port_publications:type_name -> neoshowcase.protobuf.PortPublication
+	8,   // 63: neoshowcase.protobuf.GetApplicationsRequest.scope:type_name -> neoshowcase.protobuf.GetApplicationsRequest.Scope
+	32,  // 64: neoshowcase.protobuf.UpdateApplicationRequest.config:type_name -> neoshowcase.protobuf.ApplicationConfig
+	83,  // 65: neoshowcase.protobuf.UpdateApplicationRequest.websites:type_name -> neoshowcase.protobuf.UpdateApplicationRequest.UpdateWebsites
+	84,  // 66: neoshowcase.protobuf.UpdateApplicationRequest.port_publications:type_name -> neoshowcase.protobuf.UpdateApplicationRequest.UpdatePorts
+	85,  // 67: neoshowcase.protobuf.UpdateApplicationRequest.owner_ids:type_name -> neoshowcase.protobuf.UpdateApplicationRequest.UpdateOwners
+	21,  // 68: neoshowcase.protobuf.GetRepositoriesResponse.repositories:type_name -> neoshowcase.protobuf.Repository
+	35,  // 69: neoshowcase.protobuf.GetApplicationsResponse.applications:type_name -> neoshowcase.protobuf.Application
+	46,  // 70: neoshowcase.protobuf.GetBuildsResponse.builds:type_name -> neoshowcase.protobuf.Build
+	86,  // 71: neoshowcase.protobuf.GetApplicationMetricsRequest.before:type_name -> google.protobuf.Timestamp
+	86,  // 72: neoshowcase.protobuf.GetOutputRequest.before:type_name -> google.protobuf.Timestamp
+	86,  // 73: neoshowcase.protobuf.GetOutputStreamRequest.begin:type_name -> google.protobuf.Timestamp
+	48,  // 74: neoshowcase.protobuf.GetRepositoryRefsResponse.refs:type_name -> neoshowcase.protobuf.GitRef
+	63,  // 75: neoshowcase.protobuf.UpdateApplicationRequest.UpdateWebsites.websites:type_name -> neoshowcase.protobuf.CreateWebsiteRequest
+	34,  // 76: neoshowcase.protobuf.UpdateApplicationRequest.UpdatePorts.port_publications:type_name -> neoshowcase.protobuf.PortPublication
+	88,  // 77: neoshowcase.protobuf.APIService.GetSystemInfo:input_type -> google.protobuf.Empty
+	88,  // 78: neoshowcase.protobuf.APIService.GenerateKeyPair:input_type -> google.protobuf.Empty
+	88,  // 79: neoshowcase.protobuf.APIService.GetMe:input_type -> google.protobuf.Empty
+	88,  // 80: neoshowcase.protobuf.APIService.GetUsers:input_type -> google.protobuf.Empty
+	52,  // 81: neoshowcase.protobuf.APIService.CreateUserKey:input_type -> neoshowcase.protobuf.CreateUserKeyRequest
+	88,  // 82: neoshowcase.protobuf.APIService.GetUserKeys:input_type -> google.protobuf.Empty
+	53,  // 83: neoshowcase.protobuf.APIService.DeleteUserKey:input_type -> neoshowcase.protobuf.DeleteUserKeyRequest
+	15,  // 84: neoshowcase.protobuf.APIService.CreateMCPToken:input_type -> neoshowcase.protobuf.CreateMCPTokenRequest
+	88,  // 85: neoshowcase.protobuf.APIService.GetMCPTokens:input_type -> google.protobuf.Empty
+	18,  // 86: neoshowcase.protobuf.APIService.RevokeMCPToken:input_type -> neoshowcase.protobuf.RevokeMCPTokenRequest
+	57,  // 87: neoshowcase.protobuf.APIService.CreateRepository:input_type -> neoshowcase.protobuf.CreateRepositoryRequest
+	58,  // 88: neoshowcase.protobuf.APIService.GetRepositories:input_type -> neoshowcase.protobuf.GetRepositoriesRequest
+	61,  // 89: neoshowcase.protobuf.APIService.GetRepositoryCommits:input_type -> neoshowcase.protobuf.GetRepositoryCommitsRequest
+	60,  // 90: neoshowcase.protobuf.APIService.GetRepository:input_type -> neoshowcase.protobuf.RepositoryIdRequest
+	60,  // 91: neoshowcase.protobuf.APIService.GetRepositoryRefs:input_type -> neoshowcase.protobuf.RepositoryIdRequest
+	59,  // 92: neoshowcase.protobuf.APIService.UpdateRepository:input_type -> neoshowcase.protobuf.UpdateRepositoryRequest
+	60,  // 93: neoshowcase.protobuf.APIService.RefreshRepository:input_type -> neoshowcase.protobuf.RepositoryIdRequest
+	60,  // 94: neoshowcase.protobuf.APIService.DeleteRepository:input_type -> neoshowcase.protobuf.RepositoryIdRequest
+	65,  // 95: neoshowcase.protobuf.APIService.CreateApplication:input_type -> neoshowcase.protobuf.CreateApplicationRequest
+	66,  // 96: neoshowcase.protobuf.APIService.GetApplications:input_type -> neoshowcase.protobuf.GetApplicationsRequest
+	70,  // 97: neoshowcase.protobuf.APIService.GetApplication:input_type -> neoshowcase.protobuf.ApplicationIdRequest
+	67,  // 98: neoshowcase.protobuf.APIService.UpdateApplication:input_type -> neoshowcase.protobuf.UpdateApplicationRequest
+	70,  // 99: neoshowcase.protobuf.APIService.DeleteApplication:input_type -> neoshowcase.protobuf.ApplicationIdRequest
+	88,  // 100: neoshowcase.protobuf.APIService.GetAvailableMetrics:input_type -> google.protobuf.Empty
+	77,  // 101: neoshowcase.protobuf.APIService.GetApplicationMetrics:input_type -> neoshowcase.protobuf.GetApplicationMetricsRequest
+	78,  // 102: neoshowcase.protobuf.APIService.GetOutput:input_type -> neoshowcase.protobuf.GetOutputRequest
+	79,  // 103: neoshowcase.protobuf.APIService.GetOutputStream:input_type -> neoshowcase.protobuf.GetOutputStreamRequest
+	70,  // 104: neoshowcase.protobuf.APIService.GetEnvVars:input_type -> neoshowcase.protobuf.ApplicationIdRequest
+	75,  // 105: neoshowcase.protobuf.APIService.SetEnvVar:input_type -> neoshowcase.protobuf.SetApplicationEnvVarRequest
+	76,  // 106: neoshowcase.protobuf.APIService.DeleteEnvVar:input_type -> neoshowcase.protobuf.DeleteApplicationEnvVarRequest
+	70,  // 107: neoshowcase.protobuf.APIService.StartApplication:input_type -> neoshowcase.protobuf.ApplicationIdRequest
+	70,  // 108: neoshowcase.protobuf.APIService.StopApplication:input_type -> neoshowcase.protobuf.ApplicationIdRequest
+	71,  // 109: neoshowcase.protobuf.APIService.GetAllBuilds:input_type -> neoshowcase.protobuf.GetAllBuildsRequest
+	70,  // 110: neoshowcase.protobuf.APIService.GetBuilds:input_type -> neoshowcase.protobuf.ApplicationIdRequest
+	72,  // 111: neoshowcase.protobuf.APIService.GetBuild:input_type -> neoshowcase.protobuf.BuildIdRequest
+	80,  // 112: neoshowcase.protobuf.APIService.RetryCommitBuild:input_type -> neoshowcase.protobuf.RetryCommitBuildRequest
+	72,  // 113: neoshowcase.protobuf.APIService.CancelBuild:input_type -> neoshowcase.protobuf.BuildIdRequest
+	72,  // 114: neoshowcase.protobuf.APIService.GetBuildLog:input_type -> neoshowcase.protobuf.BuildIdRequest
+	72,  // 115: neoshowcase.protobuf.APIService.GetBuildLogStream:input_type -> neoshowcase.protobuf.BuildIdRequest
+	73,  // 116: neoshowcase.protobuf.APIService.GetBuildArtifact:input_type -> neoshowcase.protobuf.ArtifactIdRequest
+	13,  // 117: neoshowcase.protobuf.APIService.GetSystemInfo:output_type -> neoshowcase.protobuf.SystemInfo
+	49,  // 118: neoshowcase.protobuf.APIService.GenerateKeyPair:output_type -> neoshowcase.protobuf.GenerateKeyPairResponse
+	19,  // 119: neoshowcase.protobuf.APIService.GetMe:output_type -> neoshowcase.protobuf.User
+	50,  // 120: neoshowcase.protobuf.APIService.GetUsers:output_type -> neoshowcase.protobuf.GetUsersResponse
+	20,  // 121: neoshowcase.protobuf.APIService.CreateUserKey:output_type -> neoshowcase.protobuf.UserKey
+	51,  // 122: neoshowcase.protobuf.APIService.GetUserKeys:output_type -> neoshowcase.protobuf.GetUserKeysResponse
+	88,  // 123: neoshowcase.protobuf.APIService.DeleteUserKey:output_type -> google.protobuf.Empty
+	16,  // 124: neoshowcase.protobuf.APIService.CreateMCPToken:output_type -> neoshowcase.protobuf.CreateMCPTokenResponse
+	17,  // 125: neoshowcase.protobuf.APIService.GetMCPTokens:output_type -> neoshowcase.protobuf.GetMCPTokensResponse
+	88,  // 126: neoshowcase.protobuf.APIService.RevokeMCPToken:output_type -> google.protobuf.Empty
+	21,  // 127: neoshowcase.protobuf.APIService.CreateRepository:output_type -> neoshowcase.protobuf.Repository
+	68,  // 128: neoshowcase.protobuf.APIService.GetRepositories:output_type -> neoshowcase.protobuf.GetRepositoriesResponse
+	62,  // 129: neoshowcase.protobuf.APIService.GetRepositoryCommits:output_type -> neoshowcase.protobuf.GetRepositoryCommitsResponse
+	21,  // 130: neoshowcase.protobuf.APIService.GetRepository:output_type -> neoshowcase.protobuf.Repository
+	81,  // 131: neoshowcase.protobuf.APIService.GetRepositoryRefs:output_type -> neoshowcase.protobuf.GetRepositoryRefsResponse
+	88,  // 132: neoshowcase.protobuf.APIService.UpdateRepository:output_type -> google.protobuf.Empty
+	88,  // 133: neoshowcase.protobuf.APIService.RefreshRepository:output_type -> google.protobuf.Empty
+	88,  // 134: neoshowcase.protobuf.APIService.DeleteRepository:output_type -> google.protobuf.Empty
+	35,  // 135: neoshowcase.protobuf.APIService.CreateApplication:output_type -> neoshowcase.protobuf.Application
+	69,  // 136: neoshowcase.protobuf.APIService.GetApplications:output_type -> neoshowcase.protobuf.GetApplicationsResponse
+	35,  // 137: neoshowcase.protobuf.APIService.GetApplication:output_type -> neoshowcase.protobuf.Application
+	88,  // 138: neoshowcase.protobuf.APIService.UpdateApplication:output_type -> google.protobuf.Empty
+	88,  // 139: neoshowcase.protobuf.APIService.DeleteApplication:output_type -> google.protobuf.Empty
+	41,  // 140: neoshowcase.protobuf.APIService.GetAvailableMetrics:output_type -> neoshowcase.protobuf.AvailableMetrics
+	43,  // 141: neoshowcase.protobuf.APIService.GetApplicationMetrics:output_type -> neoshowcase.protobuf.ApplicationMetrics
+	45,  // 142: neoshowcase.protobuf.APIService.GetOutput:output_type -> neoshowcase.protobuf.ApplicationOutputs
+	44,  // 143: neoshowcase.protobuf.APIService.GetOutputStream:output_type -> neoshowcase.protobuf.ApplicationOutput
+	37,  // 144: neoshowcase.protobuf.APIService.GetEnvVars:output_type -> neoshowcase.protobuf.ApplicationEnvVars
+	88,  // 145: neoshowcase.protobuf.APIService.SetEnvVar:output_type -> google.protobuf.Empty
+	88,  // 146: neoshowcase.protobuf.APIService.DeleteEnvVar:output_type -> google.protobuf.Empty
+	88,  // 147: neoshowcase.protobuf.APIService.StartApplication:output_type -> google.protobuf.Empty
+	88,  // 148: neoshowcase.protobuf.APIService.StopApplication:output_type -> google.protobuf.Empty
+	74,  // 149: neoshowcase.protobuf.APIService.GetAllBuilds:output_type -> neoshowcase.protobuf.GetBuildsResponse
+	74,  // 150: neoshowcase.protobuf.APIService.GetBuilds:output_type -> neoshowcase.protobuf.GetBuildsResponse
+	46,  // 151: neoshowcase.protobuf.APIService.GetBuild:output_type -> neoshowcase.protobuf.Build
+	88,  // 152: neoshowcase.protobuf.APIService.RetryCommitBuild:output_type -> google.protobuf.Empty
+	88,  // 153: neoshowcase.protobuf.APIService.CancelBuild:output_type -> google.protobuf.Empty
+	47,  // 154: neoshowcase.protobuf.APIService.GetBuildLog:output_type -> neoshowcase.protobuf.BuildLog
+	47,  // 155: neoshowcase.protobuf.APIService.GetBuildLogStream:output_type -> neoshowcase.protobuf.BuildLog
+	39,  // 156: neoshowcase.protobuf.APIService.GetBuildArtifact:output_type -> neoshowcase.protobuf.ArtifactContent
+	117, // [117:157] is the sub-list for method output_type
+	77,  // [77:117] is the sub-list for method input_type
+	77,  // [77:77] is the sub-list for extension type_name
+	77,  // [77:77] is the sub-list for extension extendee
+	0,   // [0:77] is the sub-list for field type_name
 }
 
 func init() { file_neoshowcase_protobuf_gateway_proto_init() }
@@ -5576,7 +5898,7 @@ func file_neoshowcase_protobuf_gateway_proto_init() {
 		return
 	}
 	file_neoshowcase_protobuf_null_proto_init()
-	file_neoshowcase_protobuf_gateway_proto_msgTypes[18].OneofWrappers = []any{
+	file_neoshowcase_protobuf_gateway_proto_msgTypes[23].OneofWrappers = []any{
 		(*ApplicationConfig_RuntimeBuildpack)(nil),
 		(*ApplicationConfig_RuntimeCmd)(nil),
 		(*ApplicationConfig_RuntimeDockerfile)(nil),
@@ -5584,23 +5906,23 @@ func file_neoshowcase_protobuf_gateway_proto_init() {
 		(*ApplicationConfig_StaticCmd)(nil),
 		(*ApplicationConfig_StaticDockerfile)(nil),
 	}
-	file_neoshowcase_protobuf_gateway_proto_msgTypes[21].OneofWrappers = []any{}
-	file_neoshowcase_protobuf_gateway_proto_msgTypes[32].OneofWrappers = []any{}
-	file_neoshowcase_protobuf_gateway_proto_msgTypes[42].OneofWrappers = []any{
+	file_neoshowcase_protobuf_gateway_proto_msgTypes[26].OneofWrappers = []any{}
+	file_neoshowcase_protobuf_gateway_proto_msgTypes[37].OneofWrappers = []any{}
+	file_neoshowcase_protobuf_gateway_proto_msgTypes[47].OneofWrappers = []any{
 		(*CreateRepositoryAuth_None)(nil),
 		(*CreateRepositoryAuth_Basic)(nil),
 		(*CreateRepositoryAuth_Ssh)(nil),
 	}
-	file_neoshowcase_protobuf_gateway_proto_msgTypes[45].OneofWrappers = []any{}
-	file_neoshowcase_protobuf_gateway_proto_msgTypes[52].OneofWrappers = []any{}
-	file_neoshowcase_protobuf_gateway_proto_msgTypes[53].OneofWrappers = []any{}
+	file_neoshowcase_protobuf_gateway_proto_msgTypes[50].OneofWrappers = []any{}
+	file_neoshowcase_protobuf_gateway_proto_msgTypes[57].OneofWrappers = []any{}
+	file_neoshowcase_protobuf_gateway_proto_msgTypes[58].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_neoshowcase_protobuf_gateway_proto_rawDesc), len(file_neoshowcase_protobuf_gateway_proto_rawDesc)),
 			NumEnums:      9,
-			NumMessages:   72,
+			NumMessages:   77,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

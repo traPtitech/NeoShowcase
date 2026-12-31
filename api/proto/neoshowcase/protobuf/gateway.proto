@@ -48,9 +48,37 @@ message SystemInfo {
   string version = 6;
   // revision NeoShowcase version
   string revision = 7;
+  bool mcp_enabled = 8;
 }
 
 // -- User
+
+message MCPToken {
+  string id = 1;
+  string name = 2;
+  repeated string application_ids = 3;
+  bool read_builds = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+message CreateMCPTokenRequest {
+  string name = 1;
+  repeated string application_ids = 2;
+  bool read_builds = 3;
+  int32 lifetime_days = 4;
+}
+
+message CreateMCPTokenResponse {
+  string token = 1;
+}
+
+message GetMCPTokensResponse {
+  repeated MCPToken tokens = 1;
+}
+
+message RevokeMCPTokenRequest {
+  string id = 1;
+}
 
 message User {
   string id = 1;
@@ -544,6 +572,14 @@ service APIService {
   }
   // DeleteUserKey 登録した公開鍵を削除します
   rpc DeleteUserKey(DeleteUserKeyRequest) returns (google.protobuf.Empty);
+  // CreateMCPToken 本人所有のアプリを参照するためのトークンを発行します
+  rpc CreateMCPToken(CreateMCPTokenRequest) returns (CreateMCPTokenResponse);
+  // GetMCPTokens 発行済みトークンの一覧を取得します
+  rpc GetMCPTokens(google.protobuf.Empty) returns (GetMCPTokensResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // RevokeMCPToken 本人のトークンを失効させます
+  rpc RevokeMCPToken(RevokeMCPTokenRequest) returns (google.protobuf.Empty);
 
   // Repository CRUD
 

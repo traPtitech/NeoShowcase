@@ -129,3 +129,27 @@ components:
 		require.Equal(t, isolatedrunner.PullIfNotPresent, opts.PullPolicy)
 	})
 }
+
+func TestMCPConfiguration(t *testing.T) {
+	c := loadConfig(t, "{}")
+	service, err := provideMCPService(c.Components.Gateway, nil, nil, nil)
+	require.NoError(t, err)
+	require.Nil(t, service)
+	c = loadConfig(t, `
+components:
+  gateway:
+    mcp:
+      enabled: true
+      traQOrigin: https://directory.example.org
+      traQTokenFile: missing-token
+`)
+	require.Equal(t, "https://directory.example.org", c.Components.Gateway.MCP.TraQOrigin)
+	_, err = provideMCPService(c.Components.Gateway, nil, nil, nil)
+	require.Error(t, err)
+	file := filepath.Join(t.TempDir(), "token")
+	require.NoError(t, os.WriteFile(file, []byte("test-credential"), 0600))
+	c.Components.Gateway.MCP.TraQTokenFile = file
+	service, err = provideMCPService(c.Components.Gateway, nil, nil, nil)
+	require.NoError(t, err)
+	require.NotNil(t, service)
+}

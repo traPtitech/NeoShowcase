@@ -60,6 +60,8 @@ var providers = wire.NewSet(
 	dockerimpl.NewDockerBackend,
 	ugiteaintegration.NewIntegration,
 	grpc.NewAPIServiceServer,
+	provideMCPService,
+	repository.NewMCPTokenRepository,
 	grpc.NewAuthInterceptor,
 	grpc.NewLogInterceptor,
 	grpc.NewCacheInterceptor,

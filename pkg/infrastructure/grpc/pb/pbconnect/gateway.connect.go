@@ -39,6 +39,12 @@ const (
 	APIServiceGetUserKeysProcedure = "/neoshowcase.protobuf.APIService/GetUserKeys"
 	// APIServiceDeleteUserKeyProcedure is the procedure name of the APIService's DeleteUserKey RPC.
 	APIServiceDeleteUserKeyProcedure = "/neoshowcase.protobuf.APIService/DeleteUserKey"
+	// APIServiceCreateMCPTokenProcedure is the procedure name of the APIService's CreateMCPToken RPC.
+	APIServiceCreateMCPTokenProcedure = "/neoshowcase.protobuf.APIService/CreateMCPToken"
+	// APIServiceGetMCPTokensProcedure is the procedure name of the APIService's GetMCPTokens RPC.
+	APIServiceGetMCPTokensProcedure = "/neoshowcase.protobuf.APIService/GetMCPTokens"
+	// APIServiceRevokeMCPTokenProcedure is the procedure name of the APIService's RevokeMCPToken RPC.
+	APIServiceRevokeMCPTokenProcedure = "/neoshowcase.protobuf.APIService/RevokeMCPToken"
 	// APIServiceCreateRepositoryProcedure is the procedure name of the APIService's CreateRepository
 	// RPC.
 	APIServiceCreateRepositoryProcedure = "/neoshowcase.protobuf.APIService/CreateRepository"
@@ -168,6 +174,28 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     pb.File_neoshowcase_protobuf_gateway_proto.Services().ByName("APIService").Methods().ByName("DeleteUserKey"),
 			Procedure:  APIServiceDeleteUserKeyProcedure,
+		}
+	})
+	aPIServiceCreateMCPTokenSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     pb.File_neoshowcase_protobuf_gateway_proto.Services().ByName("APIService").Methods().ByName("CreateMCPToken"),
+			Procedure:  APIServiceCreateMCPTokenProcedure,
+		}
+	})
+	aPIServiceGetMCPTokensSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           pb.File_neoshowcase_protobuf_gateway_proto.Services().ByName("APIService").Methods().ByName("GetMCPTokens"),
+			Procedure:        APIServiceGetMCPTokensProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	aPIServiceRevokeMCPTokenSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     pb.File_neoshowcase_protobuf_gateway_proto.Services().ByName("APIService").Methods().ByName("RevokeMCPToken"),
+			Procedure:  APIServiceRevokeMCPTokenProcedure,
 		}
 	})
 	aPIServiceCreateRepositorySpec = sync.OnceValue(func() connect.Spec {
@@ -413,6 +441,12 @@ type APIServiceClient interface {
 	GetUserKeys(context.Context, *emptypb.Empty) (*pb.GetUserKeysResponse, error)
 	// DeleteUserKey 登録した公開鍵を削除します
 	DeleteUserKey(context.Context, *pb.DeleteUserKeyRequest) (*emptypb.Empty, error)
+	// CreateMCPToken 本人所有のアプリを参照するためのトークンを発行します
+	CreateMCPToken(context.Context, *pb.CreateMCPTokenRequest) (*pb.CreateMCPTokenResponse, error)
+	// GetMCPTokens 発行済みトークンの一覧を取得します
+	GetMCPTokens(context.Context, *emptypb.Empty) (*pb.GetMCPTokensResponse, error)
+	// RevokeMCPToken 本人のトークンを失効させます
+	RevokeMCPToken(context.Context, *pb.RevokeMCPTokenRequest) (*emptypb.Empty, error)
 	// CreateRepository リポジトリを登録します
 	CreateRepository(context.Context, *pb.CreateRepositoryRequest) (*pb.Repository, error)
 	// GetRepositories リポジトリ一覧を取得します
@@ -539,6 +573,12 @@ type APIServiceHandler interface {
 	GetUserKeys(context.Context, *emptypb.Empty) (*pb.GetUserKeysResponse, error)
 	// DeleteUserKey 登録した公開鍵を削除します
 	DeleteUserKey(context.Context, *pb.DeleteUserKeyRequest) (*emptypb.Empty, error)
+	// CreateMCPToken 本人所有のアプリを参照するためのトークンを発行します
+	CreateMCPToken(context.Context, *pb.CreateMCPTokenRequest) (*pb.CreateMCPTokenResponse, error)
+	// GetMCPTokens 発行済みトークンの一覧を取得します
+	GetMCPTokens(context.Context, *emptypb.Empty) (*pb.GetMCPTokensResponse, error)
+	// RevokeMCPToken 本人のトークンを失効させます
+	RevokeMCPToken(context.Context, *pb.RevokeMCPTokenRequest) (*emptypb.Empty, error)
 	// CreateRepository リポジトリを登録します
 	CreateRepository(context.Context, *pb.CreateRepositoryRequest) (*pb.Repository, error)
 	// GetRepositories リポジトリ一覧を取得します
@@ -613,6 +653,9 @@ func RegisterAPIServiceHandler(server *connect.Server, svc APIServiceHandler) {
 		connect.Method{Spec: aPIServiceCreateUserKeySpec(), Handler: adapter.createUserKey},
 		connect.Method{Spec: aPIServiceGetUserKeysSpec(), Handler: adapter.getUserKeys},
 		connect.Method{Spec: aPIServiceDeleteUserKeySpec(), Handler: adapter.deleteUserKey},
+		connect.Method{Spec: aPIServiceCreateMCPTokenSpec(), Handler: adapter.createMCPToken},
+		connect.Method{Spec: aPIServiceGetMCPTokensSpec(), Handler: adapter.getMCPTokens},
+		connect.Method{Spec: aPIServiceRevokeMCPTokenSpec(), Handler: adapter.revokeMCPToken},
 		connect.Method{Spec: aPIServiceCreateRepositorySpec(), Handler: adapter.createRepository},
 		connect.Method{Spec: aPIServiceGetRepositoriesSpec(), Handler: adapter.getRepositories},
 		connect.Method{Spec: aPIServiceGetRepositoryCommitsSpec(), Handler: adapter.getRepositoryCommits},
@@ -707,6 +750,18 @@ func (UnimplementedAPIServiceHandler) GetUserKeys(context.Context, *emptypb.Empt
 
 func (UnimplementedAPIServiceHandler) DeleteUserKey(context.Context, *pb.DeleteUserKeyRequest) (*emptypb.Empty, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "neoshowcase.protobuf.APIService.DeleteUserKey is not implemented")
+}
+
+func (UnimplementedAPIServiceHandler) CreateMCPToken(context.Context, *pb.CreateMCPTokenRequest) (*pb.CreateMCPTokenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "neoshowcase.protobuf.APIService.CreateMCPToken is not implemented")
+}
+
+func (UnimplementedAPIServiceHandler) GetMCPTokens(context.Context, *emptypb.Empty) (*pb.GetMCPTokensResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "neoshowcase.protobuf.APIService.GetMCPTokens is not implemented")
+}
+
+func (UnimplementedAPIServiceHandler) RevokeMCPToken(context.Context, *pb.RevokeMCPTokenRequest) (*emptypb.Empty, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "neoshowcase.protobuf.APIService.RevokeMCPToken is not implemented")
 }
 
 func (UnimplementedAPIServiceHandler) CreateRepository(context.Context, *pb.CreateRepositoryRequest) (*pb.Repository, error) {
@@ -884,6 +939,30 @@ func (c *aPIServiceClient) GetUserKeys(ctx context.Context, req *emptypb.Empty) 
 func (c *aPIServiceClient) DeleteUserKey(ctx context.Context, req *pb.DeleteUserKeyRequest) (*emptypb.Empty, error) {
 	var res emptypb.Empty
 	if err := c.client.CallUnary(ctx, aPIServiceDeleteUserKeySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *aPIServiceClient) CreateMCPToken(ctx context.Context, req *pb.CreateMCPTokenRequest) (*pb.CreateMCPTokenResponse, error) {
+	var res pb.CreateMCPTokenResponse
+	if err := c.client.CallUnary(ctx, aPIServiceCreateMCPTokenSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *aPIServiceClient) GetMCPTokens(ctx context.Context, req *emptypb.Empty) (*pb.GetMCPTokensResponse, error) {
+	var res pb.GetMCPTokensResponse
+	if err := c.client.CallUnary(ctx, aPIServiceGetMCPTokensSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *aPIServiceClient) RevokeMCPToken(ctx context.Context, req *pb.RevokeMCPTokenRequest) (*emptypb.Empty, error) {
+	var res emptypb.Empty
+	if err := c.client.CallUnary(ctx, aPIServiceRevokeMCPTokenSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1209,6 +1288,42 @@ func (h aPIServiceHandler) deleteUserKey(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.DeleteUserKey(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h aPIServiceHandler) createMCPToken(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req pb.CreateMCPTokenRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateMCPToken(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h aPIServiceHandler) getMCPTokens(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req emptypb.Empty
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetMCPTokens(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h aPIServiceHandler) revokeMCPToken(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req pb.RevokeMCPTokenRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RevokeMCPToken(ctx, &req)
 	if err != nil {
 		return err
 	}

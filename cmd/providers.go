@@ -30,13 +30,16 @@ import (
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/isolatedrunner/k8srunner"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/log/loki"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/log/victorialogs"
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/mcp"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/metrics/prometheus"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/staticserver/builtin"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/staticserver/caddy"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/storage"
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/traq"
 	ubuilder "github.com/traPtitech/neoshowcase/pkg/usecase/builder"
 	giteaintegration "github.com/traPtitech/neoshowcase/pkg/usecase/gitea-integration"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/healthcheck"
+	umcp "github.com/traPtitech/neoshowcase/pkg/usecase/mcp"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/ssgen"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/systeminfo"
 	"github.com/traPtitech/neoshowcase/pkg/util/discovery"
@@ -247,6 +250,7 @@ func provideMetricsService(c Config) (domain.MetricsService, error) {
 func provideGatewayServer(
 	c Config,
 	appService pbconnect.APIServiceHandler,
+	tokens *umcp.Service,
 	authInterceptor *grpc.AuthInterceptor,
 	logInterceptor *grpc.LogInterceptor,
 	cacheInterceptor *grpc.CacheInterceptor,
@@ -265,6 +269,9 @@ func provideGatewayServer(
 				cacheInterceptor.Server(),
 			)
 			pbconnect.RegisterAPIServiceHandler(server, appService)
+			if tokens != nil {
+				mux.Handle("/mcp", mcp.NewHandler(tokens))
+			}
 			connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(0))
 		},
 	}
@@ -322,4 +329,19 @@ func provideStaticServer(c Config) (domain.StaticServer, error) {
 func provideStaticServerDocumentRootPath(c Config) domain.StaticServerDocumentRootPath {
 	cc := c.Components.SSGen
 	return domain.StaticServerDocumentRootPath(cc.ArtifactsRoot)
+}
+
+func provideMCPService(c GatewayConfig, tokens domain.MCPTokenRepository, apps domain.ApplicationRepository, builds domain.BuildRepository) (*umcp.Service, error) {
+	if !c.MCP.Enabled {
+		return nil, nil
+	}
+	credential, err := os.ReadFile(c.MCP.TraQTokenFile)
+	if err != nil {
+		return nil, oops.Wrapf(err, "reading MCP traQ token file")
+	}
+	directory, err := traq.NewDirectory(c.MCP.TraQOrigin, string(credential))
+	if err != nil {
+		return nil, err
+	}
+	return umcp.NewService(tokens, apps, builds, directory.ActiveUserID), nil
 }

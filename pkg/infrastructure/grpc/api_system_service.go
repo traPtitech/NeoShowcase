@@ -14,7 +14,9 @@ func (s *APIService) GetSystemInfo(ctx context.Context, _ *emptypb.Empty) (*pb.S
 	if err != nil {
 		return nil, handleUseCaseError(err)
 	}
-	return pbconvert.ToPBSystemInfo(i), nil
+	info := pbconvert.ToPBSystemInfo(i)
+	info.McpEnabled = s.mcp != nil
+	return info, nil
 }
 
 func (s *APIService) GenerateKeyPair(ctx context.Context, _ *emptypb.Empty) (*pb.GenerateKeyPairResponse, error) {

@@ -437,13 +437,18 @@ func NewGateway(c Config) (component, error) {
 	if err != nil {
 		return nil, err
 	}
+	mcpTokenRepository := repository.NewMCPTokenRepository(db)
+	mcpService, err := provideMCPService(gatewayConfig, mcpTokenRepository, applicationRepository, buildRepository)
+	if err != nil {
+		return nil, err
+	}
 	avatarBaseURL := gatewayConfig.AvatarBaseURL
-	apiServiceHandler := grpc.NewAPIServiceServer(service, avatarBaseURL)
+	apiServiceHandler := grpc.NewAPIServiceServer(service, mcpService, avatarBaseURL)
 	authHeader := gatewayConfig.AuthHeader
 	authInterceptor := grpc.NewAuthInterceptor(userRepository, authHeader)
 	logInterceptor := grpc.NewLogInterceptor()
 	cacheInterceptor := grpc.NewCacheInterceptor()
-	apiServer, err := provideGatewayServer(c, apiServiceHandler, authInterceptor, logInterceptor, cacheInterceptor)
+	apiServer, err := provideGatewayServer(c, apiServiceHandler, mcpService, authInterceptor, logInterceptor, cacheInterceptor)
 	if err != nil {
 		return nil, err
 	}
@@ -515,7 +520,7 @@ func NewSSGen(c Config) (component, error) {
 
 // wire.go:
 
-var providers = wire.NewSet(apiserver.NewService, cdservice.NewAppDeployHelper, cdservice.NewContainerStateMutator, cdservice.NewService, versioned.NewForConfig, cleaner.NewService, commitfetcher.NewService, dbmanager.NewMariaDBManager, dbmanager.NewMongoDBManager, dockerimpl.NewClientFromEnv, dockerimpl.NewDockerBackend, giteaintegration.NewIntegration, grpc.NewAPIServiceServer, grpc.NewAuthInterceptor, grpc.NewLogInterceptor, grpc.NewCacheInterceptor, grpc.NewControllerService, grpc.NewControllerServiceClient, grpc.NewControllerBuilderService, grpc.NewGiteaIntegrationService, provideTokenAuthInterceptor,
+var providers = wire.NewSet(apiserver.NewService, cdservice.NewAppDeployHelper, cdservice.NewContainerStateMutator, cdservice.NewService, versioned.NewForConfig, cleaner.NewService, commitfetcher.NewService, dbmanager.NewMariaDBManager, dbmanager.NewMongoDBManager, dockerimpl.NewClientFromEnv, dockerimpl.NewDockerBackend, giteaintegration.NewIntegration, grpc.NewAPIServiceServer, provideMCPService, repository.NewMCPTokenRepository, grpc.NewAuthInterceptor, grpc.NewLogInterceptor, grpc.NewCacheInterceptor, grpc.NewControllerService, grpc.NewControllerServiceClient, grpc.NewControllerBuilderService, grpc.NewGiteaIntegrationService, provideTokenAuthInterceptor,
 	provideControllerBuilderServiceClient, grpc.NewControllerSSGenService, grpc.NewControllerSSGenServiceClient, healthcheck.NewServer, k8simpl.NewK8SBackend, kubernetes.NewForConfig, logstream.NewService, repofetcher.NewService, repository.New, repository.NewApplicationRepository, repository.NewArtifactRepository, repository.NewRuntimeImageRepository, repository.NewBuildRepository, repository.NewEnvironmentRepository, repository.NewGitRepositoryRepository, repository.NewRepositoryCommitRepository, repository.NewUserRepository, repository.NewWebsiteRepository, rest.InClusterConfig, v1alpha1.NewForConfig, ssgen.NewGeneratorService, sshserver.NewSSHServer, systeminfo.NewService, builder.NewService, webhook.NewReceiver, provideRepositoryPrivateKey, domain.IntoPublicKey, git.NewService, registry.NewClient, observability.NewMetricsServer, observability.NewControllerMetrics, provideStorage,
 	provideAuthDevServer,
 	provideBuildpackConfig,

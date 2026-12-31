@@ -88,6 +88,11 @@ type ControllerConfig struct {
 }
 
 type GatewayConfig struct {
+	MCP struct {
+		Enabled       bool   `mapstructure:"enabled" yaml:"enabled"`
+		TraQOrigin    string `mapstructure:"traQOrigin" yaml:"traQOrigin"`
+		TraQTokenFile string `mapstructure:"traQTokenFile" yaml:"traQTokenFile"`
+	} `mapstructure:"mcp" yaml:"mcp"`
 	Port          int                                `mapstructure:"port" yaml:"port"`
 	AvatarBaseURL domain.AvatarBaseURL               `mapstructure:"avatarBaseURL" yaml:"avatarBaseURL"`
 	AuthHeader    grpc.AuthHeader                    `mapstructure:"authHeader" yaml:"authHeader"`
@@ -267,6 +272,9 @@ func init() {
 	viper.SetDefault("components.controller.metrics.port", 9100)
 
 	viper.SetDefault("components.gateway.port", 8080)
+	viper.SetDefault("components.gateway.mcp.enabled", false)
+	viper.SetDefault("components.gateway.mcp.traQOrigin", "https://q.trap.jp")
+	viper.SetDefault("components.gateway.mcp.traQTokenFile", "")
 	viper.SetDefault("components.gateway.avatarBaseURL", "https://q.trap.jp/api/v3/public/icon/")
 	viper.SetDefault("components.gateway.authHeader", "X-Showcase-User")
 

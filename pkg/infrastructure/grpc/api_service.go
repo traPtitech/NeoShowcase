@@ -6,6 +6,7 @@ import (
 	"github.com/traPtitech/neoshowcase/pkg/domain"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb/pbconnect"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/apiserver"
+	"github.com/traPtitech/neoshowcase/pkg/usecase/mcp"
 )
 
 var connectCodes = map[domain.ErrorType]connect.Code{
@@ -29,15 +30,18 @@ func handleUseCaseError(err error) error {
 }
 
 type APIService struct {
+	mcp           *mcp.Service
 	svc           *apiserver.Service
 	avatarBaseURL domain.AvatarBaseURL
 }
 
 func NewAPIServiceServer(
 	svc *apiserver.Service,
+	tokens *mcp.Service,
 	avatarBaseURL domain.AvatarBaseURL,
 ) pbconnect.APIServiceHandler {
 	return &APIService{
+		mcp:           tokens,
 		svc:           svc,
 		avatarBaseURL: avatarBaseURL,
 	}

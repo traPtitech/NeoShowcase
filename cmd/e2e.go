@@ -40,6 +40,7 @@ import (
 	"github.com/traPtitech/neoshowcase/pkg/usecase/cleaner"
 	commitfetcher "github.com/traPtitech/neoshowcase/pkg/usecase/commit-fetcher"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/logstream"
+	"github.com/traPtitech/neoshowcase/pkg/usecase/mcp"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/repofetcher"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/sshserver"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/systeminfo"
@@ -405,8 +406,15 @@ func newE2EGateway(c Config, files domain.Storage, git domain.GitService, logger
 	if err != nil {
 		return nil, err
 	}
+	tokens := mcp.NewService(
+		repository.NewMCPTokenRepository(db),
+		repository.NewApplicationRepository(db),
+		repository.NewBuildRepository(db),
+		func(_ context.Context, name string) (string, error) { return name, nil },
+	)
 	api, err := provideGatewayServer(c,
-		grpc.NewAPIServiceServer(service, cc.AvatarBaseURL),
+		grpc.NewAPIServiceServer(service, tokens, cc.AvatarBaseURL),
+		tokens,
 		grpc.NewAuthInterceptor(userRepo, cc.AuthHeader),
 		grpc.NewLogInterceptor(),
 		grpc.NewCacheInterceptor(),
