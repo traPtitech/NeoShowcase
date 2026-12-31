@@ -3,6 +3,7 @@ import { type Component, createSignal, For, Show } from 'solid-js'
 import * as v from 'valibot'
 import { GetApplicationsRequest_Scope, type MCPToken } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { DataTable } from '/@/components/layouts/DataTable'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { List } from '/@/components/templates/List'
 import { Button } from '/@/components/UI/Button'
 import { TextField } from '/@/components/UI/TextField'
@@ -19,16 +20,18 @@ const schema = v.object({
   lifetime: v.pipe(v.string(), v.regex(/^([1-9]|[12][0-9]|30)$/, '1〜30日を指定してください')),
 })
 
+const ownedApplications = async () =>
+  (await client.getApplications({ scope: GetApplicationsRequest_Scope.MINE })).applications
+
+const appLabel = (app: { name: string; refName: string }) => `${app.name} · ${app.refName}`
+
 const Issue: Component<{ modal: ReturnType<typeof useModal> }> = (props) => {
   const { Modal, close } = props.modal
   const [secret, setSecret] = createSignal('')
   const [ids, setIDs] = createSignal<string[]>([])
   const [builds, setBuilds] = createSignal(false)
   const [control, setControl] = createSignal(false)
-  const apps = createLiveQuery(
-    () => true,
-    () => client.getApplications({ scope: GetApplicationsRequest_Scope.MINE }).then((r) => r.applications),
-  )
+  const apps = createLiveQuery(() => true, ownedApplications)
   const form = createForm({ schema, initialInput: { name: '', lifetime: '7' } })
   const submit = async (values: v.InferOutput<typeof schema>) => {
     try {
@@ -92,7 +95,9 @@ const Issue: Component<{ modal: ReturnType<typeof useModal> }> = (props) => {
                           setIDs(e.currentTarget.checked ? [...ids(), app().id] : ids().filter((id) => id !== app().id))
                         }
                       />
-                      {app().name}
+                      <span>
+                        {appLabel(app())} · {app().id}
+                      </span>
                     </label>
                   )}
                 </For>
@@ -107,7 +112,7 @@ const Issue: Component<{ modal: ReturnType<typeof useModal> }> = (props) => {
               </label>
               <Show when={control()}>
                 <p class="text-text-grey">
-                  起動・再起動時に新しいコミットがデプロイされることがあります。停止するとサービスが中断します。
+                  起動・再起動時にはリポジトリが更新され、同じリポジトリを使う他のアプリにも新しいコミットがデプロイされることがあります。停止するとサービスが中断します。
                 </p>
               </Show>
             </div>
@@ -146,7 +151,7 @@ const Issue: Component<{ modal: ReturnType<typeof useModal> }> = (props) => {
   )
 }
 
-const Row: Component<{ token: MCPToken }> = (props) => {
+const Row: Component<{ token: MCPToken; appLabels: Map<string, string> }> = (props) => {
   const { Modal, open, close } = useModal()
   const revoke = createMutation(async () => {
     await client.revokeMCPToken({ id: props.token.id })
@@ -165,6 +170,16 @@ const Row: Component<{ token: MCPToken }> = (props) => {
             {props.token.controlApplications ? '・起動・再起動・停止' : '（読み取り専用）'} ·{' '}
             <Show when={props.token.expiresAt}>{(at) => dateHuman(at())}</Show> まで
           </div>
+          <ul>
+            <For each={props.token.applicationIds}>
+              {(id) => (
+                <li>
+                  <OptionalBoundary>{props.appLabels.get(id) ?? '利用不可'} · </OptionalBoundary>
+                  {id}
+                </li>
+              )}
+            </For>
+          </ul>
         </div>
         <Button variants="textError" size="medium" onClick={open}>
           Revoke
@@ -192,6 +207,13 @@ export const Tokens = () => {
     () => true,
     () => getMCPTokens(),
   )
+  const appLabels = createLiveQuery(
+    () =>
+      tokens()
+        .map((token) => token.id)
+        .join(','),
+    async () => new Map((await ownedApplications()).map((app) => [app.id, appLabel(app)])),
+  )
   keepFresh(revalidateMCPTokens)
   return (
     <DataTable.Container>
@@ -206,7 +228,7 @@ export const Tokens = () => {
       </div>
       <List.Container>
         <For each={tokens()} keyed={(t) => t.id} fallback={<div class="text-text-grey px-5 py-4">No MCP Tokens</div>}>
-          {(token) => <Row token={token()} />}
+          {(token) => <Row token={token()} appLabels={appLabels()} />}
         </For>
       </List.Container>
       <modal.Modal.Container>

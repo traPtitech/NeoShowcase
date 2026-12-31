@@ -13,15 +13,18 @@ test('MCP access is restricted to selected applications and can be revoked', asy
   await button(page, 'New MCP Token').click()
   await field(dialog(page), 'Name').fill('assistant')
   await expect(button(dialog(page), 'Create Token')).toBeDisabled()
-  await dialog(page).getByRole('checkbox', { name: 'shop', exact: true }).check()
+  const target = `shop · ${app.refName} · ${app.id}`
+  await dialog(page).getByRole('checkbox', { name: target, exact: true }).check()
   await dialog(page).getByRole('checkbox', { name: 'ビルド履歴の閲覧も許可する' }).check()
   const control = dialog(page).getByRole('checkbox', { name: '選択したアプリの起動・再起動・停止を許可する' })
   await expect(control).not.toBeChecked()
   await control.check()
+  await expect(dialog(page).getByText(/同じリポジトリ/)).toBeVisible()
   await button(dialog(page), 'Create Token').click()
   const token = await field(dialog(page), 'Bearer Token').inputValue()
   expect(token).toMatch(/^nsmcp_/)
   await button(dialog(page), 'Done').click()
+  await expect(page.getByText(target, { exact: true })).toBeVisible()
   await expect(page.getByText('assistant', { exact: true })).toBeVisible()
   await expect(page.getByText('ビルド履歴・起動・再起動・停止')).toBeVisible()
   await button(page, 'New MCP Token').click()
@@ -30,10 +33,10 @@ test('MCP access is restricted to selected applications and can be revoked', asy
   await expect(field(dialog(page), 'Bearer Token')).toHaveCount(0)
   await button(dialog(page), 'Cancel').click()
 
-  const call = (name: string, args: Record<string, string>) =>
+  const call = (name: string, args: Record<string, string>, bearer = token) =>
     request.post(`${neoShowcase.api}/mcp`, {
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${bearer}`,
         Accept: 'application/json, text/event-stream',
         'MCP-Protocol-Version': '2025-11-25',
       },
@@ -58,6 +61,13 @@ test('MCP access is restricted to selected applications and can be revoked', asy
   const stopOther = await call('stop_application', { application_id: other.app.id })
   expect((await stopOther.json()).result.isError).toBe(true)
   const alice = given.as('alice')
+  const readOnly = await alice.createMCPToken({ name: 'reader', applicationIds: [app.id], lifetimeDays: 1 })
+  const deniedStop = await call('stop_application', { application_id: app.id }, readOnly.token)
+  expect((await deniedStop.json()).error).toBeDefined()
+  expect(await alice.getApplication({ id: app.id })).toMatchObject({ running: true })
+  const reader = (await alice.getMCPTokens({})).tokens.find((t) => t.name === 'reader')
+  if (!reader) throw new Error('Missing read-only token')
+  await alice.revokeMCPToken({ id: reader.id })
   expect(await alice.getApplication({ id: other.app.id })).toMatchObject({ running: true })
   await call('stop_application', { application_id: app.id })
   expect(await alice.getApplication({ id: app.id })).toMatchObject({ running: false })
@@ -70,6 +80,8 @@ test('MCP access is restricted to selected applications and can be revoked', asy
   expect((await formerOwner.json()).result.isError).toBe(true)
   const stopAfterTransfer = await call('stop_application', { application_id: app.id })
   expect((await stopAfterTransfer.json()).result.isError).toBe(true)
+  await page.reload()
+  await expect(page.getByText(`利用不可 · ${app.id}`, { exact: true })).toBeVisible()
   await button(page, 'Revoke').click()
   await button(dialog(page), 'Yes, Revoke').click()
   await expect(page.getByText('No MCP Tokens')).toBeVisible()
