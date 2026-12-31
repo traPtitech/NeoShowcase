@@ -21,3 +21,4 @@
 .DS_Store
 
 .env
+/.local-dev/registry-data/
