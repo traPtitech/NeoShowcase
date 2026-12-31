@@ -8,6 +8,8 @@
 NeoShowcase is a PaaS (Platform as a Service) application for [Digital Creators Club traP](https://github.com/traPtitech).
 This application is a successor to [kaz/showcase](https://github.com/kaz/showcase).
 
+Manage repositories and applications with the [Terraform provider](./terraform-provider/README.md).
+
 ## Development
 
 Pick a local environment and run its startup command from the indicated directory.
