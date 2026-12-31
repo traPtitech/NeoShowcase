@@ -414,6 +414,7 @@ const routes = (router: ConnectRouter) => {
           name: req.name,
           applicationIds: req.applicationIds,
           readBuilds: req.readBuilds,
+          controlApplications: req.controlApplications,
         }),
       )
       return { token: 'nsmcp_fake' }

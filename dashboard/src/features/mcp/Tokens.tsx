@@ -24,6 +24,7 @@ const Issue: Component<{ modal: ReturnType<typeof useModal> }> = (props) => {
   const [secret, setSecret] = createSignal('')
   const [ids, setIDs] = createSignal<string[]>([])
   const [builds, setBuilds] = createSignal(false)
+  const [control, setControl] = createSignal(false)
   const apps = createLiveQuery(
     () => true,
     () => client.getApplications({ scope: GetApplicationsRequest_Scope.MINE }).then((r) => r.applications),
@@ -36,6 +37,7 @@ const Issue: Component<{ modal: ReturnType<typeof useModal> }> = (props) => {
         lifetimeDays: Number(values.lifetime),
         applicationIds: ids(),
         readBuilds: builds(),
+        controlApplications: control(),
       })
       setSecret(token)
       revalidateMCPTokens()
@@ -99,6 +101,15 @@ const Issue: Component<{ modal: ReturnType<typeof useModal> }> = (props) => {
                 <input type="checkbox" checked={builds()} onChange={(e) => setBuilds(e.currentTarget.checked)} />
                 ビルド履歴の閲覧も許可する
               </label>
+              <label class="flex items-center gap-2">
+                <input type="checkbox" checked={control()} onChange={(e) => setControl(e.currentTarget.checked)} />
+                選択したアプリの起動・再起動・停止を許可する
+              </label>
+              <Show when={control()}>
+                <p class="text-text-grey">
+                  起動・再起動時に新しいコミットがデプロイされることがあります。停止するとサービスが中断します。
+                </p>
+              </Show>
             </div>
           </Modal.Body>
           <Modal.Footer>
@@ -150,7 +161,8 @@ const Row: Component<{ token: MCPToken }> = (props) => {
         <div class="min-w-0">
           <div class="h4-bold truncate">{props.token.name}</div>
           <div class="text-text-grey">
-            {props.token.applicationIds.length}件のアプリの状態{props.token.readBuilds ? '・ビルド履歴' : ''} ·{' '}
+            {props.token.applicationIds.length}件のアプリの状態{props.token.readBuilds ? '・ビルド履歴' : ''}
+            {props.token.controlApplications ? '・起動・再起動・停止' : '（読み取り専用）'} ·{' '}
             <Show when={props.token.expiresAt}>{(at) => dateHuman(at())}</Show> まで
           </div>
         </div>
@@ -186,7 +198,7 @@ export const Tokens = () => {
       <div class="flex w-full flex-wrap items-end justify-between gap-2">
         <DataTable.Titles>
           <DataTable.Title>MCP Tokens</DataTable.Title>
-          <DataTable.SubTitle>MCPクライアントに、選択したアプリの読み取り権限を付与します。</DataTable.SubTitle>
+          <DataTable.SubTitle>MCPクライアントに許可するアプリと操作を選択します。</DataTable.SubTitle>
         </DataTable.Titles>
         <Button variants="primary" size="medium" onClick={modal.open}>
           New MCP Token

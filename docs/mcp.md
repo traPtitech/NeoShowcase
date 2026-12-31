@@ -1,6 +1,6 @@
 # Remote MCP
 
-The Gateway serves a read-only [Streamable HTTP](https://modelcontextprotocol.io/specification/latest/basic/transports/streamable-http)
+The Gateway serves a [Streamable HTTP](https://modelcontextprotocol.io/specification/latest/basic/transports/streamable-http)
 endpoint at `/mcp` when enabled. Clients need support for a manually configured Bearer token.
 There is no OAuth login flow for MCP clients.
 
@@ -8,7 +8,8 @@ There is no OAuth login flow for MCP clients.
 
 1. Open **Settings → MCP Tokens → New MCP Token** in the dashboard.
 2. Name the client, choose a lifetime of 1–30 days and select 1–100 applications you own.
-   Enable build history only if needed.
+   Tokens are read-only by default. Enable build history and application control
+   independently as needed. Existing tokens remain read-only.
 3. Copy the server URL and the token. The token is displayed once. Store it in a secret manager.
 4. Configure the client to send `Authorization: Bearer <token>` over HTTPS.
    For example, expose the token as `NEOSHOWCASE_MCP_TOKEN` to [Codex](https://developers.openai.com/codex/mcp)
@@ -29,11 +30,21 @@ dashboard does not revoke a token. Issue a new token to change its permissions.
 | `get_application` | `application_id` | ID, name, desired running state and container state |
 | `list_builds` | `application_id` | Up to 20 latest builds, newest first |
 | `get_build` | `application_id`, `build_id` | IDs, status and timestamps |
+| `start_application` | `application_id` | Acceptance of a start or restart request |
+| `stop_application` | `application_id` | Acceptance of a stop request |
 
-Build tools require the optional build permission. Administrator privileges do
+Build tools require the optional build permission. Application control lets the
+client start and stop selected applications without further approval from the
+Gateway. Starting a running application restarts it. A start fetches the repository
+and may deploy a newer revision. Stopping interrupts service. An `accepted` result
+means the request succeeded, but the deployment may still be in progress.
+Check `get_application` before retrying a failed request because the desired state
+may already have changed.
+
+Administrator privileges do
 not extend the selection. Losing ownership removes access, and regaining ownership
 restores it while the grant remains valid. Logs, environment variables, deployment
-configuration, artifacts and write operations are excluded.
+configuration, artifacts and all other write operations are excluded.
 
 ## Deploy
 
@@ -127,7 +138,8 @@ external authorization server, replace the authenticator in
 token validity and `applications:read` scope before returning a
 [`Grant`](../pkg/usecase/mcp/service.go). Map the issuer and subject to a
 NeoShowcase user, resolve explicit application IDs and enable build reads
-only for `builds:read`. The tools still check current ownership on each call.
+only for `builds:read`. Enable application control only for `applications:control`.
+The tools still check current ownership on each call.
 
 Leave `PersonalTokens` nil to disable issuance, listing and revocation.
 The dashboard uses `SystemInfo.mcp_enabled` to show the token settings.
