@@ -71,6 +71,7 @@ func TestTerraformLifecycle(t *testing.T) {
 	t.Setenv("NEOSHOWCASE_SESSION_COOKIE", testSessionCookie)
 
 	t.Run("repository and dependent application", testRepositoryAndApplication)
+	t.Run("import and external deletion", testImportAndExternalDeletion)
 	t.Run("SSH key replacement", testUserKeyReplacement)
 	t.Run("read-only lookups", testLookups)
 }
@@ -104,13 +105,15 @@ func newTerraformCLI(t *testing.T, fixture string) *terraformCLI {
 	return cli
 }
 
-func (cli *terraformCLI) run(t *testing.T, args ...string) {
+func (cli *terraformCLI) run(t *testing.T, args ...string) []byte {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "terraform", args...)
 	cmd.Dir = cli.dir
-	if out, err := cmd.CombinedOutput(); err != nil {
+	out, err := cmd.CombinedOutput()
+	if err != nil {
 		t.Fatalf("terraform %v: %v\n%s", args, err, out)
 	}
+	return out
 }
 
 func (cli *terraformCLI) apply(t *testing.T) {
@@ -240,4 +243,42 @@ func (s *cliService) GetRepositoryRefs(_ context.Context, req *pb.RepositoryIdRe
 		{RefName: "refs/heads/main", Commit: "abc123"},
 		{RefName: "refs/tags/v1", Commit: "def456"},
 	}}, nil
+}
+
+func testImportAndExternalDeletion(t *testing.T) {
+	const repo = "neoshowcase_repository.existing"
+	const app = "neoshowcase_application.existing"
+	cli := newTerraformCLI(t, "import.tf")
+	cli.mu.Lock()
+	cli.service.repository = &pb.Repository{
+		Id: "existing-repo-id", Name: "existing-repo", Url: "https://example.com/existing.git", OwnerIds: []string{"provider-user"},
+	}
+	cli.service.application = &pb.Application{
+		Id: "existing-app-id", Name: "existing-app", RepositoryId: "existing-repo-id", RefName: "main", OwnerIds: []string{"provider-user"},
+		Config: &pb.ApplicationConfig{BuildConfig: &pb.ApplicationConfig_RuntimeBuildpack{
+			RuntimeBuildpack: &pb.BuildConfigRuntimeBuildpack{RuntimeConfig: &pb.RuntimeConfig{}},
+		}},
+	}
+	cli.mu.Unlock()
+
+	cli.run(t, "import", "-no-color", repo, "existing-repo-id")
+	cli.run(t, "import", "-no-color", app, "existing-app-id")
+	cli.run(t, "plan", "-detailed-exitcode", "-no-color")
+
+	cli.mu.Lock()
+	cli.service.application = nil
+	cli.mu.Unlock()
+	cli.run(t, "apply", "-refresh-only", "-auto-approve", "-no-color")
+	if got := string(bytes.TrimSpace(cli.run(t, "state", "list"))); got != repo {
+		t.Fatalf("expected only the repository in state, got %q", got)
+	}
+
+	cli.mu.Lock()
+	cli.service.repository = nil
+	cli.mu.Unlock()
+	cli.run(t, "apply", "-refresh-only", "-auto-approve", "-no-color")
+	if got := bytes.TrimSpace(cli.run(t, "state", "list")); len(got) != 0 {
+		t.Fatalf("expected empty state, got %q", got)
+	}
+	cli.apply(t)
 }
