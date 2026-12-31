@@ -5,6 +5,7 @@ package gateway
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,9 @@ import (
 
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
 )
+
+//go:embed testdata/lifecycle.tf
+var lifecycleConfig string
 
 type cliService struct {
 	*testAPIService
@@ -56,6 +60,7 @@ func (s *cliService) UpdateRepository(ctx context.Context, req *pb.UpdateReposit
 
 func TestTerraformLifecycle(t *testing.T) {
 	service := &cliService{testAPIService: &testAPIService{testing: t}}
+	service.builds = []*pb.Build{{Id: "build-id", ApplicationId: "other-app", Status: pb.BuildStatus_BUILDING}}
 	handler := testHandler(service)
 	var mu sync.Mutex
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -89,29 +94,10 @@ func TestTerraformLifecycle(t *testing.T) {
 			t.Fatalf("terraform %v: %v\n%s", args, err, out)
 		}
 	}
+	write("main.tf", lifecycleConfig)
 	for i, version := range []int{1, 2, 2} {
-		write("main.tf", fmt.Sprintf(`terraform {
- required_providers {
-   neoshowcase = {source = "traptitech/neoshowcase"}
- }
-}
-data "neoshowcase_current_user" "me" {}
-resource "neoshowcase_user_key" "access" {
- name = "laptop-%[1]d"
- public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIALWIALnhPWigJA3njldxcM91PEkQQN231Ow7czCg8zD"
-}
-resource "neoshowcase_repository" "repo" {
- name = "repo-%[2]d"
- url = "https://example.com/repo.git"
- auth = { method = "basic", username = "git", password_wo = "test-secret-password-%[2]d", password_wo_version = %[1]d }
-}
-resource "neoshowcase_application" "app" {
- name = "app-%[2]d"
- repository_id = neoshowcase_repository.repo.id
- ref_name = "main"
- build = {type = "runtime_buildpack"}
- environment_variables = { TOKEN = {value_wo = "test-secret-%[2]d", value_wo_version = %[1]d} }
-}`, version, i+1))
+		t.Setenv("TF_VAR_secret_version", fmt.Sprint(version))
+		t.Setenv("TF_VAR_step", fmt.Sprint(i+1))
 		run("apply", "-auto-approve", "-no-color")
 		mu.Lock()
 		if service.keyCreates != version || service.key.GetName() != fmt.Sprintf("laptop-%d", version) {
@@ -167,4 +153,18 @@ func (s *cliService) DeleteUserKey(_ context.Context, req *pb.DeleteUserKeyReque
 	}
 	s.key = nil
 	return &emptypb.Empty{}, nil
+}
+
+func (s *cliService) GetUsers(context.Context, *emptypb.Empty) (*pb.GetUsersResponse, error) {
+	return &pb.GetUsersResponse{Users: []*pb.User{{Id: "provider-user", Name: "terraform"}, {Id: "second-user", Name: "owner", Admin: true}}}, nil
+}
+
+func (s *cliService) GetRepositoryRefs(_ context.Context, req *pb.RepositoryIdRequest) (*pb.GetRepositoryRefsResponse, error) {
+	if req.RepositoryId != s.repository.GetId() {
+		s.testing.Error("unexpected repository ID for refs")
+	}
+	return &pb.GetRepositoryRefsResponse{Refs: []*pb.GitRef{
+		{RefName: "refs/heads/main", Commit: "abc123"},
+		{RefName: "refs/tags/v1", Commit: "def456"},
+	}}, nil
 }
