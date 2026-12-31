@@ -1,0 +1,7 @@
+resources:
+  - ../manifest
+
+images:
+  - name: ghcr.io/traptitech/ns-builder
+    newName: ns-builder
+    newTag: local

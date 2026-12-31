@@ -1,6 +1,3 @@
-[tools]
-yq = "4.53.3"
-
 [env]
 CLUSTER_NAME = "{{ env.CLUSTER_NAME | default(value='ext-builder') }}"
 
@@ -18,7 +15,7 @@ description = "Deploy the external builder and reload CoreDNS"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-kustomize build ./manifest | yq '(select(.kind == "Deployment" and .metadata.name == "ns-builder") | .spec.template.spec.containers[] | select(.name == "builder").image) = "ns-builder:local"' | kubectl --context "k3d-$CLUSTER_NAME" apply -f -
+kustomize build ./k3d | kubectl --context "k3d-$CLUSTER_NAME" apply -f -
 kubectl --context "k3d-$CLUSTER_NAME" rollout restart deployment/coredns -n kube-system
 '''
 
