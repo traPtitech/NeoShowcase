@@ -22,10 +22,14 @@ func (r *mcpTokenRepository) Create(ctx context.Context, t *domain.MCPToken, dig
 	if err != nil {
 		return err
 	}
+	scopes, err := json.Marshal(t.Scopes)
+	if err != nil {
+		return err
+	}
 	row := models.MCPToken{
 		ID: t.ID, UserID: t.UserID, TraqID: t.TraQID, Name: t.Name,
 		Digest: digest, ApplicationIds: string(ids), ExpiresAt: t.ExpiresAt,
-		ReadBuilds: t.ReadBuilds, ControlApplications: t.ControlApplications,
+		Scopes: string(scopes),
 	}
 	return row.Insert(ctx, r.db, boil.Infer())
 }
@@ -33,11 +37,13 @@ func (r *mcpTokenRepository) Create(ctx context.Context, t *domain.MCPToken, dig
 func toMCPToken(row *models.MCPToken) (*domain.MCPToken, error) {
 	t := &domain.MCPToken{
 		ID: row.ID, UserID: row.UserID, TraQID: row.TraqID, Name: row.Name,
-		ReadBuilds: row.ReadBuilds, ControlApplications: row.ControlApplications,
 		ExpiresAt: row.ExpiresAt,
 	}
 	if err := json.Unmarshal([]byte(row.ApplicationIds), &t.ApplicationIDs); err != nil {
 		return nil, oops.Wrapf(err, "decoding MCP application IDs")
+	}
+	if err := json.Unmarshal([]byte(row.Scopes), &t.Scopes); err != nil {
+		return nil, oops.Wrapf(err, "decoding MCP scopes")
 	}
 	return t, nil
 }

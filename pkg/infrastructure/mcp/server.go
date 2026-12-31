@@ -162,19 +162,12 @@ func NewHandler(s *usecase.Service, authenticator usecase.Authenticator) http.Ha
 		if g == nil || g.UserID == "" || len(g.ApplicationIDs) == 0 {
 			return nil, auth.ErrInvalidToken
 		}
-		scopes := []string{"applications:read"}
-		if g.ReadBuilds {
-			scopes = append(scopes, "builds:read")
-		}
-		if g.ControlApplications {
-			scopes = append(scopes, "applications:control")
-		}
 		return &auth.TokenInfo{
-			UserID: g.UserID, Expiration: g.ExpiresAt, Scopes: scopes,
+			UserID: g.UserID, Expiration: g.ExpiresAt, Scopes: domain.MCPScopes(g.ReadBuilds, g.ControlApplications),
 			Extra: map[string]any{"grant": g},
 		}, nil
 	}
-	protected := auth.RequireBearerToken(verify, &auth.RequireBearerTokenOptions{Scopes: []string{"applications:read"}})(handler)
+	protected := auth.RequireBearerToken(verify, &auth.RequireBearerTokenOptions{Scopes: []string{domain.MCPScopeReadApplications}})(handler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if origins := r.Header.Values("Origin"); len(origins) > 1 || len(origins) == 1 && origins[0] != "https://"+r.Host {

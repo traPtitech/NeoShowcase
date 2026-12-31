@@ -70,8 +70,7 @@ func TestCreatePAT(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.NotEmpty(t, key)
-			require.False(t, store.token.ReadBuilds)
-			require.False(t, store.token.ControlApplications)
+			require.Equal(t, []string{"applications:read"}, store.token.Scopes)
 		})
 	}
 }
@@ -97,6 +96,15 @@ func TestPATAuthentication(t *testing.T) {
 		TokenID: store.token.ID, UserID: user.ID, ApplicationIDs: []string{"app"},
 		ReadBuilds: true, ControlApplications: true, ExpiresAt: store.token.ExpiresAt,
 	}, grant)
+
+	store.token.Scopes = []string{"applications:control"}
+	_, err = svc.Authenticate(ctx, key)
+	require.ErrorIs(t, err, ErrInvalidToken)
+	store.token.Scopes = []string{"applications:read", "unknown"}
+	grant, err = svc.Authenticate(ctx, key)
+	require.NoError(t, err)
+	require.False(t, grant.ControlApplications)
+	require.False(t, grant.ReadBuilds)
 
 	directoryErr = context.DeadlineExceeded
 	grant, err = svc.Authenticate(ctx, key)

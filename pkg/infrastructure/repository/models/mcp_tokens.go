@@ -35,10 +35,8 @@ type MCPToken struct {
 	Digest []byte `boil:"digest" json:"digest" toml:"digest" yaml:"digest"`
 	// 許可したアプリケーションIDのJSON配列
 	ApplicationIds string `boil:"application_ids" json:"application_ids" toml:"application_ids" yaml:"application_ids"`
-	// ビルド情報の閲覧許可
-	// アプリケーションの起動・再起動・停止許可
-	ReadBuilds          bool `boil:"read_builds" json:"read_builds" toml:"read_builds" yaml:"read_builds"`
-	ControlApplications bool `boil:"control_applications" json:"control_applications" toml:"control_applications" yaml:"control_applications"`
+	// 許可したスコープのJSON配列
+	Scopes string `boil:"scopes" json:"scopes" toml:"scopes" yaml:"scopes"`
 	// 有効期限
 	ExpiresAt time.Time `boil:"expires_at" json:"expires_at" toml:"expires_at" yaml:"expires_at"`
 
@@ -47,47 +45,43 @@ type MCPToken struct {
 }
 
 var MCPTokenColumns = struct {
-	ID                  string
-	UserID              string
-	TraqID              string
-	Name                string
-	Digest              string
-	ApplicationIds      string
-	ReadBuilds          string
-	ControlApplications string
-	ExpiresAt           string
+	ID             string
+	UserID         string
+	TraqID         string
+	Name           string
+	Digest         string
+	ApplicationIds string
+	Scopes         string
+	ExpiresAt      string
 }{
-	ID:                  "id",
-	UserID:              "user_id",
-	TraqID:              "traq_id",
-	Name:                "name",
-	Digest:              "digest",
-	ApplicationIds:      "application_ids",
-	ReadBuilds:          "read_builds",
-	ControlApplications: "control_applications",
-	ExpiresAt:           "expires_at",
+	ID:             "id",
+	UserID:         "user_id",
+	TraqID:         "traq_id",
+	Name:           "name",
+	Digest:         "digest",
+	ApplicationIds: "application_ids",
+	Scopes:         "scopes",
+	ExpiresAt:      "expires_at",
 }
 
 var MCPTokenTableColumns = struct {
-	ID                  string
-	UserID              string
-	TraqID              string
-	Name                string
-	Digest              string
-	ApplicationIds      string
-	ReadBuilds          string
-	ControlApplications string
-	ExpiresAt           string
+	ID             string
+	UserID         string
+	TraqID         string
+	Name           string
+	Digest         string
+	ApplicationIds string
+	Scopes         string
+	ExpiresAt      string
 }{
-	ID:                  "mcp_tokens.id",
-	UserID:              "mcp_tokens.user_id",
-	TraqID:              "mcp_tokens.traq_id",
-	Name:                "mcp_tokens.name",
-	Digest:              "mcp_tokens.digest",
-	ApplicationIds:      "mcp_tokens.application_ids",
-	ReadBuilds:          "mcp_tokens.read_builds",
-	ControlApplications: "mcp_tokens.control_applications",
-	ExpiresAt:           "mcp_tokens.expires_at",
+	ID:             "mcp_tokens.id",
+	UserID:         "mcp_tokens.user_id",
+	TraqID:         "mcp_tokens.traq_id",
+	Name:           "mcp_tokens.name",
+	Digest:         "mcp_tokens.digest",
+	ApplicationIds: "mcp_tokens.application_ids",
+	Scopes:         "mcp_tokens.scopes",
+	ExpiresAt:      "mcp_tokens.expires_at",
 }
 
 // Generated where
@@ -102,25 +96,23 @@ func (w whereHelper__byte) GT(x []byte) qm.QueryMod  { return qmhelper.Where(w.f
 func (w whereHelper__byte) GTE(x []byte) qm.QueryMod { return qmhelper.Where(w.field, qmhelper.GTE, x) }
 
 var MCPTokenWhere = struct {
-	ID                  whereHelperstring
-	UserID              whereHelperstring
-	TraqID              whereHelperstring
-	Name                whereHelperstring
-	Digest              whereHelper__byte
-	ApplicationIds      whereHelperstring
-	ReadBuilds          whereHelperbool
-	ControlApplications whereHelperbool
-	ExpiresAt           whereHelpertime_Time
+	ID             whereHelperstring
+	UserID         whereHelperstring
+	TraqID         whereHelperstring
+	Name           whereHelperstring
+	Digest         whereHelper__byte
+	ApplicationIds whereHelperstring
+	Scopes         whereHelperstring
+	ExpiresAt      whereHelpertime_Time
 }{
-	ID:                  whereHelperstring{field: "`mcp_tokens`.`id`"},
-	UserID:              whereHelperstring{field: "`mcp_tokens`.`user_id`"},
-	TraqID:              whereHelperstring{field: "`mcp_tokens`.`traq_id`"},
-	Name:                whereHelperstring{field: "`mcp_tokens`.`name`"},
-	Digest:              whereHelper__byte{field: "`mcp_tokens`.`digest`"},
-	ApplicationIds:      whereHelperstring{field: "`mcp_tokens`.`application_ids`"},
-	ReadBuilds:          whereHelperbool{field: "`mcp_tokens`.`read_builds`"},
-	ControlApplications: whereHelperbool{field: "`mcp_tokens`.`control_applications`"},
-	ExpiresAt:           whereHelpertime_Time{field: "`mcp_tokens`.`expires_at`"},
+	ID:             whereHelperstring{field: "`mcp_tokens`.`id`"},
+	UserID:         whereHelperstring{field: "`mcp_tokens`.`user_id`"},
+	TraqID:         whereHelperstring{field: "`mcp_tokens`.`traq_id`"},
+	Name:           whereHelperstring{field: "`mcp_tokens`.`name`"},
+	Digest:         whereHelper__byte{field: "`mcp_tokens`.`digest`"},
+	ApplicationIds: whereHelperstring{field: "`mcp_tokens`.`application_ids`"},
+	Scopes:         whereHelperstring{field: "`mcp_tokens`.`scopes`"},
+	ExpiresAt:      whereHelpertime_Time{field: "`mcp_tokens`.`expires_at`"},
 }
 
 // MCPTokenRels is where relationship names are stored.
@@ -160,9 +152,9 @@ func (r *mcpTokenR) GetUser() *User {
 type mcpTokenL struct{}
 
 var (
-	mcpTokenAllColumns            = []string{"id", "user_id", "traq_id", "name", "digest", "application_ids", "read_builds", "control_applications", "expires_at"}
-	mcpTokenColumnsWithoutDefault = []string{"id", "user_id", "traq_id", "name", "digest", "application_ids", "read_builds", "expires_at"}
-	mcpTokenColumnsWithDefault    = []string{"control_applications"}
+	mcpTokenAllColumns            = []string{"id", "user_id", "traq_id", "name", "digest", "application_ids", "scopes", "expires_at"}
+	mcpTokenColumnsWithoutDefault = []string{"id", "user_id", "traq_id", "name", "digest", "application_ids", "scopes", "expires_at"}
+	mcpTokenColumnsWithDefault    = []string{}
 	mcpTokenPrimaryKeyColumns     = []string{"id"}
 	mcpTokenGeneratedColumns      = []string{}
 )

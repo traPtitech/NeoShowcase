@@ -29,7 +29,7 @@ func NewPATService(tokens domain.MCPTokenRepository, access *Service, activeUser
 func grantForToken(t *domain.MCPToken) *Grant {
 	return &Grant{
 		TokenID: t.ID, UserID: t.UserID, ApplicationIDs: t.ApplicationIDs,
-		ReadBuilds: t.ReadBuilds, ControlApplications: t.ControlApplications, ExpiresAt: t.ExpiresAt,
+		ReadBuilds: t.HasScope(domain.MCPScopeReadBuilds), ControlApplications: t.HasScope(domain.MCPScopeControlApplications), ExpiresAt: t.ExpiresAt,
 	}
 }
 
@@ -40,7 +40,7 @@ func (s *PATService) Create(ctx context.Context, user *domain.User, name string,
 	}
 	t := &domain.MCPToken{
 		ID: domain.NewID(), UserID: user.ID, Name: name, ApplicationIDs: ids,
-		ReadBuilds: readBuilds, ControlApplications: controlApplications,
+		Scopes:    domain.MCPScopes(readBuilds, controlApplications),
 		ExpiresAt: time.Now().UTC().AddDate(0, 0, days),
 	}
 	apps, err := s.access.Applications(ctx, grantForToken(t), "")
@@ -82,7 +82,7 @@ func (s *PATService) Authenticate(ctx context.Context, key string) (*Grant, erro
 	if err != nil {
 		return nil, err
 	}
-	if t == nil || !time.Now().Before(t.ExpiresAt) {
+	if t == nil || !t.HasScope(domain.MCPScopeReadApplications) || !time.Now().Before(t.ExpiresAt) {
 		return nil, ErrInvalidToken
 	}
 	id, err := s.activeUserID(ctx, name)

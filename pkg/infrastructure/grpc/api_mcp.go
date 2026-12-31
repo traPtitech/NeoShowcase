@@ -7,6 +7,7 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/traPtitech/neoshowcase/pkg/domain"
 	"github.com/traPtitech/neoshowcase/pkg/domain/web"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
 )
@@ -36,7 +37,7 @@ func (s *APIService) GetMCPTokens(ctx context.Context, _ *emptypb.Empty) (*pb.Ge
 	for _, t := range tokens {
 		res.Tokens = append(res.Tokens, &pb.MCPToken{
 			Id: t.ID, Name: t.Name, ApplicationIds: t.ApplicationIDs,
-			ReadBuilds: t.ReadBuilds, ControlApplications: t.ControlApplications,
+			ReadBuilds: t.HasScope(domain.MCPScopeReadBuilds), ControlApplications: t.HasScope(domain.MCPScopeControlApplications),
 			ExpiresAt: timestamppb.New(t.ExpiresAt),
 		})
 	}

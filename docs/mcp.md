@@ -9,7 +9,7 @@ There is no OAuth login flow for MCP clients.
 1. Open **Settings → MCP Tokens → New MCP Token** in the dashboard.
 2. Name the client, choose a lifetime of 1–30 days and select 1–100 applications you own.
    Tokens are read-only by default. Enable build history and application control
-   independently as needed. Existing tokens remain read-only.
+   independently as needed.
 3. Copy the server URL and the token. The token is displayed once. Store it in a secret manager.
 4. Configure the client to send `Authorization: Bearer <token>` over HTTPS.
    For example, expose the token as `NEOSHOWCASE_MCP_TOKEN` to [Codex](https://developers.openai.com/codex/mcp)
@@ -50,6 +50,8 @@ configuration, artifacts and all other write operations are excluded.
 
 MCP is disabled by default. Apply the [database schema](../migrations/schema.sql)
 before enabling it. The Gateway stores a SHA-256 digest of each random token.
+The `scopes` column holds a JSON array with `applications:read` and any
+optional scopes (`builds:read` and `applications:control`).
 Keep the existing trusted authentication proxy in front of the dashboard and
 Connect API, including token management. The proxy must supply the authenticated
 traQ account name and overwrite any user-supplied identity header. Prevent

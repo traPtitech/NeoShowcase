@@ -15,7 +15,7 @@
 | [application_owners](application_owners.md) | 2 | アプリケーション所有者テーブル | BASE TABLE |
 | [port_publications](port_publications.md) | 4 | 公開ポートテーブル | BASE TABLE |
 | [users](users.md) | 3 | ユーザーテーブル | BASE TABLE |
-| [mcp_tokens](mcp_tokens.md) | 9 | MCPアクセストークン | BASE TABLE |
+| [mcp_tokens](mcp_tokens.md) | 8 | MCPアクセストークン | BASE TABLE |
 | [user_keys](user_keys.md) | 5 | ユーザーSSHキーテーブル | BASE TABLE |
 | [runtime_images](runtime_images.md) | 3 | ランタイムイメージテーブル | BASE TABLE |
 | [applications](applications.md) | 12 | アプリケーションテーブル | BASE TABLE |
@@ -132,8 +132,7 @@ erDiagram
   varchar_100_ name
   binary_32_ digest
   text application_ids
-  tinyint_1_ read_builds
-  tinyint_1_ control_applications
+  text scopes
   datetime_6_ expires_at
 }
 "user_keys" {
