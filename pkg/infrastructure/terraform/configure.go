@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/provider"
+	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/terraform/internal/gateway"
 )
@@ -41,7 +42,7 @@ func (p *neoShowcaseProvider) Configure(ctx context.Context, request provider.Co
 		return
 	}
 
-	currentUser, err := client.GetMe(ctx)
+	currentUser, err := client.GetMe(ctx, &emptypb.Empty{})
 	if err != nil {
 		response.Diagnostics.AddError("Unable to configure NeoShowcase client", err.Error())
 		return

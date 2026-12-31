@@ -132,7 +132,7 @@ func (r *applicationResource) Create(ctx context.Context, request resource.Creat
 	desiredOwners := ownership.Effective(authoritativeOwnerID, additionalOwnerIDs)
 	actualOwners := ownership.Effective("", created.GetOwnerIds())
 	if !slices.Equal(desiredOwners, actualOwners) {
-		if err := r.session.Client.UpdateApplication(ctx, &pb.UpdateApplicationRequest{
+		if _, err := r.session.Client.UpdateApplication(ctx, &pb.UpdateApplicationRequest{
 			Id: created.GetId(), OwnerIds: &pb.UpdateApplicationRequest_UpdateOwners{OwnerIds: desiredOwners},
 		}); err != nil {
 			response.Diagnostics.AddError("Application created but owner update failed", err.Error())
@@ -157,7 +157,7 @@ func (r *applicationResource) Create(ctx context.Context, request resource.Creat
 			response.Diagnostics.AddError("Application created but builds could not be listed", err.Error())
 			return
 		}
-		if err := r.session.Client.StartApplication(ctx, created.GetId()); err != nil {
+		if _, err := r.session.Client.StartApplication(ctx, &pb.ApplicationIdRequest{Id: created.GetId()}); err != nil {
 			response.Diagnostics.AddError("Application created but could not be started", err.Error())
 			return
 		}
@@ -179,7 +179,7 @@ func (r *applicationResource) Read(ctx context.Context, request resource.ReadReq
 	if response.Diagnostics.HasError() {
 		return
 	}
-	application, err := r.session.Client.GetApplication(ctx, state.ID.ValueString())
+	application, err := r.session.Client.GetApplication(ctx, &pb.ApplicationIdRequest{Id: state.ID.ValueString()})
 	if gateway.IsNotFound(err) {
 		response.State.RemoveResource(ctx)
 		return
@@ -193,12 +193,12 @@ func (r *applicationResource) Read(ctx context.Context, request resource.ReadReq
 		response.Diagnostics.AddError("Provider user is not the authoritative application owner", err.Error())
 		return
 	}
-	environments, err := r.session.Client.GetApplicationEnvironmentVariables(ctx, application.GetId())
+	environments, err := r.session.Client.GetEnvVars(ctx, &pb.ApplicationIdRequest{Id: application.GetId()})
 	if err != nil {
 		response.Diagnostics.AddError("Unable to read NeoShowcase application environment variables", err.Error())
 		return
 	}
-	refreshed, diagnostics := flattenApplication(ctx, application, environments, state.EnvironmentVariables, authoritativeOwnerID)
+	refreshed, diagnostics := flattenApplication(ctx, application, environments.GetVariables(), state.EnvironmentVariables, authoritativeOwnerID)
 	response.Diagnostics.Append(diagnostics...)
 	if !response.Diagnostics.HasError() {
 		response.Diagnostics.Append(response.State.Set(ctx, &refreshed)...)
@@ -315,7 +315,7 @@ func (r *applicationResource) Update(ctx context.Context, request resource.Updat
 	}
 
 	if changed {
-		if err := r.session.Client.UpdateApplication(ctx, update); err != nil {
+		if _, err := r.session.Client.UpdateApplication(ctx, update); err != nil {
 			response.Diagnostics.AddError("Unable to update NeoShowcase application", err.Error())
 			return
 		}
@@ -324,9 +324,9 @@ func (r *applicationResource) Update(ctx context.Context, request resource.Updat
 	if !plan.Running.Equal(state.Running) {
 		var err error
 		if plan.Running.ValueBool() {
-			err = r.session.Client.StartApplication(ctx, state.ID.ValueString())
+			_, err = r.session.Client.StartApplication(ctx, &pb.ApplicationIdRequest{Id: state.ID.ValueString()})
 		} else {
-			err = r.session.Client.StopApplication(ctx, state.ID.ValueString())
+			_, err = r.session.Client.StopApplication(ctx, &pb.ApplicationIdRequest{Id: state.ID.ValueString()})
 		}
 		if err != nil {
 			response.Diagnostics.AddError("Unable to change NeoShowcase application running state", err.Error())
@@ -352,7 +352,7 @@ func (r *applicationResource) Delete(ctx context.Context, request resource.Delet
 	if response.Diagnostics.HasError() {
 		return
 	}
-	application, err := r.session.Client.GetApplication(ctx, state.ID.ValueString())
+	application, err := r.session.Client.GetApplication(ctx, &pb.ApplicationIdRequest{Id: state.ID.ValueString()})
 	if gateway.IsNotFound(err) {
 		return
 	}
@@ -361,12 +361,12 @@ func (r *applicationResource) Delete(ctx context.Context, request resource.Delet
 		return
 	}
 	if application.GetRunning() {
-		if err := r.session.Client.StopApplication(ctx, application.GetId()); err != nil && !gateway.IsNotFound(err) {
+		if _, err := r.session.Client.StopApplication(ctx, &pb.ApplicationIdRequest{Id: application.GetId()}); err != nil && !gateway.IsNotFound(err) {
 			response.Diagnostics.AddError("Unable to stop NeoShowcase application before deletion", err.Error())
 			return
 		}
 	}
-	if err := r.session.Client.DeleteApplication(ctx, application.GetId()); err != nil && !gateway.IsNotFound(err) {
+	if _, err := r.session.Client.DeleteApplication(ctx, &pb.ApplicationIdRequest{Id: application.GetId()}); err != nil && !gateway.IsNotFound(err) {
 		response.Diagnostics.AddError("Unable to delete NeoShowcase application", err.Error())
 	}
 }
@@ -388,7 +388,7 @@ func (r *applicationResource) reconcileEnvironmentVariables(ctx context.Context,
 		desiredVariable, wanted := desired[key]
 		priorVariable, existed := prior[key]
 		if !wanted {
-			if err := r.session.Client.DeleteApplicationEnvironmentVariable(ctx, applicationID, key); err != nil {
+			if _, err := r.session.Client.DeleteEnvVar(ctx, &pb.DeleteApplicationEnvVarRequest{ApplicationId: applicationID, Key: key}); err != nil {
 				diagnostics.AddError("Unable to delete NeoShowcase application environment variable", err.Error())
 				return
 			}
@@ -402,7 +402,7 @@ func (r *applicationResource) reconcileEnvironmentVariables(ctx context.Context,
 			diagnostics.AddAttributeError(path.Root("environment_variables").AtMapKey(key).AtName("value_wo"), "Missing environment variable value", fmt.Sprintf("Set value_wo to create or update environment variable %q.", key))
 			return
 		}
-		if err := r.session.Client.SetApplicationEnvironmentVariable(ctx, applicationID, key, configuredVariable.Value.ValueString()); err != nil {
+		if _, err := r.session.Client.SetEnvVar(ctx, &pb.SetApplicationEnvVarRequest{ApplicationId: applicationID, Key: key, Value: configuredVariable.Value.ValueString()}); err != nil {
 			diagnostics.AddError("Unable to set NeoShowcase application environment variable", err.Error())
 			return
 		}
@@ -410,7 +410,7 @@ func (r *applicationResource) reconcileEnvironmentVariables(ctx context.Context,
 }
 
 func (r *applicationResource) readAfterWrite(ctx context.Context, applicationID string, priorEnvironmentVariables types.Map, state *tfsdk.State, diagnostics *diag.Diagnostics) {
-	application, err := r.session.Client.GetApplication(ctx, applicationID)
+	application, err := r.session.Client.GetApplication(ctx, &pb.ApplicationIdRequest{Id: applicationID})
 	if err != nil {
 		diagnostics.AddError("Application was changed but could not be read", err.Error())
 		return
@@ -419,12 +419,12 @@ func (r *applicationResource) readAfterWrite(ctx context.Context, applicationID 
 		diagnostics.AddError("Application was changed but the provider user is no longer an owner", err.Error())
 		return
 	}
-	environments, err := r.session.Client.GetApplicationEnvironmentVariables(ctx, applicationID)
+	environments, err := r.session.Client.GetEnvVars(ctx, &pb.ApplicationIdRequest{Id: applicationID})
 	if err != nil {
 		diagnostics.AddError("Application was changed but its environment variables could not be read", err.Error())
 		return
 	}
-	refreshed, flattenDiagnostics := flattenApplication(ctx, application, environments, priorEnvironmentVariables, r.session.CurrentUser.GetId())
+	refreshed, flattenDiagnostics := flattenApplication(ctx, application, environments.GetVariables(), priorEnvironmentVariables, r.session.CurrentUser.GetId())
 	diagnostics.Append(flattenDiagnostics...)
 	if !diagnostics.HasError() {
 		diagnostics.Append(state.Set(ctx, &refreshed)...)

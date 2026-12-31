@@ -2,13 +2,13 @@ package repository
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/samber/oops"
 	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
@@ -17,7 +17,7 @@ import (
 
 func createAuthRequest(auth authModel, requirePassword bool) (*pb.CreateRepositoryAuth, error) {
 	if auth.Method.IsNull() || auth.Method.IsUnknown() {
-		return nil, fmt.Errorf("authentication method must be known")
+		return nil, oops.New("authentication method must be known")
 	}
 
 	switch auth.Method.ValueString() {
@@ -27,17 +27,17 @@ func createAuthRequest(auth authModel, requirePassword bool) (*pb.CreateReposito
 		return &pb.CreateRepositoryAuth{Auth: &pb.CreateRepositoryAuth_Ssh{Ssh: &pb.CreateRepositoryAuthSSH{}}}, nil
 	case authMethodBasic:
 		if auth.Username.IsNull() || auth.Username.IsUnknown() || auth.Username.ValueString() == "" {
-			return nil, fmt.Errorf("auth.username is required for BASIC authentication")
+			return nil, oops.New("auth.username is required for BASIC authentication")
 		}
 		if requirePassword && (auth.Password.IsNull() || auth.Password.IsUnknown() || auth.Password.ValueString() == "") {
-			return nil, fmt.Errorf("auth.password_wo is required when creating or changing BASIC authentication")
+			return nil, oops.New("auth.password_wo is required when creating or changing BASIC authentication")
 		}
 		return &pb.CreateRepositoryAuth{Auth: &pb.CreateRepositoryAuth_Basic{Basic: &pb.CreateRepositoryAuthBasic{
 			Username: auth.Username.ValueString(),
 			Password: auth.Password.ValueString(),
 		}}}, nil
 	default:
-		return nil, fmt.Errorf("unsupported authentication method %q", auth.Method.ValueString())
+		return nil, oops.Errorf("unsupported authentication method %q", auth.Method.ValueString())
 	}
 }
 
@@ -50,7 +50,7 @@ func authMethodFromAPI(method pb.Repository_AuthMethod) (string, error) {
 	case pb.Repository_SSH:
 		return authMethodSSH, nil
 	default:
-		return "", fmt.Errorf("unsupported NeoShowcase authentication method %s", method.String())
+		return "", oops.Errorf("unsupported NeoShowcase authentication method %s", method.String())
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/terraform/internal/gateway"
@@ -125,7 +126,7 @@ func (d *systemInfoDataSource) Read(ctx context.Context, _ datasource.ReadReques
 		return
 	}
 
-	info, err := d.session.Client.GetSystemInfo(ctx)
+	info, err := d.session.Client.GetSystemInfo(ctx, &emptypb.Empty{})
 	if err != nil {
 		response.Diagnostics.AddError("Unable to read NeoShowcase system information", err.Error())
 		return

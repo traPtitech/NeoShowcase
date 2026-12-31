@@ -1,8 +1,11 @@
 package gateway
 
-import "github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
+import (
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb/pbconnect"
+)
 
 type Session struct {
-	Client      *Client
+	Client      pbconnect.APIServiceClient
 	CurrentUser *pb.User
 }

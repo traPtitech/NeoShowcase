@@ -228,7 +228,7 @@ func TestClientGetMe(t *testing.T) {
 		t.Fatalf("NewClient() error = %v", err)
 	}
 
-	user, err := client.GetMe(context.Background())
+	user, err := client.GetMe(context.Background(), &emptypb.Empty{})
 	if err != nil {
 		t.Fatalf("GetMe() error = %v", err)
 	}
@@ -286,14 +286,14 @@ func TestClientRepositoryLifecycle(t *testing.T) {
 	if got, want := created.GetId(), "repository-id"; got != want {
 		t.Fatalf("repository ID = %q, want %q", got, want)
 	}
-	found, err := client.GetOwnedRepositoryByURL(context.Background(), created.GetUrl())
+	found, err := GetOwnedRepositoryByURL(context.Background(), client, created.GetUrl())
 	if err != nil {
 		t.Fatalf("GetOwnedRepositoryByURL() error = %v", err)
 	}
 	if found.GetId() != created.GetId() {
 		t.Fatalf("found repository ID = %q, want %q", found.GetId(), created.GetId())
 	}
-	notFound, err := client.GetOwnedRepositoryByURL(context.Background(), "https://example.com/missing.git")
+	notFound, err := GetOwnedRepositoryByURL(context.Background(), client, "https://example.com/missing.git")
 	if err != nil {
 		t.Fatalf("GetOwnedRepositoryByURL() missing error = %v", err)
 	}
@@ -302,7 +302,7 @@ func TestClientRepositoryLifecycle(t *testing.T) {
 	}
 
 	name := "renamed"
-	if err := client.UpdateRepository(context.Background(), &pb.UpdateRepositoryRequest{
+	if _, err := client.UpdateRepository(context.Background(), &pb.UpdateRepositoryRequest{
 		Id:   created.GetId(),
 		Name: &name,
 		OwnerIds: &pb.UpdateRepositoryRequest_UpdateOwners{
@@ -312,7 +312,7 @@ func TestClientRepositoryLifecycle(t *testing.T) {
 		t.Fatalf("UpdateRepository() error = %v", err)
 	}
 
-	repository, err := client.GetRepository(context.Background(), created.GetId())
+	repository, err := client.GetRepository(context.Background(), &pb.RepositoryIdRequest{RepositoryId: created.GetId()})
 	if err != nil {
 		t.Fatalf("GetRepository() error = %v", err)
 	}
@@ -323,10 +323,10 @@ func TestClientRepositoryLifecycle(t *testing.T) {
 		t.Errorf("owner count = %d, want %d", got, want)
 	}
 
-	if err := client.DeleteRepository(context.Background(), created.GetId()); err != nil {
+	if _, err := client.DeleteRepository(context.Background(), &pb.RepositoryIdRequest{RepositoryId: created.GetId()}); err != nil {
 		t.Fatalf("DeleteRepository() error = %v", err)
 	}
-	_, err = client.GetRepository(context.Background(), created.GetId())
+	_, err = client.GetRepository(context.Background(), &pb.RepositoryIdRequest{RepositoryId: created.GetId()})
 	if !IsNotFound(err) {
 		t.Fatalf("GetRepository() after deletion error = %v, want not found", err)
 	}
@@ -352,42 +352,42 @@ func TestClientApplicationLifecycle(t *testing.T) {
 		t.Fatalf("CreateApplication() error = %v", err)
 	}
 	name := "renamed"
-	if err := client.UpdateApplication(context.Background(), &pb.UpdateApplicationRequest{Id: created.GetId(), Name: &name}); err != nil {
+	if _, err := client.UpdateApplication(context.Background(), &pb.UpdateApplicationRequest{Id: created.GetId(), Name: &name}); err != nil {
 		t.Fatalf("UpdateApplication() error = %v", err)
 	}
-	if err := client.SetApplicationEnvironmentVariable(context.Background(), created.GetId(), "TOKEN", "secret"); err != nil {
-		t.Fatalf("SetApplicationEnvironmentVariable() error = %v", err)
+	if _, err := client.SetEnvVar(context.Background(), &pb.SetApplicationEnvVarRequest{ApplicationId: created.GetId(), Key: "TOKEN", Value: "secret"}); err != nil {
+		t.Fatalf("SetEnvVar() error = %v", err)
 	}
-	variables, err := client.GetApplicationEnvironmentVariables(context.Background(), created.GetId())
-	if err != nil || len(variables) != 1 || variables[0].GetKey() != "TOKEN" {
-		t.Fatalf("GetApplicationEnvironmentVariables() = %#v, %v", variables, err)
+	variables, err := client.GetEnvVars(context.Background(), &pb.ApplicationIdRequest{Id: created.GetId()})
+	if err != nil || len(variables.GetVariables()) != 1 || variables.GetVariables()[0].GetKey() != "TOKEN" {
+		t.Fatalf("GetEnvVars() = %#v, %v", variables, err)
 	}
-	if err := client.StartApplication(context.Background(), created.GetId()); err != nil {
+	if _, err := client.StartApplication(context.Background(), &pb.ApplicationIdRequest{Id: created.GetId()}); err != nil {
 		t.Fatalf("StartApplication() error = %v", err)
 	}
-	application, err := client.GetApplication(context.Background(), created.GetId())
+	application, err := client.GetApplication(context.Background(), &pb.ApplicationIdRequest{Id: created.GetId()})
 	if err != nil || !application.GetRunning() || application.GetName() != name {
 		t.Fatalf("GetApplication() = %#v, %v", application, err)
 	}
 	service.builds = []*pb.Build{{Id: "build-id", ApplicationId: created.GetId(), Status: pb.BuildStatus_SUCCEEDED}}
-	builds, err := client.GetApplicationBuilds(context.Background(), created.GetId())
-	if err != nil || len(builds) != 1 || builds[0].GetId() != "build-id" {
-		t.Fatalf("GetApplicationBuilds() = %#v, %v", builds, err)
+	builds, err := client.GetBuilds(context.Background(), &pb.ApplicationIdRequest{Id: created.GetId()})
+	if err != nil || len(builds.GetBuilds()) != 1 || builds.GetBuilds()[0].GetId() != "build-id" {
+		t.Fatalf("GetBuilds() = %#v, %v", builds, err)
 	}
-	build, err := client.GetBuild(context.Background(), builds[0].GetId())
+	build, err := client.GetBuild(context.Background(), &pb.BuildIdRequest{BuildId: builds.GetBuilds()[0].GetId()})
 	if err != nil || build.GetStatus() != pb.BuildStatus_SUCCEEDED {
 		t.Fatalf("GetBuild() = %#v, %v", build, err)
 	}
-	if err := client.StopApplication(context.Background(), created.GetId()); err != nil {
+	if _, err := client.StopApplication(context.Background(), &pb.ApplicationIdRequest{Id: created.GetId()}); err != nil {
 		t.Fatalf("StopApplication() error = %v", err)
 	}
-	if err := client.DeleteApplicationEnvironmentVariable(context.Background(), created.GetId(), "TOKEN"); err != nil {
-		t.Fatalf("DeleteApplicationEnvironmentVariable() error = %v", err)
+	if _, err := client.DeleteEnvVar(context.Background(), &pb.DeleteApplicationEnvVarRequest{ApplicationId: created.GetId(), Key: "TOKEN"}); err != nil {
+		t.Fatalf("DeleteEnvVar() error = %v", err)
 	}
-	if err := client.DeleteApplication(context.Background(), created.GetId()); err != nil {
+	if _, err := client.DeleteApplication(context.Background(), &pb.ApplicationIdRequest{Id: created.GetId()}); err != nil {
 		t.Fatalf("DeleteApplication() error = %v", err)
 	}
-	_, err = client.GetApplication(context.Background(), created.GetId())
+	_, err = client.GetApplication(context.Background(), &pb.ApplicationIdRequest{Id: created.GetId()})
 	if !IsNotFound(err) {
 		t.Fatalf("GetApplication() after deletion error = %v, want not found", err)
 	}
@@ -412,7 +412,7 @@ func TestClientDoesNotForwardSessionOnRedirect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.GetMe(t.Context()); err == nil {
+	if _, err := client.GetMe(t.Context(), &emptypb.Empty{}); err == nil {
 		t.Fatal("expected redirect error")
 	}
 }

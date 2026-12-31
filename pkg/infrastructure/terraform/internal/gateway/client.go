@@ -1,36 +1,29 @@
 package gateway
 
 import (
-	"context"
 	"crypto/tls"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
-	"google.golang.org/protobuf/types/known/emptypb"
+	"github.com/samber/oops"
 
-	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb/pbconnect"
 )
 
-type Client struct {
-	rpc pbconnect.APIServiceClient
-}
-
-func NewClient(options Options) (*Client, error) {
+func NewClient(options Options) (pbconnect.APIServiceClient, error) {
 	endpoint, err := normalizeEndpoint(options.Endpoint)
 	if err != nil {
 		return nil, err
 	}
 	sessionCookie := strings.TrimSpace(options.SessionCookie)
 	if sessionCookie == "" {
-		return nil, fmt.Errorf("session cookie must not be empty")
+		return nil, oops.New("session cookie must not be empty")
 	}
 	if strings.ContainsAny(sessionCookie, "\r\n") {
-		return nil, fmt.Errorf("session cookie contains invalid characters")
+		return nil, oops.New("session cookie contains invalid characters")
 	}
 
 	httpClient := options.HTTPClient
@@ -42,7 +35,7 @@ func NewClient(options Options) (*Client, error) {
 		}
 		httpClient = &http.Client{Transport: transport}
 	} else if options.InsecureSkipVerify {
-		return nil, fmt.Errorf("insecure_skip_verify cannot be used with a custom HTTP client")
+		return nil, oops.New("insecure_skip_verify cannot be used with a custom HTTP client")
 	}
 
 	httpClient = cloneHTTPClient(httpClient)
@@ -53,45 +46,27 @@ func NewClient(options Options) (*Client, error) {
 		sessionCookie: sessionCookie,
 	}
 
-	return &Client{
-		rpc: pbconnect.NewAPIServiceClient(connect.NewClient(connecthttp.NewTransport(httpClient, endpoint))),
-	}, nil
-}
-
-func (c *Client) GetMe(ctx context.Context) (*pb.User, error) {
-	response, err := c.rpc.GetMe(ctx, &emptypb.Empty{})
-	if err != nil {
-		return nil, fmt.Errorf("get current NeoShowcase user: %w", err)
-	}
-	return response, nil
-}
-
-func (c *Client) GetSystemInfo(ctx context.Context) (*pb.SystemInfo, error) {
-	response, err := c.rpc.GetSystemInfo(ctx, &emptypb.Empty{})
-	if err != nil {
-		return nil, fmt.Errorf("get NeoShowcase system info: %w", err)
-	}
-	return response, nil
+	return pbconnect.NewAPIServiceClient(connect.NewClient(connecthttp.NewTransport(httpClient, endpoint))), nil
 }
 
 func normalizeEndpoint(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return "", fmt.Errorf("endpoint must not be empty")
+		return "", oops.New("endpoint must not be empty")
 	}
 
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		return "", fmt.Errorf("parse endpoint: %w", err)
+		return "", oops.Wrapf(err, "parse endpoint")
 	}
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return "", fmt.Errorf("endpoint scheme must be http or https")
+		return "", oops.New("endpoint scheme must be http or https")
 	}
 	if parsed.Host == "" {
-		return "", fmt.Errorf("endpoint host must not be empty")
+		return "", oops.New("endpoint host must not be empty")
 	}
 	if parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", fmt.Errorf("endpoint must not contain a query or fragment")
+		return "", oops.New("endpoint must not contain a query or fragment")
 	}
 
 	parsed.Path = strings.TrimRight(parsed.Path, "/")

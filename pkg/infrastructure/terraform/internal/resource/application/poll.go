@@ -2,8 +2,9 @@ package application
 
 import (
 	"context"
-	"fmt"
 	"time"
+
+	"github.com/samber/oops"
 
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
 )
@@ -14,17 +15,17 @@ const (
 )
 
 type buildClient interface {
-	GetApplicationBuilds(context.Context, string) ([]*pb.Build, error)
-	GetBuild(context.Context, string) (*pb.Build, error)
+	GetBuilds(context.Context, *pb.ApplicationIdRequest) (*pb.GetBuildsResponse, error)
+	GetBuild(context.Context, *pb.BuildIdRequest) (*pb.Build, error)
 }
 
 func snapshotBuildIDs(ctx context.Context, client buildClient, applicationID string) (map[string]struct{}, error) {
-	builds, err := client.GetApplicationBuilds(ctx, applicationID)
+	builds, err := client.GetBuilds(ctx, &pb.ApplicationIdRequest{Id: applicationID})
 	if err != nil {
 		return nil, err
 	}
-	ids := make(map[string]struct{}, len(builds))
-	for _, build := range builds {
+	ids := make(map[string]struct{}, len(builds.GetBuilds()))
+	for _, build := range builds.GetBuilds() {
 		ids[build.GetId()] = struct{}{}
 	}
 	return ids, nil
@@ -36,11 +37,11 @@ func waitForNewBuild(ctx context.Context, client buildClient, applicationID, com
 
 func waitForNewBuildAtInterval(ctx context.Context, client buildClient, applicationID, commit string, excluded map[string]struct{}, interval time.Duration) (*pb.Build, error) {
 	for {
-		builds, err := client.GetApplicationBuilds(ctx, applicationID)
+		builds, err := client.GetBuilds(ctx, &pb.ApplicationIdRequest{Id: applicationID})
 		if err != nil {
 			return nil, err
 		}
-		if build := newestMatchingBuild(builds, commit, excluded); build != nil {
+		if build := newestMatchingBuild(builds.GetBuilds(), commit, excluded); build != nil {
 			return waitForBuildAtInterval(ctx, client, build, interval)
 		}
 		if err := waitForPoll(ctx, interval); err != nil {
@@ -56,13 +57,13 @@ func waitForBuildAtInterval(ctx context.Context, client buildClient, initial *pb
 			return nil, err
 		}
 		var err error
-		build, err = client.GetBuild(ctx, build.GetId())
+		build, err = client.GetBuild(ctx, &pb.BuildIdRequest{BuildId: build.GetId()})
 		if err != nil {
 			return nil, err
 		}
 	}
 	if build.GetStatus() != pb.BuildStatus_SUCCEEDED {
-		return build, fmt.Errorf("NeoShowcase build %q finished with status %s", build.GetId(), build.GetStatus())
+		return build, oops.Errorf("NeoShowcase build %q finished with status %s", build.GetId(), build.GetStatus())
 	}
 	return build, nil
 }

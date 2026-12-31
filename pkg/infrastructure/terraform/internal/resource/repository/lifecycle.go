@@ -54,7 +54,7 @@ func (r *repositoryResource) Create(ctx context.Context, request resource.Create
 	})
 	adopted := false
 	if err != nil {
-		existing, lookupErr := r.session.Client.GetOwnedRepositoryByURL(ctx, plan.URL.ValueString())
+		existing, lookupErr := gateway.GetOwnedRepositoryByURL(ctx, r.session.Client, plan.URL.ValueString())
 		if lookupErr != nil {
 			response.Diagnostics.AddError("Unable to create NeoShowcase repository", fmt.Sprintf("%v; looking for an existing repository with the same URL: %v", err, lookupErr))
 			return
@@ -82,7 +82,7 @@ func (r *repositoryResource) Create(ctx context.Context, request resource.Create
 
 	if adopted {
 		name := plan.Name.ValueString()
-		if err := r.session.Client.UpdateRepository(ctx, &pb.UpdateRepositoryRequest{
+		if _, err := r.session.Client.UpdateRepository(ctx, &pb.UpdateRepositoryRequest{
 			Id:       created.GetId(),
 			Name:     &name,
 			Auth:     authRequest,
@@ -97,7 +97,7 @@ func (r *repositoryResource) Create(ctx context.Context, request resource.Create
 
 	actualOwners := ownership.Effective("", created.GetOwnerIds())
 	if !slices.Equal(desiredOwners, actualOwners) {
-		if err := r.session.Client.UpdateRepository(ctx, &pb.UpdateRepositoryRequest{
+		if _, err := r.session.Client.UpdateRepository(ctx, &pb.UpdateRepositoryRequest{
 			Id:       created.GetId(),
 			OwnerIds: &pb.UpdateRepositoryRequest_UpdateOwners{OwnerIds: desiredOwners},
 		}); err != nil {
@@ -121,7 +121,7 @@ func (r *repositoryResource) Read(ctx context.Context, request resource.ReadRequ
 		return
 	}
 
-	repository, err := r.session.Client.GetRepository(ctx, state.ID.ValueString())
+	repository, err := r.session.Client.GetRepository(ctx, &pb.RepositoryIdRequest{RepositoryId: state.ID.ValueString()})
 	if gateway.IsNotFound(err) {
 		response.State.RemoveResource(ctx)
 		return
@@ -216,7 +216,7 @@ func (r *repositoryResource) Update(ctx context.Context, request resource.Update
 	}
 
 	if changed {
-		if err := r.session.Client.UpdateRepository(ctx, update); err != nil {
+		if _, err := r.session.Client.UpdateRepository(ctx, update); err != nil {
 			response.Diagnostics.AddError("Unable to update NeoShowcase repository", err.Error())
 			return
 		}
@@ -237,7 +237,7 @@ func (r *repositoryResource) Delete(ctx context.Context, request resource.Delete
 		return
 	}
 
-	err := r.session.Client.DeleteRepository(ctx, state.ID.ValueString())
+	_, err := r.session.Client.DeleteRepository(ctx, &pb.RepositoryIdRequest{RepositoryId: state.ID.ValueString()})
 	if err != nil && !gateway.IsNotFound(err) {
 		response.Diagnostics.AddError("Unable to delete NeoShowcase repository", err.Error())
 	}
@@ -250,7 +250,7 @@ func authChanged(plan, state authModel) bool {
 }
 
 func (r *repositoryResource) readAfterWrite(ctx context.Context, repositoryID string, priorAuth types.Object, state *tfsdk.State, diagnostics *diag.Diagnostics) {
-	repository, err := r.session.Client.GetRepository(ctx, repositoryID)
+	repository, err := r.session.Client.GetRepository(ctx, &pb.RepositoryIdRequest{RepositoryId: repositoryID})
 	if err != nil {
 		diagnostics.AddError("Repository was changed but could not be read", err.Error())
 		return

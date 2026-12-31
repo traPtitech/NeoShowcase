@@ -1,8 +1,9 @@
 package ownership
 
 import (
-	"fmt"
 	"slices"
+
+	"github.com/samber/oops"
 )
 
 func Effective(authoritativeOwnerID string, additionalOwnerIDs []string) []string {
@@ -47,10 +48,10 @@ func Additional(authoritativeOwnerID string, effectiveOwnerIDs []string) []strin
 
 func ValidateAuthoritativeOwner(authoritativeOwnerID string, effectiveOwnerIDs []string) error {
 	if authoritativeOwnerID == "" {
-		return fmt.Errorf("authoritative owner ID must not be empty")
+		return oops.New("authoritative owner ID must not be empty")
 	}
 	if slices.Contains(effectiveOwnerIDs, authoritativeOwnerID) {
 		return nil
 	}
-	return fmt.Errorf("provider user %q is not an owner; grant ownership before managing this resource", authoritativeOwnerID)
+	return oops.Errorf("provider user %q is not an owner; grant ownership before managing this resource", authoritativeOwnerID)
 }

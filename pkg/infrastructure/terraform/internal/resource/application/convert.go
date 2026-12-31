@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/samber/oops"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
@@ -18,7 +19,7 @@ import (
 
 func validateBuild(build buildModel) error {
 	if build.Type.IsNull() || build.Type.IsUnknown() {
-		return fmt.Errorf("build.type must be known")
+		return oops.New("build.type must be known")
 	}
 	typeName := build.Type.ValueString()
 	useMariaDB := knownBool(build.UseMariaDB)
@@ -36,47 +37,47 @@ func validateBuild(build buildModel) error {
 	runtime := strings.HasPrefix(typeName, "runtime_")
 	static := strings.HasPrefix(typeName, "static_")
 	if !runtime && !static {
-		return fmt.Errorf("unsupported build type %q", typeName)
+		return oops.Errorf("unsupported build type %q", typeName)
 	}
 
 	if static && autoShutdownEnabled {
-		return fmt.Errorf("auto shutdown is only available for runtime applications")
+		return oops.New("auto shutdown is only available for runtime applications")
 	}
 	if autoShutdownEnabled && autoShutdownStartup == startupBehaviorUndefined {
-		return fmt.Errorf("auto_shutdown_startup must be loading_page or blocking when auto_shutdown_enabled is true")
+		return oops.New("auto_shutdown_startup must be loading_page or blocking when auto_shutdown_enabled is true")
 	}
 	if runtime {
 		if artifactPath != "" || spa {
-			return fmt.Errorf("artifact_path and spa can only be used by static build types")
+			return oops.New("artifact_path and spa can only be used by static build types")
 		}
 	} else {
 		if useMariaDB || useMongoDB || entrypoint != "" || command != "" {
-			return fmt.Errorf("runtime settings can only be used by runtime build types")
+			return oops.New("runtime settings can only be used by runtime build types")
 		}
 		if strings.TrimSpace(artifactPath) == "" {
-			return fmt.Errorf("artifact_path is required for static build types")
+			return oops.New("artifact_path is required for static build types")
 		}
 	}
 
 	switch typeName {
 	case buildTypeRuntimeBuildpack, buildTypeStaticBuildpack:
 		if baseImage != "" || buildCommand != "" || dockerfileName != "" {
-			return fmt.Errorf("base_image, build_command, and dockerfile_name cannot be used by buildpack build types")
+			return oops.New("base_image, build_command, and dockerfile_name cannot be used by buildpack build types")
 		}
 	case buildTypeRuntimeCommand, buildTypeStaticCommand:
 		if contextPath != "" || dockerfileName != "" {
-			return fmt.Errorf("context and dockerfile_name cannot be used by command build types")
+			return oops.New("context and dockerfile_name cannot be used by command build types")
 		}
 	case buildTypeRuntimeDockerfile, buildTypeStaticDockerfile:
 		if strings.TrimSpace(dockerfileName) == "" {
-			return fmt.Errorf("dockerfile_name is required for Dockerfile build types")
+			return oops.New("dockerfile_name is required for Dockerfile build types")
 		}
 		if baseImage != "" || buildCommand != "" {
-			return fmt.Errorf("base_image and build_command cannot be used by Dockerfile build types")
+			return oops.New("base_image and build_command cannot be used by Dockerfile build types")
 		}
 	}
 	if typeName == buildTypeRuntimeCommand && baseImage == "" && entrypoint == "" && command == "" {
-		return fmt.Errorf("runtime_command requires at least one of base_image, entrypoint, or command")
+		return oops.New("runtime_command requires at least one of base_image, entrypoint, or command")
 	}
 	return nil
 }
@@ -124,7 +125,7 @@ func buildToAPI(build buildModel) (*pb.ApplicationConfig, error) {
 	case buildTypeStaticDockerfile:
 		config.BuildConfig = &pb.ApplicationConfig_StaticDockerfile{StaticDockerfile: &pb.BuildConfigStaticDockerfile{StaticConfig: static, DockerfileName: build.DockerfileName.ValueString(), Context: build.Context.ValueString()}}
 	default:
-		return nil, fmt.Errorf("unsupported build type %q", build.Type.ValueString())
+		return nil, oops.Errorf("unsupported build type %q", build.Type.ValueString())
 	}
 	return config, nil
 }
@@ -268,7 +269,7 @@ func authenticationToAPI(value string) (pb.AuthenticationType, error) {
 	case "hard":
 		return pb.AuthenticationType_HARD, nil
 	default:
-		return pb.AuthenticationType_OFF, fmt.Errorf("unsupported authentication type %q", value)
+		return pb.AuthenticationType_OFF, oops.Errorf("unsupported authentication type %q", value)
 	}
 }
 

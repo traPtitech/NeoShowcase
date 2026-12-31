@@ -19,13 +19,13 @@ type pollingBuildClient struct {
 	getCalls   int
 }
 
-func (c *pollingBuildClient) GetApplicationBuilds(context.Context, string) ([]*pb.Build, error) {
+func (c *pollingBuildClient) GetBuilds(context.Context, *pb.ApplicationIdRequest) (*pb.GetBuildsResponse, error) {
 	index := min(c.listCalls, len(c.buildLists)-1)
 	c.listCalls++
-	return c.buildLists[index], nil
+	return &pb.GetBuildsResponse{Builds: c.buildLists[index]}, nil
 }
 
-func (c *pollingBuildClient) GetBuild(context.Context, string) (*pb.Build, error) {
+func (c *pollingBuildClient) GetBuild(context.Context, *pb.BuildIdRequest) (*pb.Build, error) {
 	index := min(c.getCalls, len(c.builds)-1)
 	c.getCalls++
 	return c.builds[index], nil
