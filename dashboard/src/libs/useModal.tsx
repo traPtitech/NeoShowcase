@@ -50,6 +50,12 @@ const useModal = (options?: { showCloseButton?: boolean; closeOnClickOutside?: b
           <Dialog.Overlay class="motion-fade bg-black-alpha-600 fixed inset-0" />
           <div class="fixed inset-0 grid place-items-center p-8 max-md:p-4">
             <Dialog.Content
+              onOpenAutoFocus={(e) => {
+                // The focus trap can run after the user has already focused a field.
+                if (e.currentTarget instanceof HTMLElement && e.currentTarget.contains(document.activeElement)) {
+                  e.preventDefault()
+                }
+              }}
               onPointerDownOutside={(e) => {
                 if (!config.closeOnClickOutside) e.preventDefault()
               }}
