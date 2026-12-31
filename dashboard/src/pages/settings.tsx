@@ -3,12 +3,14 @@ import { Title } from '@solidjs/meta'
 import { type Component, For, Show } from 'solid-js'
 import * as v from 'valibot'
 import { styled } from '/@/components/styled-components'
-import { SshKeysSkeleton } from '/@/components/templates/Skeletons'
+import { SshKeysSkeleton, TokensSkeleton } from '/@/components/templates/Skeletons'
 import { Button } from '/@/components/UI/Button'
+import { Tokens } from '/@/features/mcp/Tokens'
 import { client, getUserKeys, handleAPIError, revalidateUserKeys } from '/@/libs/api'
 import { createLiveQuery } from '/@/libs/liveQuery'
 import { createMutation } from '/@/libs/mutation'
 import { keepFresh } from '/@/libs/recovery'
+import { systemInfo } from '/@/libs/session'
 import { toast } from '/@/libs/toast'
 import type { UserKey } from '../api/neoshowcase/protobuf/gateway_pb'
 import { DataTable } from '../components/layouts/DataTable'
@@ -163,6 +165,13 @@ export default () => {
                 </Show>
               </DataTable.Container>
             </SectionBoundary>
+            <Show when={systemInfo().mcpEnabled}>
+              <div class="mt-10 pb-18">
+                <SectionBoundary title="MCP Tokens" skeleton={<TokensSkeleton />} bare>
+                  <Tokens />
+                </SectionBoundary>
+              </div>
+            </Show>
           </MainViewContainer>
         </WithNav.Body>
       </WithNav.Container>

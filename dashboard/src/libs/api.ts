@@ -65,6 +65,9 @@ export const revalidateEnvVars = (appId: string) => revalidate(getEnvVars.keyFor
 export const getUserKeys = query(() => client.getUserKeys({}).then((r) => r.keys), 'user-keys')
 export const revalidateUserKeys = () => revalidate(getUserKeys.key)
 
+export const getMCPTokens = query(() => client.getMCPTokens({}).then((r) => r.tokens), 'mcp-tokens')
+export const revalidateMCPTokens = () => revalidate(getMCPTokens.key)
+
 export const getRepositoryRefs = query(
   (repositoryId: string) => client.getRepositoryRefs({ repositoryId }).then((r) => r.refs),
   'repository-refs',

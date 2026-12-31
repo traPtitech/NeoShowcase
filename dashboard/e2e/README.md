@@ -27,6 +27,7 @@ DB の場所は `NS_DB_HOST` と `NS_DB_PORT` で変えられます。WSL のミ
 | 使わなくなったアプリを片付ける                       | `journeys/retire-app`                  |
 | 多くのアプリの中から探す                             | `journeys/find-app`                    |
 | SSH 鍵を登録する                                     | `journeys/manage-ssh-keys`             |
+| MCP トークンを発行し、権限と失効を確認する           | `journeys/manage-mcp-tokens`           |
 | バックエンドの障害をやり過ごす                       | `journeys/survive-outage`              |
 
 ジャーニーによらず成り立つべきことは、次の2つが全ページで確かめます。ページを足したら `support/scenario.ts` の `givenEveryPage` に加えてください。
