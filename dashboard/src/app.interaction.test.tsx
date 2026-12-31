@@ -104,6 +104,20 @@ describe('interactions', () => {
     })
   })
 
+  it('settings: delayed modal autofocus respects the selected field', async () => {
+    await scenario('ssh key focus', '/settings', async (ctx) => {
+      await waitForText(ctx, 'laptop')
+      click(ctx, button(ctx, 'Add New SSH Key'))
+      await settle(ctx, () => expect(document.querySelector('[role=dialog]')).not.toBeNull())
+
+      const key = field(ctx, 'Key')
+      key.focus()
+      // Kobalte schedules initial focus after paint.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      expect(document.activeElement).toBe(key)
+    })
+  })
+
   it('settings: cancelling the modal closes it', async () => {
     await scenario('cancel ssh key', '/settings', async (ctx) => {
       await waitForText(ctx, 'laptop')
