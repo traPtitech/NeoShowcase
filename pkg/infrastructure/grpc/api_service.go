@@ -30,19 +30,19 @@ func handleUseCaseError(err error) error {
 }
 
 type APIService struct {
-	mcp           *mcp.Service
-	svc           *apiserver.Service
-	avatarBaseURL domain.AvatarBaseURL
+	personalTokens *mcp.PATService
+	svc            *apiserver.Service
+	avatarBaseURL  domain.AvatarBaseURL
 }
 
 func NewAPIServiceServer(
 	svc *apiserver.Service,
-	tokens *mcp.Service,
+	tokens *mcp.PATService,
 	avatarBaseURL domain.AvatarBaseURL,
 ) pbconnect.APIServiceHandler {
 	return &APIService{
-		mcp:           tokens,
-		svc:           svc,
-		avatarBaseURL: avatarBaseURL,
+		personalTokens: tokens,
+		svc:            svc,
+		avatarBaseURL:  avatarBaseURL,
 	}
 }

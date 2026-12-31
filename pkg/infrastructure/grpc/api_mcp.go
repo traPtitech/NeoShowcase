@@ -12,10 +12,10 @@ import (
 )
 
 func (s *APIService) CreateMCPToken(ctx context.Context, req *pb.CreateMCPTokenRequest) (*pb.CreateMCPTokenResponse, error) {
-	if s.mcp == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, "MCP is disabled")
+	if s.personalTokens == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, "MCP token management is disabled")
 	}
-	key, err := s.mcp.Create(ctx, web.GetUser(ctx), req.Name, req.ApplicationIds, req.ReadBuilds, int(req.LifetimeDays))
+	key, err := s.personalTokens.Create(ctx, web.GetUser(ctx), req.Name, req.ApplicationIds, req.ReadBuilds, int(req.LifetimeDays))
 	if err != nil {
 		return nil, handleUseCaseError(err)
 	}
@@ -25,10 +25,10 @@ func (s *APIService) CreateMCPToken(ctx context.Context, req *pb.CreateMCPTokenR
 }
 
 func (s *APIService) GetMCPTokens(ctx context.Context, _ *emptypb.Empty) (*pb.GetMCPTokensResponse, error) {
-	if s.mcp == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, "MCP is disabled")
+	if s.personalTokens == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, "MCP token management is disabled")
 	}
-	tokens, err := s.mcp.List(ctx, web.GetUser(ctx).ID)
+	tokens, err := s.personalTokens.List(ctx, web.GetUser(ctx).ID)
 	if err != nil {
 		return nil, handleUseCaseError(err)
 	}
@@ -43,10 +43,10 @@ func (s *APIService) GetMCPTokens(ctx context.Context, _ *emptypb.Empty) (*pb.Ge
 }
 
 func (s *APIService) RevokeMCPToken(ctx context.Context, req *pb.RevokeMCPTokenRequest) (*emptypb.Empty, error) {
-	if s.mcp == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, "MCP is disabled")
+	if s.personalTokens == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, "MCP token management is disabled")
 	}
-	if err := s.mcp.Revoke(ctx, web.GetUser(ctx).ID, req.Id); err != nil {
+	if err := s.personalTokens.Revoke(ctx, web.GetUser(ctx).ID, req.Id); err != nil {
 		return nil, handleUseCaseError(err)
 	}
 	return &emptypb.Empty{}, nil

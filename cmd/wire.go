@@ -39,6 +39,7 @@ import (
 	ugiteaintegration "github.com/traPtitech/neoshowcase/pkg/usecase/gitea-integration"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/healthcheck"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/logstream"
+	"github.com/traPtitech/neoshowcase/pkg/usecase/mcp"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/repofetcher"
 	ussgen "github.com/traPtitech/neoshowcase/pkg/usecase/ssgen"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/sshserver"
@@ -60,7 +61,9 @@ var providers = wire.NewSet(
 	dockerimpl.NewDockerBackend,
 	ugiteaintegration.NewIntegration,
 	grpc.NewAPIServiceServer,
-	provideMCPService,
+	mcp.NewService,
+	provideMCPAuth,
+	wire.FieldsOf(new(mcpAuth), "PersonalTokens"),
 	repository.NewMCPTokenRepository,
 	grpc.NewAuthInterceptor,
 	grpc.NewLogInterceptor,

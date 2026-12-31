@@ -16,13 +16,16 @@ import (
 	usecase "github.com/traPtitech/neoshowcase/pkg/usecase/mcp"
 )
 
-type store struct {
-	domain.MCPTokenRepository
-	token *domain.MCPToken
+type testAuthenticator struct {
+	grant *usecase.Grant
+	err   error
 }
 
-func (r *store) Find(context.Context, []byte) (*domain.MCPToken, string, error) {
-	return r.token, "alice", nil
+func (a *testAuthenticator) Authenticate(_ context.Context, key string) (*usecase.Grant, error) {
+	if key != "external-token" {
+		return nil, usecase.ErrInvalidToken
+	}
+	return a.grant, a.err
 }
 
 type apps struct{ domain.ApplicationRepository }
@@ -44,9 +47,8 @@ func (builds) GetBuilds(_ context.Context, c domain.GetBuildCondition) ([]*domai
 }
 
 func TestStreamableHTTP(t *testing.T) {
-	db := &store{token: &domain.MCPToken{UserID: "owner", ApplicationIDs: []string{"shop"}, ExpiresAt: time.Now().Add(time.Hour), TraQID: "uuid"}}
-	svc := usecase.NewService(db, apps{}, builds{}, func(context.Context, string) (string, error) { return "uuid", nil })
-	handler := NewHandler(svc)
+	authenticator := &testAuthenticator{grant: &usecase.Grant{UserID: "owner", ApplicationIDs: []string{"shop"}, ExpiresAt: time.Now().Add(time.Hour)}}
+	handler := NewHandler(usecase.NewService(apps{}, builds{}), authenticator)
 	request := func(body, key, origin string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "https://ns.test/mcp", strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
@@ -64,7 +66,7 @@ func TestStreamableHTTP(t *testing.T) {
 		return w
 	}
 	const list = `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`
-	const key = "nsmcp_test"
+	const key = "external-token"
 	require.Equal(t, 401, request(list, "", "").Code)
 	require.Equal(t, 403, request(list, key, "https://other.test").Code)
 	rpc := func(body string) string {
@@ -80,20 +82,33 @@ func TestStreamableHTTP(t *testing.T) {
 	require.NotContains(t, rpc(list), "list_builds")
 	require.Contains(t, rpc(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_applications","arguments":{}}}`), "Bookshop")
 	require.Contains(t, rpc(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_application","arguments":{"application_id":"shop"}}}`), "running")
-	db.token.ReadBuilds = true
+	authenticator.grant.ReadBuilds = true
 	require.Contains(t, rpc(list), "list_builds")
 	require.Contains(t, rpc(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_builds","arguments":{"application_id":"shop"}}}`), "succeeded")
 	require.Contains(t, rpc(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_build","arguments":{"application_id":"shop","build_id":"other"}}}`), "resource unavailable")
-	db.token = nil
+	for _, invalid := range []*usecase.Grant{
+		nil,
+		{ApplicationIDs: []string{"shop"}, ExpiresAt: time.Now().Add(time.Hour)},
+		{UserID: "owner", ExpiresAt: time.Now().Add(time.Hour)},
+		{UserID: "owner", ApplicationIDs: []string{"shop"}, ExpiresAt: time.Now().Add(-time.Minute)},
+	} {
+		authenticator.grant = invalid
+		require.Equal(t, 401, request(list, key, "").Code)
+	}
+	authenticator.grant = nil
+	authenticator.err = context.DeadlineExceeded
+	unavailable := request(list, key, "")
+	require.Equal(t, 500, unavailable.Code)
+	require.NotContains(t, unavailable.Body.String(), context.DeadlineExceeded.Error())
+	authenticator.err = usecase.ErrInvalidToken
 	require.Equal(t, 401, request(list, key, "").Code)
 }
 
-func TestGoSDKClient(t *testing.T) {
-	db := &store{token: &domain.MCPToken{UserID: "owner", ApplicationIDs: []string{"shop"}, ExpiresAt: time.Now().Add(time.Hour), TraQID: "uuid"}}
-	svc := usecase.NewService(db, apps{}, builds{}, func(context.Context, string) (string, error) { return "uuid", nil })
-	handler := NewHandler(svc)
+func TestGoSDKClientWithoutPAT(t *testing.T) {
+	authenticator := &testAuthenticator{grant: &usecase.Grant{UserID: "owner", ApplicationIDs: []string{"shop"}, ExpiresAt: time.Now().Add(time.Hour)}}
+	handler := NewHandler(usecase.NewService(apps{}, builds{}), authenticator)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Header.Set("Authorization", "Bearer nsmcp_test")
+		r.Header.Set("Authorization", "Bearer external-token")
 		handler.ServeHTTP(w, r)
 	}))
 	defer server.Close()

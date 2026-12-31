@@ -406,15 +406,15 @@ func newE2EGateway(c Config, files domain.Storage, git domain.GitService, logger
 	if err != nil {
 		return nil, err
 	}
-	tokens := mcp.NewService(
-		repository.NewMCPTokenRepository(db),
-		repository.NewApplicationRepository(db),
-		repository.NewBuildRepository(db),
+	access := mcp.NewService(repository.NewApplicationRepository(db), repository.NewBuildRepository(db))
+	tokens := mcp.NewPATService(
+		repository.NewMCPTokenRepository(db), access,
 		func(_ context.Context, name string) (string, error) { return name, nil },
 	)
+	auth := mcpAuth{Authenticator: tokens, PersonalTokens: tokens}
 	api, err := provideGatewayServer(c,
-		grpc.NewAPIServiceServer(service, tokens, cc.AvatarBaseURL),
-		tokens,
+		grpc.NewAPIServiceServer(service, auth.PersonalTokens, cc.AvatarBaseURL),
+		access, auth,
 		grpc.NewAuthInterceptor(userRepo, cc.AuthHeader),
 		grpc.NewLogInterceptor(),
 		grpc.NewCacheInterceptor(),

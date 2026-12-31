@@ -15,7 +15,8 @@ func (s *APIService) GetSystemInfo(ctx context.Context, _ *emptypb.Empty) (*pb.S
 		return nil, handleUseCaseError(err)
 	}
 	info := pbconvert.ToPBSystemInfo(i)
-	info.McpEnabled = s.mcp != nil
+	// The dashboard uses this flag to show PAT management independently of /mcp.
+	info.McpEnabled = s.personalTokens != nil
 	return info, nil
 }
 

@@ -132,9 +132,10 @@ components:
 
 func TestMCPConfiguration(t *testing.T) {
 	c := loadConfig(t, "{}")
-	service, err := provideMCPService(c.Components.Gateway, nil, nil, nil)
+	auth, err := provideMCPAuth(c.Components.Gateway, nil, nil)
 	require.NoError(t, err)
-	require.Nil(t, service)
+	require.Nil(t, auth.Authenticator)
+	require.Nil(t, auth.PersonalTokens)
 	c = loadConfig(t, `
 components:
   gateway:
@@ -144,12 +145,13 @@ components:
       traQTokenFile: missing-token
 `)
 	require.Equal(t, "https://directory.example.org", c.Components.Gateway.MCP.TraQOrigin)
-	_, err = provideMCPService(c.Components.Gateway, nil, nil, nil)
+	_, err = provideMCPAuth(c.Components.Gateway, nil, nil)
 	require.Error(t, err)
 	file := filepath.Join(t.TempDir(), "token")
 	require.NoError(t, os.WriteFile(file, []byte("test-credential"), 0600))
 	c.Components.Gateway.MCP.TraQTokenFile = file
-	service, err = provideMCPService(c.Components.Gateway, nil, nil, nil)
+	auth, err = provideMCPAuth(c.Components.Gateway, nil, nil)
 	require.NoError(t, err)
-	require.NotNil(t, service)
+	require.NotNil(t, auth.PersonalTokens)
+	require.Same(t, auth.PersonalTokens, auth.Authenticator)
 }

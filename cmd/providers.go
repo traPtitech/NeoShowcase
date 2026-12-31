@@ -250,7 +250,8 @@ func provideMetricsService(c Config) (domain.MetricsService, error) {
 func provideGatewayServer(
 	c Config,
 	appService pbconnect.APIServiceHandler,
-	tokens *umcp.Service,
+	access *umcp.Service,
+	mcpAuth mcpAuth,
 	authInterceptor *grpc.AuthInterceptor,
 	logInterceptor *grpc.LogInterceptor,
 	cacheInterceptor *grpc.CacheInterceptor,
@@ -269,9 +270,7 @@ func provideGatewayServer(
 				cacheInterceptor.Server(),
 			)
 			pbconnect.RegisterAPIServiceHandler(server, appService)
-			if tokens != nil {
-				mux.Handle("/mcp", mcp.NewHandler(tokens))
-			}
+			mcpAuth.mount(mux, access)
 			connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(0))
 		},
 	}
@@ -331,17 +330,32 @@ func provideStaticServerDocumentRootPath(c Config) domain.StaticServerDocumentRo
 	return domain.StaticServerDocumentRootPath(cc.ArtifactsRoot)
 }
 
-func provideMCPService(c GatewayConfig, tokens domain.MCPTokenRepository, apps domain.ApplicationRepository, builds domain.BuildRepository) (*umcp.Service, error) {
+type mcpAuth struct {
+	Authenticator  umcp.Authenticator
+	PersonalTokens *umcp.PATService
+}
+
+func (a mcpAuth) mount(mux *http.ServeMux, access *umcp.Service) {
+	if a.Authenticator != nil {
+		mux.Handle("/mcp", mcp.NewHandler(access, a.Authenticator))
+	}
+}
+
+// TODO: For OAuth 2.1, inject an Authenticator that checks issuer, audience,
+// validity and scopes, maps (issuer, subject) to a local user and resolves the
+// permitted application IDs. Leave PersonalTokens nil when retiring PATs.
+func provideMCPAuth(c GatewayConfig, tokens domain.MCPTokenRepository, access *umcp.Service) (mcpAuth, error) {
 	if !c.MCP.Enabled {
-		return nil, nil
+		return mcpAuth{}, nil
 	}
 	credential, err := os.ReadFile(c.MCP.TraQTokenFile)
 	if err != nil {
-		return nil, oops.Wrapf(err, "reading MCP traQ token file")
+		return mcpAuth{}, oops.Wrapf(err, "reading MCP traQ token file")
 	}
 	directory, err := traq.NewDirectory(c.MCP.TraQOrigin, string(credential))
 	if err != nil {
-		return nil, err
+		return mcpAuth{}, err
 	}
-	return umcp.NewService(tokens, apps, builds, directory.ActiveUserID), nil
+	pat := umcp.NewPATService(tokens, access, directory.ActiveUserID)
+	return mcpAuth{Authenticator: pat, PersonalTokens: pat}, nil
 }
