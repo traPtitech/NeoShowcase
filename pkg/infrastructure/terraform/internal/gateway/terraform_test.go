@@ -4,16 +4,63 @@ package gateway
 
 import (
 	"bytes"
+	"context"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"testing"
+
+	"google.golang.org/protobuf/types/known/emptypb"
+
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
 )
 
+type cliService struct {
+	*testAPIService
+	appCreates int
+	secrets    []string
+	passwords  []string
+}
+
+func (s *cliService) CreateApplication(ctx context.Context, req *pb.CreateApplicationRequest) (*pb.Application, error) {
+	s.appCreates++
+	return s.testAPIService.CreateApplication(ctx, req)
+}
+
+func (s *cliService) SetEnvVar(ctx context.Context, req *pb.SetApplicationEnvVarRequest) (*emptypb.Empty, error) {
+	s.secrets = append(s.secrets, req.Value)
+	return s.testAPIService.SetEnvVar(ctx, req)
+}
+
+func (s *cliService) CreateRepository(ctx context.Context, req *pb.CreateRepositoryRequest) (*pb.Repository, error) {
+	if basic := req.GetAuth().GetBasic(); basic != nil {
+		s.passwords = append(s.passwords, basic.Password)
+		s.repository = &pb.Repository{Id: "repository-id", Name: req.Name, Url: req.Url, AuthMethod: pb.Repository_BASIC, OwnerIds: []string{"provider-user"}}
+		return s.repository, nil
+	}
+	return s.testAPIService.CreateRepository(ctx, req)
+}
+
+func (s *cliService) UpdateRepository(ctx context.Context, req *pb.UpdateRepositoryRequest) (*emptypb.Empty, error) {
+	if req.Auth != nil {
+		s.passwords = append(s.passwords, req.GetAuth().GetBasic().GetPassword())
+	}
+	return s.testAPIService.UpdateRepository(ctx, req)
+}
+
 func TestTerraformLifecycle(t *testing.T) {
-	server := httptest.NewServer(testHandler(&testAPIService{testing: t}))
+	service := &cliService{testAPIService: &testAPIService{testing: t}}
+	handler := testHandler(service)
+	var mu sync.Mutex
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		handler.ServeHTTP(w, r)
+	}))
 	defer server.Close()
 	dir, bin := t.TempDir(), t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-o", filepath.Join(bin, "terraform-provider-neoshowcase"), "github.com/traPtitech/neoshowcase/cmd/terraform-provider-neoshowcase")
@@ -40,7 +87,7 @@ func TestTerraformLifecycle(t *testing.T) {
 			t.Fatalf("terraform %v: %v\n%s", args, err, out)
 		}
 	}
-	for version := 1; version <= 2; version++ {
+	for i, version := range []int{1, 2, 2} {
 		write("main.tf", fmt.Sprintf(`terraform {
  required_providers {
    neoshowcase = {source = "traptitech/neoshowcase"}
@@ -48,18 +95,29 @@ func TestTerraformLifecycle(t *testing.T) {
 }
 data "neoshowcase_current_user" "me" {}
 resource "neoshowcase_repository" "repo" {
- name = "repo-%[1]d"
+ name = "repo-%[2]d"
  url = "https://example.com/repo.git"
- auth = { method = "none" }
+ auth = { method = "basic", username = "git", password_wo = "test-secret-password-%[2]d", password_wo_version = %[1]d }
 }
 resource "neoshowcase_application" "app" {
- name = "app-%[1]d"
+ name = "app-%[2]d"
  repository_id = neoshowcase_repository.repo.id
  ref_name = "main"
  build = {type = "runtime_buildpack"}
- environment_variables = { TOKEN = {value_wo = "test-secret-%[1]d", value_wo_version = %[1]d} }
-}`, version))
+ environment_variables = { TOKEN = {value_wo = "test-secret-%[2]d", value_wo_version = %[1]d} }
+}`, version, i+1))
 		run("apply", "-auto-approve", "-no-color")
+		mu.Lock()
+		if service.appCreates != 1 {
+			t.Errorf("expected an in-place update, got %d application creates", service.appCreates)
+		}
+		if len(service.secrets) != version || service.environmentVariables["TOKEN"] != fmt.Sprintf("test-secret-%d", version) {
+			t.Errorf("step %d unexpected TOKEN value or number of writes (%d)", i, len(service.secrets))
+		}
+		if len(service.passwords) != version || service.passwords[version-1] != fmt.Sprintf("test-secret-password-%d", version) {
+			t.Error("unexpected BASIC password or number of writes")
+		}
+		mu.Unlock()
 		state, err := os.ReadFile(filepath.Join(dir, "terraform.tfstate"))
 		if err != nil {
 			t.Fatal(err)
@@ -70,4 +128,9 @@ resource "neoshowcase_application" "app" {
 		run("plan", "-detailed-exitcode", "-no-color")
 	}
 	run("destroy", "-auto-approve", "-no-color")
+	mu.Lock()
+	defer mu.Unlock()
+	if service.repository != nil || service.application != nil {
+		t.Error("destroy left managed resources in the Gateway")
+	}
 }
