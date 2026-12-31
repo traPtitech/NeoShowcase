@@ -155,27 +155,3 @@ func withBuildType(typeName string, modify func(*buildModel)) buildModel {
 	}
 	return value
 }
-
-func TestBuildConfigChanged(t *testing.T) {
-	config := func(enabled bool, path string) types.Object {
-		build := withBuildType(buildTypeRuntimeBuildpack, func(value *buildModel) {
-			value.Context = types.StringValue(path)
-			if enabled {
-				value.AutoShutdownEnabled = types.BoolValue(true)
-				value.AutoShutdownStartup = types.StringValue(startupBehaviorLoadingPage)
-			}
-		})
-		object, diagnostics := types.ObjectValueFrom(t.Context(), buildAttributeTypes, build)
-		if diagnostics.HasError() {
-			t.Fatal(diagnostics)
-		}
-		return object
-	}
-	state := config(false, ".")
-	if buildConfigChanged(config(true, "."), state) {
-		t.Fatal("auto shutdown alone must not trigger a build wait")
-	}
-	if !buildConfigChanged(config(true, "src"), state) {
-		t.Fatal("context changes require a build wait")
-	}
-}

@@ -2,9 +2,7 @@ package application
 
 import (
 	"context"
-	"fmt"
 	"slices"
-	"sort"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -111,6 +109,12 @@ func (r *applicationResource) Create(ctx context.Context, request resource.Creat
 		return
 	}
 
+	env, envDiagnostics := planEnvironmentChanges(ctx, plan.EnvironmentVariables, config.EnvironmentVariables, types.MapNull(plan.EnvironmentVariables.ElementType(ctx)))
+	response.Diagnostics.Append(envDiagnostics...)
+	if response.Diagnostics.HasError() {
+		return
+	}
+
 	// Always create stopped so owners and environment variables are complete
 	// before a requested initial start.
 	created, err := r.session.Client.CreateApplication(ctx, &pb.CreateApplicationRequest{
@@ -140,14 +144,7 @@ func (r *applicationResource) Create(ctx context.Context, request resource.Creat
 		}
 	}
 
-	planVariables, planDiagnostics := environmentVariablesFromMap(ctx, plan.EnvironmentVariables)
-	configVariables, configDiagnostics := environmentVariablesFromMap(ctx, config.EnvironmentVariables)
-	response.Diagnostics.Append(planDiagnostics...)
-	response.Diagnostics.Append(configDiagnostics...)
-	if response.Diagnostics.HasError() {
-		return
-	}
-	r.reconcileEnvironmentVariables(ctx, created.GetId(), planVariables, configVariables, nil, &response.Diagnostics)
+	env.apply(ctx, r.session.Client, created.GetId(), &response.Diagnostics)
 	if response.Diagnostics.HasError() {
 		return
 	}
@@ -274,33 +271,22 @@ func (r *applicationResource) Update(ctx context.Context, request resource.Updat
 		changed = true
 	}
 
-	planVariables, planDiagnostics := environmentVariablesFromMap(ctx, plan.EnvironmentVariables)
-	configVariables, configDiagnostics := environmentVariablesFromMap(ctx, config.EnvironmentVariables)
-	stateVariables, stateDiagnostics := environmentVariablesFromMap(ctx, state.EnvironmentVariables)
-	response.Diagnostics.Append(planDiagnostics...)
-	response.Diagnostics.Append(configDiagnostics...)
-	response.Diagnostics.Append(stateDiagnostics...)
+	env, envDiagnostics := planEnvironmentChanges(ctx, plan.EnvironmentVariables, config.EnvironmentVariables, state.EnvironmentVariables)
+	response.Diagnostics.Append(envDiagnostics...)
 	if response.Diagnostics.HasError() {
 		return
 	}
-	environmentVariablesChanged := environmentVariablesDiffer(planVariables, stateVariables)
-	buildInputsChanged := !plan.RefName.Equal(state.RefName) || buildConfigChanged(plan.Build, state.Build)
-	shouldWaitForBuild := plan.Running.ValueBool() && (buildInputsChanged || (!state.Running.ValueBool() && state.CurrentBuildID.ValueString() == ""))
-	if plan.Running.ValueBool() && !shouldWaitForBuild && environmentVariablesChanged {
-		var err error
-		shouldWaitForBuild, err = r.environmentBuildInputsChanged(ctx, state.ID.ValueString(), planVariables, configVariables, stateVariables)
-		if err != nil {
-			response.Diagnostics.AddError("Unable to check environment variables before updating NeoShowcase application", err.Error())
-			return
-		}
+	wait, err := r.shouldWaitForBuild(ctx, plan, state, env)
+	if err != nil {
+		response.Diagnostics.AddError("Unable to check environment variables before updating NeoShowcase application", err.Error())
+		return
 	}
 	var excludedBuildIDs map[string]struct{}
-	if shouldWaitForBuild {
+	if wait {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, applicationOperationTimeout)
 		defer cancel()
 
-		var err error
 		excludedBuildIDs, err = snapshotBuildIDs(ctx, r.session.Client, state.ID.ValueString())
 		if err != nil {
 			response.Diagnostics.AddError("Unable to list NeoShowcase application builds before update", err.Error())
@@ -312,17 +298,13 @@ func (r *applicationResource) Update(ctx context.Context, request resource.Updat
 	// application update schedules an asynchronous repository fetch and build;
 	// writing variables first ensures that build observes the complete desired
 	// environment when both change in the same apply.
-	r.reconcileEnvironmentVariables(ctx, state.ID.ValueString(), planVariables, configVariables, stateVariables, &response.Diagnostics)
+	env.apply(ctx, r.session.Client, state.ID.ValueString(), &response.Diagnostics)
 	if response.Diagnostics.HasError() {
 		return
 	}
 	// An otherwise empty update is intentional: NeoShowcase uses it to fetch
 	// the repository and schedule a build with the new environment hash.
-	if environmentVariablesChanged {
-		changed = true
-	}
-
-	if changed {
+	if changed || len(env) > 0 {
 		if _, err := r.session.Client.UpdateApplication(ctx, update); err != nil {
 			response.Diagnostics.AddError("Unable to update NeoShowcase application", err.Error())
 			return
@@ -330,7 +312,6 @@ func (r *applicationResource) Update(ctx context.Context, request resource.Updat
 	}
 
 	if !plan.Running.Equal(state.Running) {
-		var err error
 		if plan.Running.ValueBool() {
 			_, err = r.session.Client.StartApplication(ctx, &pb.ApplicationIdRequest{Id: state.ID.ValueString()})
 		} else {
@@ -341,7 +322,7 @@ func (r *applicationResource) Update(ctx context.Context, request resource.Updat
 			return
 		}
 	}
-	if shouldWaitForBuild {
+	if wait {
 		if _, err := waitForNewBuild(ctx, r.session.Client, state.ID.ValueString(), "", excludedBuildIDs); err != nil {
 			response.Diagnostics.AddError("NeoShowcase application build did not succeed", err.Error())
 			return
@@ -379,74 +360,6 @@ func (r *applicationResource) Delete(ctx context.Context, request resource.Delet
 	}
 }
 
-// CD deduplicates builds by actual values, irrespective of Terraform's write-only
-// version counters. Compare only the writes about to be sent, without storing secrets in state.
-func (r *applicationResource) environmentBuildInputsChanged(ctx context.Context, applicationID string, desired, configured, prior map[string]environmentVariableModel) (bool, error) {
-	if len(desired) != len(prior) {
-		return true, nil
-	}
-	current, err := r.session.Client.GetEnvVars(ctx, &pb.ApplicationIdRequest{Id: applicationID})
-	if err != nil {
-		return false, err
-	}
-	values := make(map[string]string, len(current.GetVariables()))
-	for _, variable := range current.GetVariables() {
-		if !variable.GetSystem() {
-			values[variable.GetKey()] = variable.GetValue()
-		}
-	}
-	for key, variable := range desired {
-		previous, existed := prior[key]
-		if !existed {
-			return true, nil
-		}
-		if !variable.Version.Equal(previous.Version) {
-			if value, ok := values[key]; !ok || value != configured[key].Value.ValueString() {
-				return true, nil
-			}
-		}
-	}
-	return false, nil
-}
-
-func (r *applicationResource) reconcileEnvironmentVariables(ctx context.Context, applicationID string, desired, configured, prior map[string]environmentVariableModel, diagnostics *diag.Diagnostics) {
-	keys := make([]string, 0, len(prior)+len(desired))
-	seen := make(map[string]struct{}, len(prior)+len(desired))
-	for key := range prior {
-		seen[key] = struct{}{}
-		keys = append(keys, key)
-	}
-	for key := range desired {
-		if _, ok := seen[key]; !ok {
-			keys = append(keys, key)
-		}
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		desiredVariable, wanted := desired[key]
-		priorVariable, existed := prior[key]
-		if !wanted {
-			if _, err := r.session.Client.DeleteEnvVar(ctx, &pb.DeleteApplicationEnvVarRequest{ApplicationId: applicationID, Key: key}); err != nil {
-				diagnostics.AddError("Unable to delete NeoShowcase application environment variable", err.Error())
-				return
-			}
-			continue
-		}
-		if existed && desiredVariable.Version.Equal(priorVariable.Version) {
-			continue
-		}
-		configuredVariable, ok := configured[key]
-		if !ok || configuredVariable.Value.IsNull() || configuredVariable.Value.IsUnknown() {
-			diagnostics.AddAttributeError(path.Root("environment_variables").AtMapKey(key).AtName("value_wo"), "Missing environment variable value", fmt.Sprintf("Set value_wo to create or update environment variable %q.", key))
-			return
-		}
-		if _, err := r.session.Client.SetEnvVar(ctx, &pb.SetApplicationEnvVarRequest{ApplicationId: applicationID, Key: key, Value: configuredVariable.Value.ValueString()}); err != nil {
-			diagnostics.AddError("Unable to set NeoShowcase application environment variable", err.Error())
-			return
-		}
-	}
-}
-
 func (r *applicationResource) readAfterWrite(ctx context.Context, applicationID string, priorEnvironmentVariables types.Map, state *tfsdk.State, diagnostics *diag.Diagnostics) {
 	application, err := r.session.Client.GetApplication(ctx, &pb.ApplicationIdRequest{Id: applicationID})
 	if err != nil {
@@ -473,15 +386,13 @@ func (r *applicationResource) configured() bool {
 	return r.session != nil && r.session.Client != nil && r.session.CurrentUser != nil
 }
 
-func environmentVariablesDiffer(desired, prior map[string]environmentVariableModel) bool {
-	if len(desired) != len(prior) {
-		return true
+func (r *applicationResource) shouldWaitForBuild(ctx context.Context, plan, state resourceModel, env environmentChanges) (bool, error) {
+	if !plan.Running.ValueBool() {
+		return false, nil
 	}
-	for key, desiredVariable := range desired {
-		priorVariable, ok := prior[key]
-		if !ok || !desiredVariable.Version.Equal(priorVariable.Version) {
-			return true
-		}
+	firstStart := !state.Running.ValueBool() && state.CurrentBuildID.ValueString() == ""
+	if firstStart || !plan.RefName.Equal(state.RefName) || buildConfigChanged(plan.Build, state.Build) {
+		return true, nil
 	}
-	return false
+	return env.affectsBuild(ctx, r.session.Client, state.ID.ValueString())
 }

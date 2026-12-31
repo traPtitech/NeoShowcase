@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/terraform-plugin-framework/types"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
@@ -79,21 +78,5 @@ func TestWaitForNewBuildHonorsContext(t *testing.T) {
 	_, err := waitForNewBuildAtInterval(ctx, client, "application", "", nil, time.Hour)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("waitForNewBuildAtInterval() error = %v, want context.Canceled", err)
-	}
-}
-
-func TestEnvironmentVariablesDiffer(t *testing.T) {
-	t.Parallel()
-
-	versionOne := environmentVariableModel{Version: types.Int64Value(1)}
-	versionTwo := environmentVariableModel{Version: types.Int64Value(2)}
-	if environmentVariablesDiffer(map[string]environmentVariableModel{"TOKEN": versionOne}, map[string]environmentVariableModel{"TOKEN": versionOne}) {
-		t.Fatal("environmentVariablesDiffer() = true for equal versions")
-	}
-	if !environmentVariablesDiffer(map[string]environmentVariableModel{"TOKEN": versionTwo}, map[string]environmentVariableModel{"TOKEN": versionOne}) {
-		t.Fatal("environmentVariablesDiffer() = false for changed version")
-	}
-	if !environmentVariablesDiffer(map[string]environmentVariableModel{}, map[string]environmentVariableModel{"TOKEN": versionOne}) {
-		t.Fatal("environmentVariablesDiffer() = false for removed variable")
 	}
 }
