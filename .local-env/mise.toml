@@ -119,7 +119,7 @@ image_versions=$(mktemp)
 trap 'rm -f -- "$image_versions"' EXIT
 # Read the node's image IDs so apply uses the imported images, even if Docker has since rebuilt them.
 docker exec "k3d-$CLUSTER_NAME-server-0" crictl images -o json |
-  jq -e '[.images[] | .id as $id | .repoTags[]? | select(test("^(docker\\.io/library/)?ns-[a-z0-9-]+:local$")) | {key: (sub("^(docker\\.io/library/)?"; "ghcr.io/traptitech/") | sub(":local$"; ":main")), value: $id}] | from_entries' > "$image_versions"
+  jq -e '[.images[] | .id as $id | .repoTags[]? | select(test("^(docker[.]io/library/)?ns-[a-z0-9-]+:local$")) | {key: (sub("^(docker[.]io/library/)?"; "ghcr.io/traptitech/") | sub(":local$"; ":main")), value: $id}] | from_entries' > "$image_versions"
 bash apply-kubernetes.sh kubectl "$KUBE_CONTEXT" k3d "$image_versions" local Never
 
 kubectl --context "$KUBE_CONTEXT" rollout restart deployment/coredns -n kube-system
