@@ -107,6 +107,16 @@ Incoming MCP tokens are never forwarded to traQ.
 
 ## Local testing
 
+### Check client compatibility
+
+Run `mise run test:mcp:compat` to check all four permission combinations with
+the [MCP Inspector CLI](https://github.com/modelcontextprotocol/inspector).
+Mise installs the pinned Inspector version for this task on first use.
+The test starts its own loopback servers with sample data and a dummy token,
+checks the exact tool names returned by `tools/list --strict`, and calls every
+allowed tool. Start and stop calls only affect test doubles. No dashboard,
+database or real credentials are required.
+
 ### Try the tools with Codex
 
 Run `mise run test:mcp` from the repository root. Copy the printed command

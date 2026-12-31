@@ -101,20 +101,31 @@ func (h testServer) rpc(t *testing.T, body string) string {
 	return string(response.Result)
 }
 
+type toolCatalog struct {
+	name            string
+	builds, control bool
+	want            []string
+}
+
+var toolCatalogs = []toolCatalog{
+	{"read", false, false, []string{"get_application", "list_applications"}},
+	{"builds", true, false, []string{"get_application", "list_applications", "get_build", "list_builds"}},
+	{"control", false, true, []string{"get_application", "list_applications", "start_application", "stop_application"}},
+	{"all", true, true, []string{"get_application", "list_applications", "get_build", "list_builds", "start_application", "stop_application"}},
+}
+
+func (tc toolCatalog) handler() http.Handler {
+	g := &usecase.Grant{
+		UserID: "owner", ApplicationIDs: []string{"shop"}, ExpiresAt: time.Now().Add(time.Hour),
+		ReadBuilds: tc.builds, ControlApplications: tc.control,
+	}
+	return NewHandler(usecase.NewService(apps{}, builds{}, &control{}), &testAuthenticator{grant: g})
+}
+
 func TestToolCatalog(t *testing.T) {
-	for _, tc := range []struct {
-		name            string
-		builds, control bool
-		want            []string
-	}{
-		{"read", false, false, []string{"get_application", "list_applications"}},
-		{"builds", true, false, []string{"get_application", "list_applications", "get_build", "list_builds"}},
-		{"control", false, true, []string{"get_application", "list_applications", "start_application", "stop_application"}},
-		{"all", true, true, []string{"get_application", "list_applications", "get_build", "list_builds", "start_application", "stop_application"}},
-	} {
+	for _, tc := range toolCatalogs {
 		t.Run(tc.name, func(t *testing.T) {
-			g := &usecase.Grant{UserID: "owner", ApplicationIDs: []string{"shop"}, ReadBuilds: tc.builds, ControlApplications: tc.control, ExpiresAt: time.Now().Add(time.Hour)}
-			server := testServer{NewHandler(usecase.NewService(apps{}, builds{}, &control{}), &testAuthenticator{grant: g})}
+			server := testServer{tc.handler()}
 			var catalog struct {
 				Tools []struct {
 					Name, Title, Description string
