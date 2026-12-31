@@ -5,13 +5,13 @@ package gateway
 import (
 	"bytes"
 	"context"
-	_ "embed"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 
@@ -19,9 +19,6 @@ import (
 
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
 )
-
-//go:embed testdata/lifecycle.tf
-var lifecycleConfig string
 
 type cliService struct {
 	*testAPIService
@@ -59,75 +56,151 @@ func (s *cliService) UpdateRepository(ctx context.Context, req *pb.UpdateReposit
 }
 
 func TestTerraformLifecycle(t *testing.T) {
-	service := &cliService{testAPIService: &testAPIService{testing: t}}
-	service.builds = []*pb.Build{{Id: "build-id", ApplicationId: "other-app", Status: pb.BuildStatus_BUILDING}}
-	handler := testHandler(service)
-	var mu sync.Mutex
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		handler.ServeHTTP(w, r)
-	}))
-	defer server.Close()
-	dir, bin := t.TempDir(), t.TempDir()
+	bin := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-o", filepath.Join(bin, "terraform-provider-neoshowcase"), "github.com/traPtitech/neoshowcase/cmd/terraform-provider-neoshowcase")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
-	write := func(name, content string) {
-		t.Helper()
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+	config := filepath.Join(bin, "terraform.rc")
+	if err := os.WriteFile(config, []byte(fmt.Sprintf(`provider_installation {
+  dev_overrides { "traptitech/neoshowcase" = %q }
+}`, bin)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TF_CLI_CONFIG_FILE", config)
+	t.Setenv("NEOSHOWCASE_SESSION_COOKIE", testSessionCookie)
+
+	t.Run("repository and dependent application", testRepositoryAndApplication)
+	t.Run("SSH key replacement", testUserKeyReplacement)
+	t.Run("read-only lookups", testLookups)
+}
+
+type terraformCLI struct {
+	service *cliService
+	dir     string
+	mu      sync.Mutex
+}
+
+func newTerraformCLI(t *testing.T, fixture string) *terraformCLI {
+	t.Helper()
+	cli := &terraformCLI{service: &cliService{testAPIService: &testAPIService{testing: t}}, dir: t.TempDir()}
+	handler := testHandler(cli.service)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cli.mu.Lock()
+		defer cli.mu.Unlock()
+		handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("NEOSHOWCASE_ENDPOINT", server.URL)
+	for _, name := range []string{"provider.tf", fixture} {
+		content, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(cli.dir, name), content, 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	write("terraform.rc", fmt.Sprintf(`provider_installation {
-  dev_overrides { "traptitech/neoshowcase" = %q }
-}`, bin))
-	t.Setenv("TF_CLI_CONFIG_FILE", filepath.Join(dir, "terraform.rc"))
-	t.Setenv("NEOSHOWCASE_ENDPOINT", server.URL)
-	t.Setenv("NEOSHOWCASE_SESSION_COOKIE", testSessionCookie)
-	run := func(args ...string) {
-		t.Helper()
-		cmd := exec.CommandContext(t.Context(), "terraform", args...)
-		cmd.Dir = dir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("terraform %v: %v\n%s", args, err, out)
-		}
+	return cli
+}
+
+func (cli *terraformCLI) run(t *testing.T, args ...string) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "terraform", args...)
+	cmd.Dir = cli.dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("terraform %v: %v\n%s", args, err, out)
 	}
-	write("main.tf", lifecycleConfig)
-	for i, version := range []int{1, 2, 2} {
-		t.Setenv("TF_VAR_secret_version", fmt.Sprint(version))
-		t.Setenv("TF_VAR_step", fmt.Sprint(i+1))
-		run("apply", "-auto-approve", "-no-color")
-		mu.Lock()
-		if service.keyCreates != version || service.key.GetName() != fmt.Sprintf("laptop-%d", version) {
-			t.Error("unexpected SSH key replacement")
+}
+
+func (cli *terraformCLI) apply(t *testing.T) {
+	t.Helper()
+	cli.run(t, "apply", "-auto-approve", "-no-color")
+	cli.run(t, "plan", "-detailed-exitcode", "-no-color")
+}
+
+func testRepositoryAndApplication(t *testing.T) {
+	cli := newTerraformCLI(t, "lifecycle.tf")
+	service := cli.service
+	for _, step := range []struct {
+		action, name, secret          string
+		passwordVersion, tokenVersion string
+	}{
+		{"create", "original", "a", "1", "1"},
+		{"rotate password", "original", "b", "5", "1"},
+		{"rotate token", "original", "c", "5", "8"},
+		{"rename without rotation", "renamed", "d", "5", "8"},
+	} {
+		t.Setenv("TF_VAR_name", step.name)
+		t.Setenv("TF_VAR_secret", step.secret)
+		t.Setenv("TF_VAR_password_version", step.passwordVersion)
+		t.Setenv("TF_VAR_token_version", step.tokenVersion)
+		cli.apply(t)
+		cli.mu.Lock()
+		if service.appCreates != 1 || service.application.GetName() != "app-"+step.name || service.repository.GetName() != "repo-"+step.name {
+			t.Errorf("%s: expected an in-place update of the repository and application", step.action)
 		}
-		if service.appCreates != 1 {
-			t.Errorf("expected an in-place update, got %d application creates", service.appCreates)
-		}
-		if len(service.secrets) != version || service.environmentVariables["TOKEN"] != fmt.Sprintf("test-secret-%d", version) {
-			t.Errorf("step %d unexpected TOKEN value or number of writes (%d)", i, len(service.secrets))
-		}
-		if len(service.passwords) != version || service.passwords[version-1] != fmt.Sprintf("test-secret-password-%d", version) {
-			t.Error("unexpected BASIC password or number of writes")
-		}
-		mu.Unlock()
-		state, err := os.ReadFile(filepath.Join(dir, "terraform.tfstate"))
+		cli.mu.Unlock()
+		state, err := os.ReadFile(filepath.Join(cli.dir, "terraform.tfstate"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if bytes.Contains(state, []byte("test-secret-")) {
 			t.Fatal("write-only secret persisted in state")
 		}
-		run("plan", "-detailed-exitcode", "-no-color")
 	}
-	run("destroy", "-auto-approve", "-no-color")
-	mu.Lock()
-	defer mu.Unlock()
-	if service.repository != nil || service.application != nil || service.key != nil {
+	// Each step supplies different values. Only a version change should send them again.
+	cli.mu.Lock()
+	if !slices.Equal(service.secrets, []string{"test-secret-token-a", "test-secret-token-c"}) || service.environmentVariables["TOKEN"] != "test-secret-token-c" {
+		t.Error("expected TOKEN writes only on creation and token rotation")
+	}
+	if !slices.Equal(service.passwords, []string{"test-secret-password-a", "test-secret-password-b"}) {
+		t.Error("expected BASIC password writes only on creation and password rotation")
+	}
+	cli.mu.Unlock()
+	cli.run(t, "destroy", "-auto-approve", "-no-color")
+	cli.mu.Lock()
+	defer cli.mu.Unlock()
+	if service.repository != nil || service.application != nil {
 		t.Error("destroy left managed resources in the Gateway")
 	}
+}
+
+func testUserKeyReplacement(t *testing.T) {
+	const first = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIALWIALnhPWigJA3njldxcM91PEkQQN231Ow7czCg8zD"
+	const second = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf"
+	cli := newTerraformCLI(t, "user_key.tf")
+	for _, step := range []struct{ name, key, wantID string }{
+		{"laptop", first, "key-1"},
+		{"desktop", first, "key-2"},
+		{"desktop", second, "key-3"},
+	} {
+		t.Setenv("TF_VAR_key_name", step.name)
+		t.Setenv("TF_VAR_public_key", step.key)
+		cli.apply(t)
+		cli.mu.Lock()
+		got := cli.service.key
+		cli.mu.Unlock()
+		if got.GetId() != step.wantID || got.GetName() != step.name || got.GetPublicKey() != step.key {
+			t.Errorf("expected %s with the configured name and public key, got %v", step.wantID, got)
+		}
+	}
+	cli.run(t, "destroy", "-auto-approve", "-no-color")
+	cli.mu.Lock()
+	defer cli.mu.Unlock()
+	if cli.service.key != nil {
+		t.Error("destroy left SSH key registered")
+	}
+}
+
+func testLookups(t *testing.T) {
+	cli := newTerraformCLI(t, "lookups.tf")
+	cli.mu.Lock()
+	cli.service.repository = &pb.Repository{Id: "repository-id", AuthMethod: pb.Repository_BASIC, OwnerIds: []string{"provider-user"}}
+	cli.service.application = &pb.Application{Id: "application-id", RepositoryId: "repository-id", OwnerIds: []string{"provider-user"}}
+	cli.service.builds = []*pb.Build{{Id: "build-id", ApplicationId: "other-app", Status: pb.BuildStatus_BUILDING}}
+	cli.mu.Unlock()
+	cli.run(t, "plan", "-detailed-exitcode", "-no-color")
 }
 
 func (s *cliService) CreateUserKey(_ context.Context, req *pb.CreateUserKeyRequest) (*pb.UserKey, error) {
