@@ -23,9 +23,13 @@ variable "TAGS" {
   default = "main"
 }
 
+variable "IMAGE_PREFIX" {
+  default = "ghcr.io/traptitech/"
+}
+
 function "tags" {
   params = [image]
-  result = [for tag in split(",", TAGS) : "ghcr.io/traptitech/${image}:${tag}"]
+  result = [for tag in split(",", TAGS) : "${IMAGE_PREFIX}${image}:${tag}"]
 }
 
 # https://github.com/docker/metadata-action?tab=readme-ov-file#bake-definition

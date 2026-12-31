@@ -10,6 +10,8 @@ x-dev-volume: &dev-volume
 
 services:
   ns-gateway:
+    image: ns-gateway:local
+    pull_policy: never
     build:
       context: .
       target: ns-gateway
@@ -69,6 +71,8 @@ services:
       - default
 
   ns-controller:
+    image: ns-controller:local
+    pull_policy: never
     build:
       context: .
       target: ns-controller
@@ -150,6 +154,8 @@ services:
       - default
 
   ns-builder:
+    image: ns-builder:local
+    pull_policy: never
     build:
       context: .
       target: ns-builder
@@ -303,6 +309,8 @@ services:
       - default
 
   ns-migrate:
+    image: ns-migrate:local
+    pull_policy: never
     build:
       context: .
       target: ns-migrate

@@ -1,5 +1,7 @@
 services:
   builder:
+    image: ns-builder:local
+    pull_policy: never
     build:
       context: ../..
       target: ns-builder
