@@ -101,3 +101,22 @@ docker compose -f compose.yaml -f .local-env/compose/compose-mcp.yaml up
 
 The [browser journey](../dashboard/e2e/journeys/manage-mcp-tokens.spec.ts)
 uses the real Gateway and MariaDB with a fake directory. It needs no traQ credential.
+
+## Replacing personal access tokens
+
+The Gateway currently ships only the PAT implementation. To migrate to an
+external authorization server, replace the authenticator in
+[`provideMCPAuth`](../cmd/providers.go). Validate the issuer, MCP audience,
+token validity and `applications:read` scope before returning a
+[`Grant`](../pkg/usecase/mcp/service.go). Map the issuer and subject to a
+NeoShowcase user, resolve explicit application IDs and enable build reads
+only for `builds:read`. The tools still check current ownership on each call.
+
+Leave `PersonalTokens` nil to disable issuance, listing and revocation.
+The dashboard uses `SystemInfo.mcp_enabled` to show the token settings.
+The `/mcp` route depends only on the authenticator.
+
+When retiring PATs, remove the token repository from Gateway wiring and
+the traQ directory credential requirement from Helm and Compose. Add a
+public route for protected resource metadata and advertise it in the
+Bearer challenge. Keep the dashboard and Connect API behind the login proxy.
