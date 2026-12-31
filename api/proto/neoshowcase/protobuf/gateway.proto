@@ -59,6 +59,7 @@ message MCPToken {
   repeated string application_ids = 3;
   bool read_builds = 4;
   google.protobuf.Timestamp expires_at = 5;
+  bool control_applications = 6;
 }
 
 message CreateMCPTokenRequest {
@@ -66,6 +67,7 @@ message CreateMCPTokenRequest {
   repeated string application_ids = 2;
   bool read_builds = 3;
   int32 lifetime_days = 4;
+  bool control_applications = 5;
 }
 
 message CreateMCPTokenResponse {

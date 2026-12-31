@@ -824,14 +824,15 @@ func (x *SystemInfo) GetMcpEnabled() bool {
 }
 
 type MCPToken struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	ApplicationIds []string               `protobuf:"bytes,3,rep,name=application_ids,json=applicationIds,proto3" json:"application_ids,omitempty"`
-	ReadBuilds     bool                   `protobuf:"varint,4,opt,name=read_builds,json=readBuilds,proto3" json:"read_builds,omitempty"`
-	ExpiresAt      *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name                string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	ApplicationIds      []string               `protobuf:"bytes,3,rep,name=application_ids,json=applicationIds,proto3" json:"application_ids,omitempty"`
+	ReadBuilds          bool                   `protobuf:"varint,4,opt,name=read_builds,json=readBuilds,proto3" json:"read_builds,omitempty"`
+	ExpiresAt           *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	ControlApplications bool                   `protobuf:"varint,6,opt,name=control_applications,json=controlApplications,proto3" json:"control_applications,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *MCPToken) Reset() {
@@ -899,14 +900,22 @@ func (x *MCPToken) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *MCPToken) GetControlApplications() bool {
+	if x != nil {
+		return x.ControlApplications
+	}
+	return false
+}
+
 type CreateMCPTokenRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	ApplicationIds []string               `protobuf:"bytes,2,rep,name=application_ids,json=applicationIds,proto3" json:"application_ids,omitempty"`
-	ReadBuilds     bool                   `protobuf:"varint,3,opt,name=read_builds,json=readBuilds,proto3" json:"read_builds,omitempty"`
-	LifetimeDays   int32                  `protobuf:"varint,4,opt,name=lifetime_days,json=lifetimeDays,proto3" json:"lifetime_days,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Name                string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	ApplicationIds      []string               `protobuf:"bytes,2,rep,name=application_ids,json=applicationIds,proto3" json:"application_ids,omitempty"`
+	ReadBuilds          bool                   `protobuf:"varint,3,opt,name=read_builds,json=readBuilds,proto3" json:"read_builds,omitempty"`
+	LifetimeDays        int32                  `protobuf:"varint,4,opt,name=lifetime_days,json=lifetimeDays,proto3" json:"lifetime_days,omitempty"`
+	ControlApplications bool                   `protobuf:"varint,5,opt,name=control_applications,json=controlApplications,proto3" json:"control_applications,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *CreateMCPTokenRequest) Reset() {
@@ -965,6 +974,13 @@ func (x *CreateMCPTokenRequest) GetLifetimeDays() int32 {
 		return x.LifetimeDays
 	}
 	return 0
+}
+
+func (x *CreateMCPTokenRequest) GetControlApplications() bool {
+	if x != nil {
+		return x.ControlApplications
+	}
+	return false
 }
 
 type CreateMCPTokenResponse struct {
@@ -5196,7 +5212,7 @@ const file_neoshowcase_protobuf_gateway_proto_rawDesc = "" +
 	"\aversion\x18\x06 \x01(\tR\aversion\x12\x1a\n" +
 	"\brevision\x18\a \x01(\tR\brevision\x12\x1f\n" +
 	"\vmcp_enabled\x18\b \x01(\bR\n" +
-	"mcpEnabled\"\xb3\x01\n" +
+	"mcpEnabled\"\xe6\x01\n" +
 	"\bMCPToken\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
@@ -5204,13 +5220,15 @@ const file_neoshowcase_protobuf_gateway_proto_rawDesc = "" +
 	"\vread_builds\x18\x04 \x01(\bR\n" +
 	"readBuilds\x129\n" +
 	"\n" +
-	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x9a\x01\n" +
+	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x121\n" +
+	"\x14control_applications\x18\x06 \x01(\bR\x13controlApplications\"\xcd\x01\n" +
 	"\x15CreateMCPTokenRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12'\n" +
 	"\x0fapplication_ids\x18\x02 \x03(\tR\x0eapplicationIds\x12\x1f\n" +
 	"\vread_builds\x18\x03 \x01(\bR\n" +
 	"readBuilds\x12#\n" +
-	"\rlifetime_days\x18\x04 \x01(\x05R\flifetimeDays\".\n" +
+	"\rlifetime_days\x18\x04 \x01(\x05R\flifetimeDays\x121\n" +
+	"\x14control_applications\x18\x05 \x01(\bR\x13controlApplications\".\n" +
 	"\x16CreateMCPTokenResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"N\n" +
 	"\x14GetMCPTokensResponse\x126\n" +

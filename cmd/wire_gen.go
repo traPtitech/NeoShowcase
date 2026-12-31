@@ -439,7 +439,7 @@ func NewGateway(c Config) (component, error) {
 		return nil, err
 	}
 	mcpTokenRepository := repository.NewMCPTokenRepository(db)
-	mcpService := mcp.NewService(applicationRepository, buildRepository)
+	mcpService := mcp.NewService(applicationRepository, buildRepository, service)
 	mainMcpAuth, err := provideMCPAuth(gatewayConfig, mcpTokenRepository, mcpService)
 	if err != nil {
 		return nil, err
@@ -523,7 +523,7 @@ func NewSSGen(c Config) (component, error) {
 
 // wire.go:
 
-var providers = wire.NewSet(apiserver.NewService, cdservice.NewAppDeployHelper, cdservice.NewContainerStateMutator, cdservice.NewService, versioned.NewForConfig, cleaner.NewService, commitfetcher.NewService, dbmanager.NewMariaDBManager, dbmanager.NewMongoDBManager, dockerimpl.NewClientFromEnv, dockerimpl.NewDockerBackend, giteaintegration.NewIntegration, grpc.NewAPIServiceServer, mcp.NewService, provideMCPAuth, wire.FieldsOf(new(mcpAuth), "PersonalTokens"), repository.NewMCPTokenRepository, grpc.NewAuthInterceptor, grpc.NewLogInterceptor, grpc.NewCacheInterceptor, grpc.NewControllerService, grpc.NewControllerServiceClient, grpc.NewControllerBuilderService, grpc.NewGiteaIntegrationService, provideTokenAuthInterceptor,
+var providers = wire.NewSet(apiserver.NewService, cdservice.NewAppDeployHelper, cdservice.NewContainerStateMutator, cdservice.NewService, versioned.NewForConfig, cleaner.NewService, commitfetcher.NewService, dbmanager.NewMariaDBManager, dbmanager.NewMongoDBManager, dockerimpl.NewClientFromEnv, dockerimpl.NewDockerBackend, giteaintegration.NewIntegration, grpc.NewAPIServiceServer, mcp.NewService, wire.Bind(new(mcp.ApplicationControl), new(*apiserver.Service)), provideMCPAuth, wire.FieldsOf(new(mcpAuth), "PersonalTokens"), repository.NewMCPTokenRepository, grpc.NewAuthInterceptor, grpc.NewLogInterceptor, grpc.NewCacheInterceptor, grpc.NewControllerService, grpc.NewControllerServiceClient, grpc.NewControllerBuilderService, grpc.NewGiteaIntegrationService, provideTokenAuthInterceptor,
 	provideControllerBuilderServiceClient, grpc.NewControllerSSGenService, grpc.NewControllerSSGenServiceClient, healthcheck.NewServer, k8simpl.NewK8SBackend, kubernetes.NewForConfig, logstream.NewService, repofetcher.NewService, repository.New, repository.NewApplicationRepository, repository.NewArtifactRepository, repository.NewRuntimeImageRepository, repository.NewBuildRepository, repository.NewEnvironmentRepository, repository.NewGitRepositoryRepository, repository.NewRepositoryCommitRepository, repository.NewUserRepository, repository.NewWebsiteRepository, rest.InClusterConfig, v1alpha1.NewForConfig, ssgen.NewGeneratorService, sshserver.NewSSHServer, systeminfo.NewService, builder.NewService, webhook.NewReceiver, provideRepositoryPrivateKey, domain.IntoPublicKey, git.NewService, registry.NewClient, observability.NewMetricsServer, observability.NewControllerMetrics, provideStorage,
 	provideAuthDevServer,
 	provideBuildpackConfig,

@@ -62,6 +62,7 @@ var providers = wire.NewSet(
 	ugiteaintegration.NewIntegration,
 	grpc.NewAPIServiceServer,
 	mcp.NewService,
+	wire.Bind(new(mcp.ApplicationControl), new(*apiserver.Service)),
 	provideMCPAuth,
 	wire.FieldsOf(new(mcpAuth), "PersonalTokens"),
 	repository.NewMCPTokenRepository,

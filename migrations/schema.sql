@@ -249,6 +249,7 @@ CREATE TABLE `mcp_tokens`
     `digest`          BINARY(32)   NOT NULL COMMENT 'トークンのSHA-256ダイジェスト',
     `application_ids` TEXT         NOT NULL COMMENT '許可したアプリケーションIDのJSON配列',
     `read_builds`     TINYINT(1)   NOT NULL COMMENT 'ビルド情報の閲覧許可',
+    `control_applications` TINYINT(1)   NOT NULL DEFAULT 0 COMMENT 'アプリケーションの起動・再起動・停止許可',
     `expires_at`      DATETIME(6)  NOT NULL COMMENT '有効期限',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_mcp_tokens_digest` (`digest`),

@@ -54,9 +54,22 @@ func (builds) GetBuilds(_ context.Context, c domain.GetBuildCondition) ([]*domai
 	}}, nil
 }
 
+type control struct{ calls []string }
+
+func (c *control) StartApplication(_ context.Context, id string) error {
+	c.calls = append(c.calls, "start "+id)
+	return nil
+}
+
+func (c *control) StopApplication(_ context.Context, id string) error {
+	c.calls = append(c.calls, "stop "+id)
+	return nil
+}
+
 func TestStreamableHTTP(t *testing.T) {
 	authenticator := &testAuthenticator{grant: &usecase.Grant{UserID: "owner", ApplicationIDs: []string{"shop"}, ExpiresAt: time.Now().Add(time.Hour)}}
-	handler := NewHandler(usecase.NewService(apps{}, builds{}), authenticator)
+	operations := &control{}
+	handler := NewHandler(usecase.NewService(apps{}, builds{}, operations), authenticator)
 	request := func(body, key, origin string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "https://ns.test/mcp", strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
@@ -94,6 +107,26 @@ func TestStreamableHTTP(t *testing.T) {
 	require.Contains(t, rpc(list), "list_builds")
 	require.Contains(t, rpc(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_builds","arguments":{"application_id":"shop"}}}`), "succeeded")
 	require.Contains(t, rpc(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_build","arguments":{"application_id":"shop","build_id":"other"}}}`), "resource unavailable")
+	const start = `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"start_application","arguments":{"application_id":"shop"}}}`
+	require.NotContains(t, rpc(list), "start_application")
+	require.Contains(t, request(start, key, "").Body.String(), `"error"`)
+	require.Empty(t, operations.calls)
+	authenticator.grant.ControlApplications = true
+	var catalog mcp.ListToolsResult
+	require.NoError(t, json.Unmarshal([]byte(rpc(list)), &catalog))
+	require.Len(t, catalog.Tools, 6)
+	for _, tool := range catalog.Tools {
+		require.NotEmpty(t, tool.Description)
+		require.NotNil(t, tool.Annotations)
+		require.Equal(t, tool.Name != "start_application" && tool.Name != "stop_application", tool.Annotations.ReadOnlyHint, tool.Name)
+	}
+	authenticator.grant.ReadBuilds = false
+	require.NotContains(t, rpc(list), "list_builds")
+	require.Contains(t, rpc(strings.Replace(start, "shop", "other", 1)), "resource unavailable")
+	require.Empty(t, operations.calls)
+	require.Contains(t, rpc(start), `"accepted":true`)
+	require.Contains(t, rpc(strings.Replace(start, "start_application", "stop_application", 1)), `"accepted":true`)
+	require.Equal(t, []string{"start shop", "stop shop"}, operations.calls)
 	for _, invalid := range []*usecase.Grant{
 		nil,
 		{ApplicationIDs: []string{"shop"}, ExpiresAt: time.Now().Add(time.Hour)},
@@ -114,7 +147,7 @@ func TestStreamableHTTP(t *testing.T) {
 
 func TestGoSDKClientWithoutPAT(t *testing.T) {
 	authenticator := &testAuthenticator{grant: &usecase.Grant{UserID: "owner", ApplicationIDs: []string{"shop"}, ExpiresAt: time.Now().Add(time.Hour)}}
-	handler := NewHandler(usecase.NewService(apps{}, builds{}), authenticator)
+	handler := NewHandler(usecase.NewService(apps{}, builds{}, nil), authenticator)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Set("Authorization", "Bearer "+testBearerToken)
 		handler.ServeHTTP(w, r)

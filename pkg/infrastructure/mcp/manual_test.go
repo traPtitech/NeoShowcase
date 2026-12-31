@@ -23,7 +23,7 @@ func TestManualMCP(t *testing.T) {
 		UserID: "owner", ApplicationIDs: []string{"shop"}, ReadBuilds: true, ExpiresAt: expires,
 	}}
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", NewHandler(usecase.NewService(apps{}, builds{}), authenticator))
+	mux.Handle("/mcp", NewHandler(usecase.NewService(apps{}, builds{}, nil), authenticator))
 	server := httptest.NewServer(mux)
 	defer server.Close()
 

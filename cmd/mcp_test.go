@@ -29,7 +29,7 @@ func (externalAuthenticator) Authenticate(_ context.Context, key string) (*mcp.G
 func TestMCPWithoutPersonalTokens(t *testing.T) {
 	auth := mcpAuth{Authenticator: externalAuthenticator{}}
 	mux := http.NewServeMux()
-	auth.mount(mux, mcp.NewService(nil, nil))
+	auth.mount(mux, mcp.NewService(nil, nil, nil))
 	r := httptest.NewRequest(http.MethodPost, "https://ns.test/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Accept", "application/json, text/event-stream")

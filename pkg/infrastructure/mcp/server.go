@@ -1,4 +1,4 @@
-// Package mcp exposes the read-only NeoShowcase tools over Streamable HTTP.
+// Package mcp exposes scoped NeoShowcase tools over Streamable HTTP.
 package mcp
 
 import (
@@ -64,8 +64,8 @@ func grant(ctx context.Context) *usecase.Grant {
 	return auth.TokenInfoFromContext(ctx).Extra["grant"].(*usecase.Grant)
 }
 
-func addTool[I, O any](server *mcp.Server, name, description string, call func(context.Context, *usecase.Grant, I) (O, error)) {
-	tool := &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}
+func addTool[I, O any](server *mcp.Server, name, description string, readOnly bool, call func(context.Context, *usecase.Grant, I) (O, error)) {
+	tool := &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly}}
 	mcp.AddTool(server, tool, func(ctx context.Context, _ *mcp.CallToolRequest, in I) (*mcp.CallToolResult, O, error) {
 		g := grant(ctx)
 		out, err := call(ctx, g, in)
@@ -77,9 +77,18 @@ func addTool[I, O any](server *mcp.Server, name, description string, call func(c
 	})
 }
 
-func newServer(s *usecase.Service, readBuilds bool) *mcp.Server {
+type permissions struct {
+	readBuilds          bool
+	controlApplications bool
+}
+
+type controlResult struct {
+	Accepted bool `json:"accepted"`
+}
+
+func newServer(s *usecase.Service, p permissions) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "neoshowcase", Version: "1"}, nil)
-	addTool(server, "list_applications", "List the applications accessible with this token.", func(ctx context.Context, g *usecase.Grant, _ struct{}) ([]application, error) {
+	addTool(server, "list_applications", "List the applications accessible with this token.", true, func(ctx context.Context, g *usecase.Grant, _ struct{}) ([]application, error) {
 		apps, err := s.Applications(ctx, g, "")
 		out := make([]application, 0, len(apps))
 		for _, a := range apps {
@@ -87,7 +96,7 @@ func newServer(s *usecase.Service, readBuilds bool) *mcp.Server {
 		}
 		return out, err
 	})
-	addTool(server, "get_application", "Get an application's desired and current container state.", func(ctx context.Context, g *usecase.Grant, in applicationInput) (application, error) {
+	addTool(server, "get_application", "Get an application's desired and current container state.", true, func(ctx context.Context, g *usecase.Grant, in applicationInput) (application, error) {
 		if in.ApplicationID == "" {
 			return application{}, errors.New("missing application ID")
 		}
@@ -97,10 +106,20 @@ func newServer(s *usecase.Service, readBuilds bool) *mcp.Server {
 		}
 		return appStatus(apps[0]), nil
 	})
-	if !readBuilds {
+	if p.controlApplications {
+		addTool(server, "start_application", "Start an application or restart it if already running. This fetches the repository and may deploy a new revision.", false, func(ctx context.Context, g *usecase.Grant, in applicationInput) (controlResult, error) {
+			err := s.StartApplication(ctx, g, in.ApplicationID)
+			return controlResult{Accepted: err == nil}, err
+		})
+		addTool(server, "stop_application", "Stop an application, interrupting service.", false, func(ctx context.Context, g *usecase.Grant, in applicationInput) (controlResult, error) {
+			err := s.StopApplication(ctx, g, in.ApplicationID)
+			return controlResult{Accepted: err == nil}, err
+		})
+	}
+	if !p.readBuilds {
 		return server
 	}
-	addTool(server, "list_builds", "List up to 20 most recent builds of an application, newest first.", func(ctx context.Context, g *usecase.Grant, in applicationInput) ([]build, error) {
+	addTool(server, "list_builds", "List up to 20 most recent builds of an application, newest first.", true, func(ctx context.Context, g *usecase.Grant, in applicationInput) ([]build, error) {
 		builds, err := s.Builds(ctx, g, in.ApplicationID, "")
 		out := make([]build, 0, len(builds))
 		for _, b := range builds {
@@ -108,7 +127,7 @@ func newServer(s *usecase.Service, readBuilds bool) *mcp.Server {
 		}
 		return out, err
 	})
-	addTool(server, "get_build", "Get the status and timing of one application build.", func(ctx context.Context, g *usecase.Grant, in buildInput) (build, error) {
+	addTool(server, "get_build", "Get the status and timing of one application build.", true, func(ctx context.Context, g *usecase.Grant, in buildInput) (build, error) {
 		if in.BuildID == "" {
 			return build{}, errors.New("missing build ID")
 		}
@@ -122,12 +141,13 @@ func newServer(s *usecase.Service, readBuilds bool) *mcp.Server {
 }
 
 func NewHandler(s *usecase.Service, authenticator usecase.Authenticator) http.Handler {
-	apps, builds := newServer(s, false), newServer(s, true)
+	servers := make(map[permissions]*mcp.Server)
+	for _, p := range []permissions{{}, {readBuilds: true}, {controlApplications: true}, {readBuilds: true, controlApplications: true}} {
+		servers[p] = newServer(s, p)
+	}
 	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
-		if grant(r.Context()).ReadBuilds {
-			return builds
-		}
-		return apps
+		g := grant(r.Context())
+		return servers[permissions{readBuilds: g.ReadBuilds, controlApplications: g.ControlApplications}]
 	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	// TODO: Advertise the future OAuth 2.1 authorization server via protected
 	// resource metadata and include the metadata URL in the Bearer challenge.
@@ -145,6 +165,9 @@ func NewHandler(s *usecase.Service, authenticator usecase.Authenticator) http.Ha
 		scopes := []string{"applications:read"}
 		if g.ReadBuilds {
 			scopes = append(scopes, "builds:read")
+		}
+		if g.ControlApplications {
+			scopes = append(scopes, "applications:control")
 		}
 		return &auth.TokenInfo{
 			UserID: g.UserID, Expiration: g.ExpiresAt, Scopes: scopes,

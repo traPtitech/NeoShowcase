@@ -15,7 +15,7 @@ func (s *APIService) CreateMCPToken(ctx context.Context, req *pb.CreateMCPTokenR
 	if s.personalTokens == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, "MCP token management is disabled")
 	}
-	key, err := s.personalTokens.Create(ctx, web.GetUser(ctx), req.Name, req.ApplicationIds, req.ReadBuilds, int(req.LifetimeDays))
+	key, err := s.personalTokens.Create(ctx, web.GetUser(ctx), req.Name, req.ApplicationIds, req.ReadBuilds, req.ControlApplications, int(req.LifetimeDays))
 	if err != nil {
 		return nil, handleUseCaseError(err)
 	}
@@ -36,7 +36,8 @@ func (s *APIService) GetMCPTokens(ctx context.Context, _ *emptypb.Empty) (*pb.Ge
 	for _, t := range tokens {
 		res.Tokens = append(res.Tokens, &pb.MCPToken{
 			Id: t.ID, Name: t.Name, ApplicationIds: t.ApplicationIDs,
-			ReadBuilds: t.ReadBuilds, ExpiresAt: timestamppb.New(t.ExpiresAt),
+			ReadBuilds: t.ReadBuilds, ControlApplications: t.ControlApplications,
+			ExpiresAt: timestamppb.New(t.ExpiresAt),
 		})
 	}
 	return res, nil

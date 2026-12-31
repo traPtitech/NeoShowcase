@@ -29,16 +29,20 @@ func NewPATService(tokens domain.MCPTokenRepository, access *Service, activeUser
 func grantForToken(t *domain.MCPToken) *Grant {
 	return &Grant{
 		TokenID: t.ID, UserID: t.UserID, ApplicationIDs: t.ApplicationIDs,
-		ReadBuilds: t.ReadBuilds, ExpiresAt: t.ExpiresAt,
+		ReadBuilds: t.ReadBuilds, ControlApplications: t.ControlApplications, ExpiresAt: t.ExpiresAt,
 	}
 }
 
-func (s *PATService) Create(ctx context.Context, user *domain.User, name string, ids []string, readBuilds bool, days int) (string, error) {
+func (s *PATService) Create(ctx context.Context, user *domain.User, name string, ids []string, readBuilds, controlApplications bool, days int) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || utf8.RuneCountInString(name) > 100 || days < 1 || days > 30 || len(ids) == 0 || len(ids) > 100 {
 		return "", domain.NewError(domain.ErrorTypeBadRequest, "specify a name, 1–100 applications and a lifetime of 1–30 days", nil)
 	}
-	t := &domain.MCPToken{ID: domain.NewID(), UserID: user.ID, Name: name, ApplicationIDs: ids, ReadBuilds: readBuilds, ExpiresAt: time.Now().UTC().AddDate(0, 0, days)}
+	t := &domain.MCPToken{
+		ID: domain.NewID(), UserID: user.ID, Name: name, ApplicationIDs: ids,
+		ReadBuilds: readBuilds, ControlApplications: controlApplications,
+		ExpiresAt: time.Now().UTC().AddDate(0, 0, days),
+	}
 	apps, err := s.access.Applications(ctx, grantForToken(t), "")
 	if err != nil {
 		return "", err

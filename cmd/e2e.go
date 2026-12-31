@@ -406,7 +406,7 @@ func newE2EGateway(c Config, files domain.Storage, git domain.GitService, logger
 	if err != nil {
 		return nil, err
 	}
-	access := mcp.NewService(repository.NewApplicationRepository(db), repository.NewBuildRepository(db))
+	access := mcp.NewService(repository.NewApplicationRepository(db), repository.NewBuildRepository(db), service)
 	tokens := mcp.NewPATService(
 		repository.NewMCPTokenRepository(db), access,
 		func(_ context.Context, name string) (string, error) { return name, nil },

@@ -69,6 +69,7 @@ erDiagram
   binary_32_ digest
   text application_ids
   tinyint_1_ read_builds
+  tinyint_1_ control_applications
   datetime_6_ expires_at
 }
 "user_keys" {

@@ -55,13 +55,13 @@ func TestCreatePAT(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &tokens{}
-			svc := NewPATService(store, NewService(&applications{owned: true}, nil), func(context.Context, string) (string, error) {
+			svc := NewPATService(store, NewService(&applications{owned: true}, nil, nil), func(context.Context, string) (string, error) {
 				if !tc.active {
 					return "", nil
 				}
 				return "alice-uuid", nil
 			})
-			key, err := svc.Create(t.Context(), user, "test", tc.ids, false, tc.days)
+			key, err := svc.Create(t.Context(), user, "test", tc.ids, false, false, tc.days)
 			if tc.wantError {
 				require.Error(t, err)
 				require.Empty(t, key)
@@ -71,6 +71,7 @@ func TestCreatePAT(t *testing.T) {
 			require.NoError(t, err)
 			require.NotEmpty(t, key)
 			require.False(t, store.token.ReadBuilds)
+			require.False(t, store.token.ControlApplications)
 		})
 	}
 }
@@ -80,12 +81,12 @@ func TestPATAuthentication(t *testing.T) {
 	store := &tokens{}
 	subject := "alice-uuid"
 	var directoryErr error
-	svc := NewPATService(store, NewService(&applications{owned: true}, nil), func(_ context.Context, name string) (string, error) {
+	svc := NewPATService(store, NewService(&applications{owned: true}, nil, nil), func(_ context.Context, name string) (string, error) {
 		require.Equal(t, "alice", name)
 		return subject, directoryErr
 	})
 	user := &domain.User{ID: "user", Name: "alice"}
-	key, err := svc.Create(ctx, user, "test", []string{"app"}, true, 7)
+	key, err := svc.Create(ctx, user, "test", []string{"app"}, true, true, 7)
 	require.NoError(t, err)
 	require.NotEqual(t, []byte(key), store.digest)
 	_, err = svc.Authenticate(ctx, key+"x")
@@ -94,7 +95,7 @@ func TestPATAuthentication(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, &Grant{
 		TokenID: store.token.ID, UserID: user.ID, ApplicationIDs: []string{"app"},
-		ReadBuilds: true, ExpiresAt: store.token.ExpiresAt,
+		ReadBuilds: true, ControlApplications: true, ExpiresAt: store.token.ExpiresAt,
 	}, grant)
 
 	directoryErr = context.DeadlineExceeded

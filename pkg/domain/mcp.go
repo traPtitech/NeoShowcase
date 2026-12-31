@@ -6,13 +6,14 @@ import (
 )
 
 type MCPToken struct {
-	ID             string
-	UserID         string
-	TraQID         string
-	Name           string
-	ApplicationIDs []string
-	ReadBuilds     bool
-	ExpiresAt      time.Time
+	ID                  string
+	UserID              string
+	TraQID              string
+	Name                string
+	ApplicationIDs      []string
+	ReadBuilds          bool
+	ControlApplications bool
+	ExpiresAt           time.Time
 }
 
 type MCPTokenRepository interface {
