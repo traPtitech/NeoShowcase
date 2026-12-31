@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -109,33 +110,34 @@ func TestApplicationEnvironmentUpdate(t *testing.T) {
 			wantCalls: []string{"read environment", "builds", "write", "update", "builds"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
-			defer cancel()
-			client := &updateClient{value: "original", newBuild: tc.newBuild, writeErr: tc.writeErr}
-			req := environmentUpdate(t, client, tc.value)
-			r := applicationResource{session: &gateway.Session{Client: client, CurrentUser: &pb.User{Id: "me"}}}
-			resp := resource.UpdateResponse{State: req.State}
-			r.Update(ctx, req, &resp)
-			if !slices.Equal(client.calls, tc.wantCalls) {
-				t.Errorf("calls = %v, want %v", client.calls, tc.wantCalls)
-			}
-			if tc.wantError != "" {
-				if !resp.Diagnostics.HasError() || !strings.Contains(resp.Diagnostics.Errors()[0].Detail(), tc.wantError) {
-					t.Fatalf("expected %q, got %v", tc.wantError, resp.Diagnostics)
+			synctest.Test(t, func(t *testing.T) {
+				ctx := t.Context()
+				client := &updateClient{value: "original", newBuild: tc.newBuild, writeErr: tc.writeErr}
+				req := environmentUpdate(t, client, tc.value)
+				r := applicationResource{session: &gateway.Session{Client: client, CurrentUser: &pb.User{Id: "me"}}}
+				resp := resource.UpdateResponse{State: req.State}
+				r.Update(ctx, req, &resp)
+				if !slices.Equal(client.calls, tc.wantCalls) {
+					t.Errorf("calls = %v, want %v", client.calls, tc.wantCalls)
 				}
-				return
-			}
-			if resp.Diagnostics.HasError() {
-				t.Fatal(resp.Diagnostics)
-			}
-			var state resourceModel
-			if d := resp.State.Get(ctx, &state); d.HasError() {
-				t.Fatal(d)
-			}
-			wantEnv := variables(t, map[string]environmentVariableModel{"TOKEN": {Version: types.Int64Value(1)}})
-			if client.value != tc.value || !state.EnvironmentVariables.Equal(wantEnv) {
-				t.Fatal("expected the configured value in Gateway and only the planned version in state")
-			}
+				if tc.wantError != "" {
+					if !resp.Diagnostics.HasError() || !strings.Contains(resp.Diagnostics.Errors()[0].Detail(), tc.wantError) {
+						t.Fatalf("expected %q, got %v", tc.wantError, resp.Diagnostics)
+					}
+					return
+				}
+				if resp.Diagnostics.HasError() {
+					t.Fatal(resp.Diagnostics)
+				}
+				var state resourceModel
+				if d := resp.State.Get(ctx, &state); d.HasError() {
+					t.Fatal(d)
+				}
+				wantEnv := variables(t, map[string]environmentVariableModel{"TOKEN": {Version: types.Int64Value(1)}})
+				if client.value != tc.value || !state.EnvironmentVariables.Equal(wantEnv) {
+					t.Fatal("expected the configured value in Gateway and only the planned version in state")
+				}
+			})
 		})
 	}
 }
@@ -186,4 +188,24 @@ func TestShouldWaitForBuild(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestApplicationUpdateTimesOutWithoutNewBuild(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := &updateClient{value: "original"}
+		req := environmentUpdate(t, client, "changed")
+		r := applicationResource{session: &gateway.Session{Client: client, CurrentUser: &pb.User{Id: "me"}}}
+		resp := resource.UpdateResponse{State: req.State}
+		// Keep the test bounded even if the provider stops setting its own deadline.
+		ctx, cancel := context.WithTimeout(t.Context(), 11*time.Minute)
+		defer cancel()
+		start := time.Now()
+		r.Update(ctx, req, &resp)
+		if elapsed := time.Since(start); elapsed != 10*time.Minute {
+			t.Errorf("waited %v, want 10m", elapsed)
+		}
+		if !resp.Diagnostics.HasError() || !strings.Contains(resp.Diagnostics.Errors()[0].Detail(), context.DeadlineExceeded.Error()) {
+			t.Fatalf("expected a build timeout, got %v", resp.Diagnostics)
+		}
+	})
 }

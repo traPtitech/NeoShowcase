@@ -32,28 +32,24 @@ func snapshotBuildIDs(ctx context.Context, client buildClient, applicationID str
 }
 
 func waitForNewBuild(ctx context.Context, client buildClient, applicationID, commit string, excluded map[string]struct{}) (*pb.Build, error) {
-	return waitForNewBuildAtInterval(ctx, client, applicationID, commit, excluded, buildPollInterval)
-}
-
-func waitForNewBuildAtInterval(ctx context.Context, client buildClient, applicationID, commit string, excluded map[string]struct{}, interval time.Duration) (*pb.Build, error) {
 	for {
 		builds, err := client.GetBuilds(ctx, &pb.ApplicationIdRequest{Id: applicationID})
 		if err != nil {
 			return nil, err
 		}
 		if build := newestMatchingBuild(builds.GetBuilds(), commit, excluded); build != nil {
-			return waitForBuildAtInterval(ctx, client, build, interval)
+			return waitForBuild(ctx, client, build)
 		}
-		if err := waitForPoll(ctx, interval); err != nil {
+		if err := waitForPoll(ctx); err != nil {
 			return nil, err
 		}
 	}
 }
 
-func waitForBuildAtInterval(ctx context.Context, client buildClient, initial *pb.Build, interval time.Duration) (*pb.Build, error) {
+func waitForBuild(ctx context.Context, client buildClient, initial *pb.Build) (*pb.Build, error) {
 	build := initial
 	for !terminalBuildStatus(build.GetStatus()) {
-		if err := waitForPoll(ctx, interval); err != nil {
+		if err := waitForPoll(ctx); err != nil {
 			return nil, err
 		}
 		var err error
@@ -103,8 +99,8 @@ func terminalBuildStatus(status pb.BuildStatus) bool {
 	}
 }
 
-func waitForPoll(ctx context.Context, interval time.Duration) error {
-	timer := time.NewTimer(interval)
+func waitForPoll(ctx context.Context) error {
+	timer := time.NewTimer(buildPollInterval)
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():
