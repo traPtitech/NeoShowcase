@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -40,6 +39,9 @@ func (r *repositoryResource) Create(ctx context.Context, request resource.Create
 
 	additionalOwnerIDs, diagnostics := stringsFromSet(ctx, plan.AdditionalOwnerIDs)
 	response.Diagnostics.Append(diagnostics...)
+	if response.Diagnostics.HasError() {
+		return
+	}
 	authoritativeOwnerID := r.session.CurrentUser.GetId()
 	if slices.Contains(additionalOwnerIDs, authoritativeOwnerID) {
 		response.Diagnostics.AddAttributeError(path.Root("additional_owner_ids"), "Authoritative owner listed as an additional owner", "The provider user is added automatically and must not be included in additional_owner_ids.")
@@ -47,28 +49,40 @@ func (r *repositoryResource) Create(ctx context.Context, request resource.Create
 	}
 	desiredOwners := ownership.Effective(authoritativeOwnerID, additionalOwnerIDs)
 
+	// Duplicate inserts and unrelated database failures both surface as Internal.
+	// Resolve ownership before creating so a failed create can never trigger adoption.
+	existing, err := gateway.GetOwnedRepositoryByURL(ctx, r.session.Client, plan.URL.ValueString())
+	if err != nil {
+		response.Diagnostics.AddError("Unable to look up owned NeoShowcase repositories", err.Error())
+		return
+	}
+	if existing != nil {
+		if err := ownership.ValidateAuthoritativeOwner(authoritativeOwnerID, existing.GetOwnerIds()); err != nil {
+			response.Diagnostics.AddError("Unable to adopt existing NeoShowcase repository", err.Error())
+			return
+		}
+		name := plan.Name.ValueString()
+		if _, err := r.session.Client.UpdateRepository(ctx, &pb.UpdateRepositoryRequest{
+			Id:       existing.GetId(),
+			Name:     &name,
+			Auth:     authRequest,
+			OwnerIds: &pb.UpdateRepositoryRequest_UpdateOwners{OwnerIds: desiredOwners},
+		}); err != nil {
+			response.Diagnostics.AddError("Unable to adopt existing NeoShowcase repository", err.Error())
+			return
+		}
+		r.readAfterWrite(ctx, existing.GetId(), plan.Auth, &response.State, &response.Diagnostics)
+		return
+	}
+
 	created, err := r.session.Client.CreateRepository(ctx, &pb.CreateRepositoryRequest{
 		Name: plan.Name.ValueString(),
 		Url:  plan.URL.ValueString(),
 		Auth: authRequest,
 	})
-	adopted := false
 	if err != nil {
-		existing, lookupErr := gateway.GetOwnedRepositoryByURL(ctx, r.session.Client, plan.URL.ValueString())
-		if lookupErr != nil {
-			response.Diagnostics.AddError("Unable to create NeoShowcase repository", fmt.Sprintf("%v; looking for an existing repository with the same URL: %v", err, lookupErr))
-			return
-		}
-		if existing == nil {
-			response.Diagnostics.AddError("Unable to create NeoShowcase repository", err.Error())
-			return
-		}
-		if ownerErr := ownership.ValidateAuthoritativeOwner(authoritativeOwnerID, existing.GetOwnerIds()); ownerErr != nil {
-			response.Diagnostics.AddError("Unable to adopt existing NeoShowcase repository", ownerErr.Error())
-			return
-		}
-		created = existing
-		adopted = true
+		response.Diagnostics.AddError("Unable to create NeoShowcase repository", err.Error())
+		return
 	}
 
 	// Persist the server-assigned ID before the follow-up owner update so a
@@ -77,21 +91,6 @@ func (r *repositoryResource) Create(ctx context.Context, request resource.Create
 	response.Diagnostics.Append(initialDiagnostics...)
 	response.Diagnostics.Append(response.State.Set(ctx, &initialState)...)
 	if response.Diagnostics.HasError() {
-		return
-	}
-
-	if adopted {
-		name := plan.Name.ValueString()
-		if _, err := r.session.Client.UpdateRepository(ctx, &pb.UpdateRepositoryRequest{
-			Id:       created.GetId(),
-			Name:     &name,
-			Auth:     authRequest,
-			OwnerIds: &pb.UpdateRepositoryRequest_UpdateOwners{OwnerIds: desiredOwners},
-		}); err != nil {
-			response.Diagnostics.AddError("Existing repository adopted but could not be updated", err.Error())
-			return
-		}
-		r.readAfterWrite(ctx, created.GetId(), plan.Auth, &response.State, &response.Diagnostics)
 		return
 	}
 
