@@ -45,7 +45,7 @@ func TestPlanEnvironmentChanges(t *testing.T) {
 			if !slices.Equal(changes, tc.want) {
 				t.Fatal("unexpected environment change plan")
 			}
-			client := &updateClient{value: "original"}
+			client := &applicationClient{value: "original"}
 			affects, err := changes.affectsBuild(t.Context(), client, "app")
 			if err != nil || affects != tc.wantBuild {
 				t.Fatalf("affects build = %t, %v, want %t", affects, err, tc.wantBuild)

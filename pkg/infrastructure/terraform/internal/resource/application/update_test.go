@@ -13,71 +13,15 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb"
-	"github.com/traPtitech/neoshowcase/pkg/infrastructure/grpc/pb/pbconnect"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/terraform/internal/gateway"
 )
 
-type updateClient struct {
-	pbconnect.APIServiceClient
-	app      *pb.Application
-	value    string
-	calls    []string
-	writeErr error
-	newBuild *pb.Build
-}
-
-func (c *updateClient) GetEnvVars(context.Context, *pb.ApplicationIdRequest) (*pb.ApplicationEnvVars, error) {
-	c.calls = append(c.calls, "read environment")
-	return &pb.ApplicationEnvVars{Variables: []*pb.ApplicationEnvVar{{Key: "TOKEN", Value: c.value}}}, nil
-}
-
-func (c *updateClient) SetEnvVar(_ context.Context, req *pb.SetApplicationEnvVarRequest) (*emptypb.Empty, error) {
-	c.calls = append(c.calls, "write")
-	if c.writeErr != nil {
-		return nil, c.writeErr
-	}
-	c.value = req.GetValue()
-	return &emptypb.Empty{}, nil
-}
-
-func (c *updateClient) UpdateApplication(_ context.Context, _ *pb.UpdateApplicationRequest) (*emptypb.Empty, error) {
-	c.calls = append(c.calls, "update")
-	return &emptypb.Empty{}, nil
-}
-
-func (c *updateClient) GetBuilds(context.Context, *pb.ApplicationIdRequest) (*pb.GetBuildsResponse, error) {
-	c.calls = append(c.calls, "builds")
-	builds := []*pb.Build{{Id: "previous", Status: pb.BuildStatus_SUCCEEDED}}
-	if c.newBuild != nil && slices.Contains(c.calls, "update") {
-		builds = append(builds, c.newBuild)
-	}
-	return &pb.GetBuildsResponse{Builds: builds}, nil
-}
-
-func (c *updateClient) GetApplication(context.Context, *pb.ApplicationIdRequest) (*pb.Application, error) {
-	c.calls = append(c.calls, "read app")
-	return c.app, nil
-}
-
-func environmentUpdate(t *testing.T, client *updateClient, value string) resource.UpdateRequest {
+func environmentUpdate(t *testing.T, client *applicationClient, value string) resource.UpdateRequest {
 	t.Helper()
 	ctx := t.Context()
-	client.app = &pb.Application{
-		Id: "app", Name: "app", RepositoryId: "repo", RefName: "main", Running: true, OwnerIds: []string{"me"},
-		Config: &pb.ApplicationConfig{BuildConfig: &pb.ApplicationConfig_RuntimeBuildpack{RuntimeBuildpack: &pb.BuildConfigRuntimeBuildpack{RuntimeConfig: &pb.RuntimeConfig{}}}},
-	}
-	env := []*pb.ApplicationEnvVar{{Key: "TOKEN", Value: client.value}}
-	prior, d := flattenApplication(ctx, client.app, env, types.MapNull(types.ObjectType{AttrTypes: environmentVariableAttributeTypes}), "me")
-	if d.HasError() {
-		t.Fatal(d)
-	}
-	state := tfsdk.State{Schema: resourceSchema()}
-	if d := state.Set(ctx, prior); d.HasError() {
-		t.Fatal(d)
-	}
+	state := client.existingState(t)
 	plan := tfsdk.Plan(state)
 	token := path.Root("environment_variables").AtMapKey("TOKEN")
 	if d := plan.SetAttribute(ctx, token.AtName("value_wo_version"), int64(1)); d.HasError() {
@@ -112,7 +56,7 @@ func TestApplicationEnvironmentUpdate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx := t.Context()
-				client := &updateClient{value: "original", newBuild: tc.newBuild, writeErr: tc.writeErr}
+				client := &applicationClient{value: "original", newBuild: tc.newBuild, writeErr: tc.writeErr}
 				req := environmentUpdate(t, client, tc.value)
 				r := applicationResource{session: &gateway.Session{Client: client, CurrentUser: &pb.User{Id: "me"}}}
 				resp := resource.UpdateResponse{State: req.State}
@@ -181,7 +125,7 @@ func TestShouldWaitForBuild(t *testing.T) {
 		{"new build context", base, newContext, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			r := applicationResource{session: &gateway.Session{Client: &updateClient{}}}
+			r := applicationResource{session: &gateway.Session{Client: &applicationClient{}}}
 			got, err := r.shouldWaitForBuild(t.Context(), tc.desired, tc.prior, nil)
 			if err != nil || got != tc.want {
 				t.Errorf("wait = %t, %v, want %t", got, err, tc.want)
@@ -192,7 +136,7 @@ func TestShouldWaitForBuild(t *testing.T) {
 
 func TestApplicationUpdateTimesOutWithoutNewBuild(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		client := &updateClient{value: "original"}
+		client := &applicationClient{value: "original"}
 		req := environmentUpdate(t, client, "changed")
 		r := applicationResource{session: &gateway.Session{Client: client, CurrentUser: &pb.User{Id: "me"}}}
 		resp := resource.UpdateResponse{State: req.State}
