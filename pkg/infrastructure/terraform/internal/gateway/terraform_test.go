@@ -21,6 +21,8 @@ import (
 
 type cliService struct {
 	*testAPIService
+	key        *pb.UserKey
+	keyCreates int
 	appCreates int
 	secrets    []string
 	passwords  []string
@@ -94,6 +96,10 @@ func TestTerraformLifecycle(t *testing.T) {
  }
 }
 data "neoshowcase_current_user" "me" {}
+resource "neoshowcase_user_key" "access" {
+ name = "laptop-%[1]d"
+ public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIALWIALnhPWigJA3njldxcM91PEkQQN231Ow7czCg8zD"
+}
 resource "neoshowcase_repository" "repo" {
  name = "repo-%[2]d"
  url = "https://example.com/repo.git"
@@ -108,6 +114,9 @@ resource "neoshowcase_application" "app" {
 }`, version, i+1))
 		run("apply", "-auto-approve", "-no-color")
 		mu.Lock()
+		if service.keyCreates != version || service.key.GetName() != fmt.Sprintf("laptop-%d", version) {
+			t.Error("unexpected SSH key replacement")
+		}
 		if service.appCreates != 1 {
 			t.Errorf("expected an in-place update, got %d application creates", service.appCreates)
 		}
@@ -130,7 +139,32 @@ resource "neoshowcase_application" "app" {
 	run("destroy", "-auto-approve", "-no-color")
 	mu.Lock()
 	defer mu.Unlock()
-	if service.repository != nil || service.application != nil {
+	if service.repository != nil || service.application != nil || service.key != nil {
 		t.Error("destroy left managed resources in the Gateway")
 	}
+}
+
+func (s *cliService) CreateUserKey(_ context.Context, req *pb.CreateUserKeyRequest) (*pb.UserKey, error) {
+	if s.key != nil {
+		s.testing.Error("key was not removed before replacement")
+	}
+	s.keyCreates++
+	s.key = &pb.UserKey{Id: fmt.Sprintf("key-%d", s.keyCreates), UserId: "provider-user", Name: req.Name, PublicKey: req.PublicKey}
+	return s.key, nil
+}
+
+func (s *cliService) GetUserKeys(context.Context, *emptypb.Empty) (*pb.GetUserKeysResponse, error) {
+	result := &pb.GetUserKeysResponse{}
+	if s.key != nil {
+		result.Keys = []*pb.UserKey{s.key}
+	}
+	return result, nil
+}
+
+func (s *cliService) DeleteUserKey(_ context.Context, req *pb.DeleteUserKeyRequest) (*emptypb.Empty, error) {
+	if s.key.GetId() != req.KeyId {
+		s.testing.Error("unexpected key ID")
+	}
+	s.key = nil
+	return &emptypb.Empty{}, nil
 }

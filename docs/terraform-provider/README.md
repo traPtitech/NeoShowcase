@@ -35,4 +35,5 @@ It checks create, update, clean plans, write-only secret handling and destroy wi
 
 - [Provider](docs/index.md)
 - [Repository](docs/resources/repository.md) and [application](docs/resources/application.md) resources
+- [SSH public key](docs/resources/user_key.md) resource
 - [Current user](docs/data-sources/current_user.md) and [system info](docs/data-sources/system_info.md) data sources

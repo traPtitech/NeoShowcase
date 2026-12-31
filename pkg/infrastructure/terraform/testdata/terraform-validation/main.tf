@@ -63,3 +63,8 @@ variable "repository_password" {
   sensitive = true
   default   = "validation-only"
 }
+
+resource "neoshowcase_user_key" "validation" {
+  name       = "example"
+  public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIALWIALnhPWigJA3njldxcM91PEkQQN231Ow7czCg8zD"
+}

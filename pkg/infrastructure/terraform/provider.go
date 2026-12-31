@@ -11,6 +11,7 @@ import (
 	systeminfodatasource "github.com/traPtitech/neoshowcase/pkg/infrastructure/terraform/internal/datasource/systeminfo"
 	applicationresource "github.com/traPtitech/neoshowcase/pkg/infrastructure/terraform/internal/resource/application"
 	repositoryresource "github.com/traPtitech/neoshowcase/pkg/infrastructure/terraform/internal/resource/repository"
+	userkeyresource "github.com/traPtitech/neoshowcase/pkg/infrastructure/terraform/internal/resource/userkey"
 )
 
 const typeName = "neoshowcase"
@@ -35,6 +36,7 @@ func (p *neoShowcaseProvider) Metadata(_ context.Context, _ provider.MetadataReq
 func (p *neoShowcaseProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		repositoryresource.New,
+		userkeyresource.New,
 		applicationresource.New,
 	}
 }

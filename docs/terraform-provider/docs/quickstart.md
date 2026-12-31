@@ -38,6 +38,7 @@ The provider currently supports:
 
 - Resource: `neoshowcase_repository`
 - Resource: `neoshowcase_application` (including environment variables)
+- Resource: [`neoshowcase_user_key`](resources/user_key.md)
 - Data source: `neoshowcase_current_user`
 - Data source: `neoshowcase_system_info`
 
