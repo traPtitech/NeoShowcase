@@ -1,0 +1,131 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: mariadb-data
+spec:
+  accessModes: [ReadWriteOnce]
+  capacity:
+    storage: 5Gi
+  claimRef:
+    name: mariadb-data
+    namespace: db
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  local:
+    path: /work/.local-dev/mysql
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: mongo-data
+spec:
+  accessModes: [ReadWriteOnce]
+  capacity:
+    storage: 5Gi
+  claimRef:
+    name: mongo-data
+    namespace: db
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  local:
+    path: /work/.local-dev/mongo
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: grafana-data
+spec:
+  accessModes: [ReadWriteOnce]
+  capacity:
+    storage: 2Gi
+  claimRef:
+    name: grafana-data
+    namespace: monitor
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  local:
+    path: /work/.local-dev/grafana
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: victoria-metrics-data
+spec:
+  accessModes: [ReadWriteOnce]
+  capacity:
+    storage: 5Gi
+  claimRef:
+    name: victoria-metrics-data
+    namespace: monitor
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  local:
+    path: /work/.local-dev/victoria-metrics
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: registry-data
+spec:
+  accessModes: [ReadWriteOnce]
+  capacity:
+    storage: 10Gi
+  claimRef:
+    name: registry-data
+    namespace: registry
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  local:
+    path: /work/.local-dev/registry-data
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: ns-local-storage
+spec:
+  accessModes: [ReadWriteOnce]
+  capacity:
+    storage: 10Gi
+  claimRef:
+    name: ns-local-storage
+    namespace: ns-system
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  local:
+    path: /work/.local-dev/local-storage
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists

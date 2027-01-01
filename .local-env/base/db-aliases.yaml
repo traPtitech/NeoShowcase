@@ -1,0 +1,54 @@
+# Builds and deployed apps can carry DB hostnames persisted by the Docker backend.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: ns-apps
+spec:
+  type: ExternalName
+  externalName: mariadb.db.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  namespace: ns-apps
+spec:
+  type: ExternalName
+  externalName: mongo.db.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: ns-system
+spec:
+  type: ExternalName
+  externalName: mariadb.db.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  namespace: ns-system
+spec:
+  type: ExternalName
+  externalName: mongo.db.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: ns-system-build
+spec:
+  type: ExternalName
+  externalName: mariadb.db.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  namespace: ns-system-build
+spec:
+  type: ExternalName
+  externalName: mongo.db.svc.cluster.local

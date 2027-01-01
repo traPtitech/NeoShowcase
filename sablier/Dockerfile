@@ -1,3 +1,3 @@
-FROM sablierapp/sablier:1.19.1
+FROM sablierapp/sablier:1.22.1
 
 COPY ./themes /etc/sablier/themes

@@ -159,7 +159,10 @@ func (r *service) doFetchEpoch(ctx context.Context, epoch int) (int, error) {
 
 		interval := fetchInterval(now, lastUpdated)
 		if epoch%interval == 0 {
-			repo := repoMap[repoID]
+			repo, ok := repoMap[repoID]
+			if !ok {
+				continue // added after the repositories were listed, along with an application
+			}
 			count++
 			p.Go(func() { // careful not to capture loop variable
 				apps := repoToApps[repo.ID]

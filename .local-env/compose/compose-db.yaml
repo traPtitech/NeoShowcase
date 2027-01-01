@@ -1,0 +1,47 @@
+services:
+  mysql:
+    image: "${NS_DEV_MARIADB_IMAGE:?}"
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: neoshowcase
+    command: mariadbd --character-set-server=utf8 --collation-server=utf8_general_ci
+    healthcheck:
+      test: mariadb --user=root --password=password --execute "SHOW DATABASES;"
+      interval: 1s
+      timeout: 10s
+      retries: 60
+    volumes:
+      - type: bind
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/mysql
+        target: /var/lib/mysql
+        bind:
+          create_host_path: true
+    ports:
+      - "5004:3306"
+    networks:
+      # Builds and deployed apps both receive stored DB hostnames.
+      default: &mariadb-aliases
+        aliases:
+          - mariadb.db.svc.cluster.local
+      apps: *mariadb-aliases
+
+  mongo:
+    image: "${NS_DEV_MONGO_IMAGE:?}"
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: password
+    volumes:
+      - type: bind
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/mongo
+        target: /data/db
+        bind:
+          create_host_path: true
+    ports:
+      - "5010:27017"
+    networks:
+      default: &mongo-aliases
+        aliases:
+          - mongo.db.svc.cluster.local
+      apps: *mongo-aliases

@@ -1,73 +1,85 @@
 import { Title } from '@solidjs/meta'
-import { createResource, For, Show, Suspense } from 'solid-js'
+import { useLocation, useParams } from '@solidjs/router'
+import { For, Show } from 'solid-js'
 import { DataTable } from '/@/components/layouts/DataTable'
 import { MainViewContainer } from '/@/components/layouts/MainView'
+import { Measured } from '/@/components/layouts/Measured'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import { SectionBoundary } from '/@/components/layouts/SectionBoundary'
 import { ArtifactRow } from '/@/components/templates/build/ArtifactRow'
 import { BuildLog } from '/@/components/templates/build/BuildLog'
 import BuildStatusTable from '/@/components/templates/build/BuildStatusTable'
 import { RuntimeImageRow } from '/@/components/templates/build/RuntimeImageRow'
 import { List } from '/@/components/templates/List'
-import SectionSkeleton from '/@/components/templates/SectionSkeleton'
-import { client } from '/@/libs/api'
-import { useBuildData } from '/@/routes'
+import { LogSkeleton } from '/@/components/templates/Skeletons'
+import { useApplicationData } from '/@/features/application/data'
+import { getBuild, getRepositoryCommits, known, revalidateBuild } from '/@/libs/api'
+import { createDeferredFetch, createLiveQuery } from '/@/libs/liveQuery'
+import { keepFresh } from '/@/libs/recovery'
 
 export default () => {
-  const { app, build, commit, refetch, hasPermission } = useBuildData()
-  const [repo] = createResource(
-    () => app()?.repositoryId,
-    (id) => client.getRepository({ repositoryId: id }),
-  )
-  const loaded = () => !!(app() && repo() && build())
+  const location = useLocation()
+  const params = useParams<{ buildID: string }>()
+  const { app, repo, hasPermission, refetch: refetchApp } = useApplicationData()
 
-  const buildFinished = () => build()?.finishedAt?.valid ?? false
+  const build = createLiveQuery(() => params.buildID, getBuild, known.build)
+  const commits = createDeferredFetch(() => getRepositoryCommits([build().commit]))
+
+  const refetch = async () => {
+    const id = params.buildID
+    revalidateBuild(id)
+    await Promise.allSettled([getBuild(id), refetchApp()])
+  }
+
+  keepFresh(refetch)
 
   return (
     <MainViewContainer>
-      <Show when={loaded()}>
-        <Title>{`${app()!.name} - Build - NeoShowcase`}</Title>
-        <div class="flex w-full flex-col gap-8">
-          <DataTable.Container>
-            <DataTable.Title>Build Status</DataTable.Title>
+      <Title>{`${app().name} - Build - NeoShowcase`}</Title>
+      <div class="flex w-full flex-col gap-8">
+        <DataTable.Container>
+          <DataTable.Title>Build Status</DataTable.Title>
+          <Measured path={location.pathname} name="Build Status">
             <BuildStatusTable
-              app={app()!}
-              repo={repo()!}
-              build={build()!}
-              commit={commit()}
+              app={app()}
+              repo={repo()}
+              build={build()}
+              commit={commits()[build().commit]}
               refetch={refetch}
               hasPermission={hasPermission()}
             />
+          </Measured>
+        </DataTable.Container>
+        <Show when={build().artifacts.length > 0}>
+          <DataTable.Container>
+            <DataTable.Title>Artifacts</DataTable.Title>
+            <List.Container>
+              <For each={build().artifacts} keyed={(artifact) => artifact.id}>
+                {(artifact) => <ArtifactRow artifact={artifact()} />}
+              </For>
+            </List.Container>
           </DataTable.Container>
-          <Show when={build()!.artifacts.length > 0}>
-            <DataTable.Container>
-              <DataTable.Title>Artifacts</DataTable.Title>
-              <List.Container>
-                <For each={build()!.artifacts}>{(artifact) => <ArtifactRow artifact={artifact} />}</For>
-              </List.Container>
-            </DataTable.Container>
-          </Show>
-          <Show when={build()!.runtimeImage != null}>
+        </Show>
+        <Show when={build().runtimeImage}>
+          {(image) => (
             <DataTable.Container>
               <DataTable.Title>Artifact</DataTable.Title>
               <List.Container>
-                <RuntimeImageRow image={build()!.runtimeImage!} />
+                <RuntimeImageRow image={image()} />
               </List.Container>
             </DataTable.Container>
-          </Show>
+          )}
+        </Show>
+        <OptionalBoundary>
           <Show when={hasPermission()}>
-            <SectionBoundary title="Build Log">
-              <DataTable.Container>
-                <DataTable.Title>Build Log</DataTable.Title>
-                <Suspense fallback={<SectionSkeleton />}>
-                  <div class="w-full rounded-lg border border-ui-border px-5 py-4">
-                    <BuildLog buildID={build()!.id} finished={buildFinished()} refetch={refetch} />
-                  </div>
-                </Suspense>
-              </DataTable.Container>
+            <SectionBoundary title="Build Log" skeleton={<LogSkeleton />}>
+              <div class="border-ui-border w-full rounded-lg border px-5 py-4">
+                <BuildLog buildID={build().id} finished={build().finishedAt?.valid ?? false} refetch={refetch} />
+              </div>
             </SectionBoundary>
           </Show>
-        </div>
-      </Show>
+        </OptionalBoundary>
+      </div>
     </MainViewContainer>
   )
 }

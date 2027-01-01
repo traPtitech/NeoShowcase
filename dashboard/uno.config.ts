@@ -14,12 +14,15 @@ export default defineConfig({
     [
       /^bg-color-overlay-(.*)-to-(.*)$/,
       ([, base, overlay], { theme }) => {
-        const baseColor = parseColor(base, theme)?.color
-        const overlayColor = parseColor(overlay, theme)?.color
+        const baseColor = parseColor(base, theme)?.cssColor
+        const overlayColor = parseColor(overlay, theme)?.cssColor
         if (!baseColor || !overlayColor) return {}
-        return {
-          background: `linear-gradient(0deg, ${overlayColor} 0%, ${overlayColor} 100%), ${baseColor}`,
-        }
+        // one color rather than layers, as layers (background-image) cannot be animated. The base is opaque.
+        const alpha = Number(overlayColor.alpha ?? 1)
+        const channels = overlayColor.components.map((c, i) =>
+          Math.round(Number(c) * alpha + Number(baseColor.components[i]) * (1 - alpha)),
+        )
+        return { 'background-color': `rgb(${channels.join(' ')})` }
       },
       { autocomplete: 'bg-color-overlay-$colors-to-$colors' },
     ],

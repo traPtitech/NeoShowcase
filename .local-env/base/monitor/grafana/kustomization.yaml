@@ -1,0 +1,10 @@
+resources:
+  - ingress-route.yaml
+  - service.yaml
+  - stateful-set.yaml
+  - storage.yaml
+
+configMapGenerator:
+  - name: grafana-config
+    files:
+      - grafana.ini=grafana.ini

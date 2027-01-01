@@ -1,6 +1,4 @@
-import { type Component, Show } from 'solid-js'
-import CheckMark from '/@/assets/icons/check.svg'
-import { clsx } from '/@/libs/clsx'
+import type { Component } from 'solid-js'
 
 export interface Props {
   checked: boolean
@@ -10,15 +8,16 @@ export interface Props {
 export const CheckBoxIcon: Component<Props> = (props) => {
   return (
     <div
-      class={clsx(
-        'flex aspect-square h-auto w-full items-center justify-center rounded text-ui-primary',
-        props.checked ? 'bg-primary-main' : 'border-2 border-ui-tertiary bg-ui-background',
-        props.disabled && '!bg-text-disabled cursor-not-allowed',
-      )}
+      class={[
+        'motion-tint text-ui-primary flex aspect-square h-auto w-full items-center justify-center rounded border-2',
+        props.checked ? 'border-primary-main bg-primary-main' : 'border-ui-tertiary bg-ui-background',
+        { '!border-text-disabled !bg-text-disabled cursor-not-allowed': props.disabled },
+      ]}
     >
-      <Show when={props.checked}>
-        <CheckMark />
-      </Show>
+      <div
+        class="motion-mark i-material-symbols:check shrink-0 text-xl/5"
+        data-shown={props.checked ? '' : undefined}
+      />
     </div>
   )
 }

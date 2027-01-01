@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/samber/lo"
 	"github.com/samber/oops"
@@ -21,7 +22,7 @@ type (
 	a []any
 )
 
-func (b *Backend) routerBase(app *domain.Application, website *domain.Website, svcName string) (router m, middlewares m) {
+func (b *Backend) routerBase(app *domain.Application, website *domain.Website, svcName string) (router m, callbackRouter m, middlewares m) {
 	middlewares = make(m)
 
 	var entrypoints []string
@@ -31,22 +32,19 @@ func (b *Backend) routerBase(app *domain.Application, website *domain.Website, s
 		entrypoints = append(entrypoints, web.TraefikHTTPEntrypoint)
 	}
 
-	var middlewareNames []string
 	authConfig := b.targetAuth(website.FQDN)
-	if authConfig != nil {
-		switch website.Authentication {
-		case domain.AuthenticationTypeSoft:
-			middlewareNames = append(middlewareNames, authConfig.Soft...)
-		case domain.AuthenticationTypeHard:
-			middlewareNames = append(middlewareNames, authConfig.Hard...)
-		}
-	} else if website.Authentication != domain.AuthenticationTypeOff {
+	if authConfig == nil && website.Authentication != domain.AuthenticationTypeOff {
 		slog.WarnContext(context.Background(), "auth config not available", "fqdn", website.FQDN)
 	}
+	authNames := authMiddlewareNames(authConfig, website.Authentication)
+	middlewareNames := slices.Clone(authNames)
+	// The callback router takes the middlewares of the website except StripPrefix, which does not apply to /_oauth.
+	callbackMiddlewareNames := slices.Clone(authNames)
 
 	if b.useSablier(app) {
 		middlewareName := sablierMiddlewareName(app)
 		middlewareNames = append(middlewareNames, middlewareName)
+		callbackMiddlewareNames = append(callbackMiddlewareNames, middlewareName)
 		middlewares[middlewareName] = b.sablierMiddleware(app)
 	}
 
@@ -87,7 +85,28 @@ func (b *Backend) routerBase(app *domain.Application, website *domain.Website, s
 		}
 	}
 
-	return router, middlewares
+	if len(authNames) > 0 {
+		callbackRule, callbackPriority := web.ForwardAuthCallbackRouting(website.FQDN, website.Authentication == domain.AuthenticationTypeSoft)
+		callbackRouter = maps.Clone(router)
+		callbackRouter["rule"] = callbackRule
+		callbackRouter["priority"] = callbackPriority + priorityOffset
+		callbackRouter["middlewares"] = callbackMiddlewareNames
+	}
+
+	return router, callbackRouter, middlewares
+}
+
+func authMiddlewareNames(authConfig *domainAuthConf, authentication domain.AuthenticationType) []string {
+	if authConfig == nil {
+		return nil
+	}
+	switch authentication {
+	case domain.AuthenticationTypeSoft:
+		return authConfig.Soft
+	case domain.AuthenticationTypeHard:
+		return authConfig.Hard
+	}
+	return nil
 }
 
 type runtimeConfigBuilder struct {
@@ -107,7 +126,7 @@ func newRuntimeConfigBuilder() *runtimeConfigBuilder {
 func (b *runtimeConfigBuilder) addWebsite(backend *Backend, app *domain.Application, website *domain.Website) {
 	svcName := traefikName(website)
 
-	router, middlewares := backend.routerBase(app, website, svcName)
+	router, callbackRouter, middlewares := backend.routerBase(app, website, svcName)
 
 	netName := networkName(app.ID)
 	svc := m{
@@ -124,6 +143,9 @@ func (b *runtimeConfigBuilder) addWebsite(backend *Backend, app *domain.Applicat
 	}
 
 	b.routers[svcName] = router
+	if callbackRouter != nil {
+		b.routers[callbackRouterName(website)] = callbackRouter
+	}
 	maps.Copy(b.middlewares, middlewares)
 	b.services[svcName] = svc
 }

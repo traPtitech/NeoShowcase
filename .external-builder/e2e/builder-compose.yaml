@@ -1,0 +1,29 @@
+services:
+  builder:
+    build:
+      context: ../..
+      target: ns-builder
+    command: --debug --config=/config.yaml
+    environment:
+      NS_COMPONENTS_BUILDER_CONTROLLER_URL: http://host.k3d.internal:10001
+      NS_COMPONENTS_CONTROLLER_TOKEN: my-super-secret-token
+    extra_hosts:
+      - host.k3d.internal:host-gateway
+      - registry.local:host-gateway
+    volumes:
+      - ../../.local-env/compose/ns.yaml:/config.yaml:ro
+      - buildkit-socket:/run/buildkit
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on: [buildkitd]
+  buildkitd:
+    image: moby/buildkit:latest
+    privileged: true
+    command: --addr unix:///run/buildkit/buildkitd.sock
+    extra_hosts:
+      - registry.local:host-gateway
+      - host.k3d.internal:host-gateway
+    volumes:
+      - buildkit-socket:/run/buildkit
+      - ${NS_E2E_DIR:?}/buildkitd.toml:/etc/buildkit/buildkitd.toml:ro
+volumes:
+  buildkit-socket:

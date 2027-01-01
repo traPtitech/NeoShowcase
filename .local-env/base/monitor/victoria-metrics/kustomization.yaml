@@ -1,0 +1,4 @@
+resources:
+  - service.yaml
+  - stateful-set.yaml
+  - storage.yaml

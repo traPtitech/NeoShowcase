@@ -1,33 +1,39 @@
 import { timestampDate, timestampNow } from '@bufbuild/protobuf/wkt'
 import {
-  type CartesianTickOptions,
+  CategoryScale,
   Chart,
   type ChartData,
   type ChartOptions,
   Colors,
   Filler,
   Legend,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
   Title,
   Tooltip,
 } from 'chart.js'
-import { Line } from 'solid-chartjs'
-import { type Component, createMemo, createResource, mergeProps, onCleanup, Show, splitProps } from 'solid-js'
+import { type Component, createEffect, createMemo, onSettled, Show } from 'solid-js'
+import type { ApplicationMetric } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import PendingContainer from '/@/components/layouts/PendingContainer'
 import { client } from '/@/libs/api'
 import { formatBytes, formatPercent } from '/@/libs/format'
+import { createDeferredFetch } from '/@/libs/liveQuery'
+import { createKeeper, keepFresh } from '/@/libs/recovery'
 
-Chart.register(Title, Tooltip, Legend, Colors, Filler)
-
-const knownMetricsOptions: Record<string, Partial<AppMetricsOptions>> = {
-  CPU: {
-    min: 0,
-    max: 1,
-    yLabel: formatPercent,
-  },
-  Memory: {
-    min: 0,
-    yLabel: formatBytes,
-  },
-}
+Chart.register(
+  LineController,
+  LineElement,
+  PointElement,
+  CategoryScale,
+  LinearScale,
+  Filler,
+  Tooltip,
+  Legend,
+  Colors,
+  Title,
+)
 
 export interface AppMetricsOptions {
   min: number
@@ -35,84 +41,119 @@ export interface AppMetricsOptions {
   yLabel: (v: number) => string
 }
 
+const knownMetricsOptions: Record<string, Partial<AppMetricsOptions>> = {
+  CPU: { min: 0, max: 1, yLabel: formatPercent },
+  Memory: { min: 0, yLabel: formatBytes },
+}
+
 export interface AppMetricsProps extends Partial<AppMetricsOptions> {
   appID: string
   metricsName: string
 }
 
+const refreshIntervalMs = 60000
+
 export const AppMetrics: Component<AppMetricsProps> = (props) => {
-  const knownOptions = knownMetricsOptions[props.metricsName] || {}
-  const [basicProps, givenOptions] = splitProps(props, ['appID', 'metricsName'])
-  const options = mergeProps(knownOptions, givenOptions)
+  // Explicitly given options win over the known defaults for this metric.
+  const option = <K extends keyof AppMetricsOptions>(name: string, key: K): AppMetricsOptions[K] | undefined =>
+    props[key] ?? knownMetricsOptions[name]?.[key]
 
-  const [data, { refetch: refetchData }] = createResource(
-    () => ({ appID: basicProps.appID, name: basicProps.metricsName }),
-    ({ appID, name }) =>
-      client.getApplicationMetrics({
-        applicationId: appID,
-        metricsName: name,
-        before: timestampNow(),
-        limitSeconds: 3600n,
-      }),
-  )
+  // The props come from query-backed data, and Solid 2 re-runs a computation reading such data whenever a
+  // revalidation settles, even with an identical value. Memoized primitives only notify on an actual change,
+  // so an unchanged app revalidation does not refetch the metrics ahead of the refresh timer.
+  const appID = createMemo(() => props.appID)
+  const metricsName = createMemo(() => props.metricsName)
+  // Deferred: choosing another metric takes effect at once, and the chart follows when its data is there. Until then
+  // it still shows the previous metric, so the name comes with the data. One per app: the chart of an app must not
+  // stay under the name of the next.
+  const source = createMemo(() => {
+    const applicationId = appID()
+    const keep = createKeeper()
+    return createDeferredFetch<Points>((prev) => {
+      const name = metricsName()
+      return keep(
+        client
+          .getApplicationMetrics({ applicationId, metricsName: name, before: timestampNow(), limitSeconds: 3600n })
+          .then((res) => ({ name, points: res.metrics })),
+        prev?.name === name ? prev : undefined,
+        () => {
+          source().refetch()
+        },
+      )
+    })
+  })
+  const metrics = () => source()()
 
-  const refetchTimer = setInterval(refetchData, 60000)
-  onCleanup(() => clearInterval(refetchTimer))
+  // Everything chart.js needs, derived from the latest response.
+  const view = createMemo(() => {
+    const { name, points } = metrics()
+    const values = points.map((m) => m.value)
+    const maxValue = Math.max(0, ...values)
+    const yLabel = option(name, 'yLabel')
+    const max = option(name, 'max')
 
-  const maxDataVal = createMemo(() => (data.latest !== undefined ? Math.max(...data().metrics.map((m) => m.value)) : 0))
-  const chartData = (): ChartData => {
-    if (data.latest !== undefined) {
-      const labels = data().metrics.map((m) => {
-        if (m.time) return timestampDate(m.time).toLocaleTimeString()
-        return null
-      })
-      const values = data().metrics.map((m) => m.value)
-      return {
-        labels,
-        datasets: [
-          {
-            label: basicProps.metricsName,
-            data: values,
-          },
-        ],
-      }
+    const data: ChartData<'line'> = {
+      labels: points.map((m) => (m.time ? timestampDate(m.time).toLocaleTimeString() : '')),
+      datasets: [{ label: name, data: values }],
     }
-    return {
-      datasets: [],
-    }
-  }
-  const chartOptions = (): ChartOptions => ({
-    animation: false,
-    responsive: true,
-    maintainAspectRatio: false,
-    elements: {
-      line: {
-        fill: 'origin',
-      },
-    },
-    scales: {
-      y: {
-        min: options.min,
-        max: options.max ? Math.min(maxDataVal() * 1.2 || options.max, options.max) : maxDataVal() * 1.2,
-        ticks: {
-          callback: options.yLabel as CartesianTickOptions['callback'],
+    const options: ChartOptions<'line'> = {
+      animation: false,
+      responsive: true,
+      maintainAspectRatio: false,
+      elements: { line: { fill: 'origin' } },
+      scales: {
+        y: {
+          min: option(name, 'min'),
+          max: max ? Math.min(maxValue * 1.2 || max, max) : maxValue * 1.2,
+          ticks: { callback: yLabel ? (v) => yLabel(Number(v)) : undefined },
         },
       },
-    },
-    plugins: {
-      tooltip: {
-        callbacks: {
-          label: (item) => {
-            if (options.yLabel) return `${basicProps.metricsName}: ${options.yLabel(item.raw as number)}`
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: (item) => (yLabel ? `${name}: ${yLabel(item.raw as number)}` : undefined),
           },
         },
       },
-    },
+    }
+    return { data, options }
   })
 
+  keepFresh(() => source().refetch(), { every: refreshIntervalMs })
+
   return (
-    <Show when={data()}>
-      <Line data={chartData()} options={chartOptions()} width={600} height={300} />
+    <Show when={view()}>
+      {(view) => (
+        // Not `isPending(() => metrics())`: reading it here keeps the block out of the document for a moment after the
+        // first response, and chart.js needs its canvas in the document.
+        <PendingContainer isPending={metrics().name !== metricsName()} class="relative">
+          <LineChart view={view()} />
+        </PendingContainer>
+      )}
     </Show>
   )
+}
+
+type Points = { name: string; points: ApplicationMetric[] }
+
+type ChartView = { data: ChartData<'line'>; options: ChartOptions<'line'> }
+
+const LineChart: Component<{ view: ChartView }> = (props) => {
+  let canvas!: HTMLCanvasElement
+  let chart: Chart<'line'> | undefined
+  createEffect(
+    () => props.view,
+    ({ data, options }) => {
+      if (!chart) {
+        chart = new Chart(canvas, { type: 'line', data, options })
+        return
+      }
+      chart.data = data
+      chart.options = options
+      chart.update('none')
+    },
+  )
+  onSettled(() => () => chart?.destroy())
+
+  return <canvas ref={canvas} />
 }

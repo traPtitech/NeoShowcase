@@ -15,3 +15,6 @@ spec:
     - name: grpc
       port: 10000
       targetPort: grpc
+    - name: builder-grpc
+      port: 10001
+      targetPort: builder-grpc

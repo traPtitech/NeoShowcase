@@ -1,0 +1,62 @@
+helmGlobals:
+  chartHome: ../../../charts
+
+resources:
+  - storage.yaml
+
+helmCharts:
+  - name: neoshowcase
+    includeCRDs: true
+    namespace: ns-system
+    releaseName: ns
+    valuesFile: values.yaml
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ns-controller
+        namespace: ns-system
+      spec:
+        template:
+          spec:
+            initContainers:
+              - name: init-local-storage
+                imagePullPolicy: Never
+                command: ["mkdir", "-p", "/data/artifacts", "/data/buildlogs"]
+                volumeMounts:
+                  - name: local-storage
+                    mountPath: /data
+
+replacements:
+  - source:
+      kind: Deployment
+      name: ns-controller
+      namespace: ns-system
+      fieldPath: spec.template.spec.containers.[name=controller].image
+    targets:
+      - select:
+          kind: Deployment
+          name: ns-controller
+          namespace: ns-system
+        fieldPaths:
+          - spec.template.spec.initContainers.[name=init-local-storage].image
+        options:
+          create: true
+
+secretGenerator:
+  - name: ns
+    namespace: ns-system
+    literals:
+      - db-password=password
+      - mariadb-password=password
+      - mongodb-password=password
+      - registry-password=
+      - controller-token=my-super-secret-token
+      - gitea-token=
+
+  - name: ns-keys
+    namespace: ns-system
+    files:
+      - keys/id_ed25519

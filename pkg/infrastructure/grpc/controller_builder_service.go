@@ -171,14 +171,17 @@ func (s *ControllerBuilderService) ConnectBuilder(ctx context.Context, st pbconn
 	slog.InfoContext(ctx, "new builder connection", "id", id)
 	defer slog.InfoContext(ctx, "builder connection closed", "id", id)
 
-	s.idle.Publish(struct{}{})
-
 	ctx, cancel := context.WithCancel(ctx)
-	reqSender := make(chan *pb.BuilderRequest)
+	// Requests may be sent as soon as the connection is registered, which is before they are received below.
+	// Those that do not fit are dropped.
+	reqSender := make(chan *pb.BuilderRequest, 10)
 	conn := &builderConnection{reqSender: reqSender}
 	s.lock.Lock()
 	s.builderConnections = append(s.builderConnections, conn)
 	s.lock.Unlock()
+
+	// Only now can queued builds be given to the builder.
+	s.idle.Publish(struct{}{})
 
 	defer func() {
 		s.lock.Lock()

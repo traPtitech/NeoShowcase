@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mariadb
+
+spec:
+  replicas: 1
+  serviceName: mariadb
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: mariadb
+
+  template:
+    metadata:
+      labels:
+        app: mariadb
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: mariadb-data
+
+      containers:
+        - name: mariadb
+          imagePullPolicy: Always
+          args:
+            - mariadbd
+            - --character-set-server=utf8mb4
+            - --collation-server=utf8mb4_unicode_ci
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              value: password
+            - name: MYSQL_DATABASE
+              value: neoshowcase
+          ports:
+            - name: mariadb
+              containerPort: 3306
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql

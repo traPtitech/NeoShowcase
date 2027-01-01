@@ -1,7 +1,7 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
-import { A } from '@solidjs/router'
 import { type Component, Show } from 'solid-js'
 import type { Application, Build } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import { OptionalBoundary } from '/@/components/layouts/OptionalBoundary'
 import Badge from '/@/components/UI/Badge'
 import { ToolTip } from '/@/components/UI/ToolTip'
 import type { CommitsMap } from '/@/libs/api'
@@ -17,9 +17,10 @@ export interface Props {
 
 export const BuildRow: Component<Props> = (props) => {
   const commit = () => props.commits?.[props.build.commit]
+  const hash = () => `Build at ${shortSha(props.build.commit)}`
   const commitHeadline = () => {
     const c = commit()
-    if (!c) return `Build at ${shortSha(props.build.commit)}`
+    if (!c) return hash()
     return c.message.split('\n')[0]
   }
   const commitDetails = () => {
@@ -31,7 +32,7 @@ export const BuildRow: Component<Props> = (props) => {
       <>
         {c.authorName}
         <span>, </span>
-        <ToolTip props={{ content: localeString }}>
+        <ToolTip content={localeString}>
           <span>{diff()}</span>
         </ToolTip>
         <span>, </span>
@@ -41,40 +42,47 @@ export const BuildRow: Component<Props> = (props) => {
   }
 
   return (
-    <A href={`/apps/${props.build.applicationId}/builds/${props.build.id}`}>
-      <div class="w-full cursor-pointer bg-ui-primary p-4 pl-5 hover:bg-color-overlay-ui-primary-to-black-alpha-50">
+    <a href={`/apps/${props.build.applicationId}/builds/${props.build.id}`}>
+      <div class="motion-tint bg-ui-primary hover:bg-color-overlay-ui-primary-to-black-alpha-50 w-full cursor-pointer p-4 pl-5">
         <div class="flex w-full items-center gap-2">
           <BuildStatusIcon state={props.build.status} />
-          <div class="h4-regular w-auto truncate text-text-black">{commitHeadline()}</div>
+          <div class="h4-regular text-text-black w-auto truncate">
+            <OptionalBoundary fallback={hash()}>{commitHeadline()}</OptionalBoundary>
+          </div>
           <Show when={props.isCurrent}>
-            <ToolTip props={{ content: 'このビルドがデプロイされています' }}>
+            <ToolTip content="このビルドがデプロイされています" class="shrink-0">
               <Badge variant="success">Current</Badge>
             </ToolTip>
           </Show>
           <div class="grow-1" />
-          <Show when={props.build.queuedAt}>
-            {(nonNullQueuedAt) => {
-              const diff = diffHuman(timestampDate(nonNullQueuedAt()))
-              const localeString = timestampDate(nonNullQueuedAt()).toLocaleString()
+          <Show when={props.build.queuedAt} keyed>
+            {(queuedAt) => {
+              const date = timestampDate(queuedAt)
+              const diff = diffHuman(date)
               return (
-                <ToolTip props={{ content: localeString }}>
-                  <div class="caption-regular shrink-0 text-text-grey">{diff()}</div>
+                <ToolTip content={date.toLocaleString()} class="shrink-0">
+                  <div class="caption-regular text-text-grey whitespace-nowrap">{diff()}</div>
                 </ToolTip>
               )
             }}
           </Show>
         </div>
-        <div class="caption-regular flex w-full items-center gap-1 pl-8 text-text-grey">
-          <div class="w-fit truncate">{commitDetails()}</div>
-          <div class="grow-1" />
-          <Show when={props.app}>
-            <div class="ml-auto flex w-fit items-center truncate text-right">
-              <div class="i-material-symbols:deployed-code-outline shrink-0 text-xl/5" />
-              {props.app!.name}
-            </div>
-          </Show>
+        <div class="caption-regular text-text-grey flex w-full items-center gap-1 pl-8">
+          <div class="w-fit truncate">
+            <OptionalBoundary fallback={shortSha(props.build.commit)}>{commitDetails()}</OptionalBoundary>
+          </div>
+          <OptionalBoundary>
+            <Show when={props.app} keyed>
+              {(app) => (
+                <div class="ml-auto flex max-w-1/2 shrink-0 items-center">
+                  <div class="i-material-symbols:deployed-code-outline shrink-0 text-xl/5" />
+                  <div class="truncate">{app.name}</div>
+                </div>
+              )}
+            </Show>
+          </OptionalBoundary>
         </div>
       </div>
-    </A>
+    </a>
   )
 }

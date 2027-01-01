@@ -1,9 +1,9 @@
 import { type Component, createMemo, createSignal, For, Show } from 'solid-js'
-import { VList } from 'virtua/solid'
 import type { User } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { styled } from '/@/components/styled-components'
 import { Button } from '/@/components/UI/Button'
 import UserAvatar from '/@/components/UI/UserAvater'
+import { animateList } from '/@/libs/motion/list'
 import useModal from '/@/libs/useModal'
 import ModalDeleteConfirm from '../UI/ModalDeleteConfirm'
 import { TextField } from '../UI/TextField'
@@ -17,7 +17,7 @@ const UsersContainer = styled('div', 'h-auto max-h-full w-full overflow-y-auto r
 
 const UserRowContainer = styled('div', 'flex w-full items-center gap-2 px-5 py-4')
 
-const UserName = styled('div', 'w-full text-medium text-text-black')
+const UserName = styled('div', 'w-full min-w-0 text-medium text-text-black')
 
 const AddOwners: Component<{
   nonOwners: User[]
@@ -43,24 +43,26 @@ const AddOwners: Component<{
         when={filteredUsers().length !== 0}
         fallback={
           <UserPlaceholder>
-            <div class="i-material-symbols:search shrink-0 text-20/20" />
+            <div class="i-material-symbols:search text-20/20 shrink-0" />
             No Users Found
           </UserPlaceholder>
         }
       >
-        <VList data={filteredUsers()} class="rounded-lg border border-ui-border">
-          {(user) => (
-            <div class="w-full border-ui-border border-b">
-              <UserRowContainer>
-                <UserAvatar user={user} size={32} />
-                <UserName>{user.name}</UserName>
-                <Button variants="ghost" size="small" onClick={() => props.addOwner(user)}>
-                  Add
-                </Button>
-              </UserRowContainer>
-            </div>
-          )}
-        </VList>
+        <div ref={animateList()} class="border-ui-border min-h-0 flex-1 overflow-y-auto rounded-lg border">
+          <For each={filteredUsers()} keyed={(user) => user.id}>
+            {(user) => (
+              <div class="border-ui-border w-full [&:not(:last-child)]:border-b">
+                <UserRowContainer>
+                  <UserAvatar user={user()} size={32} />
+                  <UserName>{user().name}</UserName>
+                  <Button variants="ghost" size="small" onClick={() => props.addOwner(user())}>
+                    Add
+                  </Button>
+                </UserRowContainer>
+              </div>
+            )}
+          </For>
+        </div>
       </Show>
     </div>
   )
@@ -150,9 +152,7 @@ const OwnerList: Component<{
           onClick={openAddUserModal}
           disabled={!props.hasPermission}
           tooltip={{
-            props: {
-              content: !props.hasPermission ? '設定を変更するにはオーナーになる必要があります' : undefined,
-            },
+            content: !props.hasPermission ? '設定を変更するにはオーナーになる必要があります' : undefined,
           }}
         >
           Add Owners
@@ -164,9 +164,11 @@ const OwnerList: Component<{
           </AddUserModal.Body>
         </AddUserModal.Container>
       </div>
-      <UsersContainer>
-        <For each={filteredOwners()}>
-          {(owner) => <OwnerRow user={owner} deleteOwner={props.hasPermission ? props.handleDeleteOwner : undefined} />}
+      <UsersContainer ref={animateList({ resize: true })}>
+        <For each={filteredOwners()} keyed={(owner) => owner.id}>
+          {(owner) => (
+            <OwnerRow user={owner()} deleteOwner={props.hasPermission ? props.handleDeleteOwner : undefined} />
+          )}
         </For>
         <Show when={filteredOwners().length === 0}>
           <UserPlaceholder>No Owners Found</UserPlaceholder>

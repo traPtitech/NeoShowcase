@@ -1,0 +1,33 @@
+resources:
+  - ../base
+  - local-path-storage.yaml
+  - coredns.yaml
+
+patches:
+  - target:
+      version: v1
+      kind: Service
+      name: registry
+      namespace: registry
+    patch: |-
+      - op: add
+        path: /spec/clusterIP
+        value: 10.96.11.193
+  - target:
+      version: v1
+      kind: Service
+      name: traefik
+      namespace: traefik
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: ClusterIP
+  - target:
+      version: v1
+      kind: Service
+      name: ns-ssh
+      namespace: ns-system
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: ClusterIP

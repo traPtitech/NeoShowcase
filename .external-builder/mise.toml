@@ -1,0 +1,41 @@
+[env]
+CLUSTER_NAME = "{{ env.CLUSTER_NAME | default(value='ext-builder') }}"
+
+[tasks."k3d:up"]
+description = "Create the external builder cluster"
+run = 'k3d cluster create "$CLUSTER_NAME" --image rancher/k3s:latest --no-lb --k3s-arg "--disable=traefik,servicelb,metrics-server"'
+
+[tasks.import]
+description = "Build and import the builder image"
+depends = ["build"]
+run = 'k3d image import --cluster "$CLUSTER_NAME" ghcr.io/traptitech/ns-builder:main'
+
+[tasks.apply]
+description = "Deploy the external builder and reload CoreDNS"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+kustomize build ./manifest | kubectl --context "k3d-$CLUSTER_NAME" apply -f -
+kubectl --context "k3d-$CLUSTER_NAME" rollout restart deployment/coredns -n kube-system
+'''
+
+[tasks.scale]
+description = "Set the number of builder replicas (default 1)"
+run = 'kubectl --context "k3d-$CLUSTER_NAME" scale deployment/ns-builder --replicas="${REPLICAS:-1}"'
+
+[tasks.events]
+description = "Watch cluster events"
+run = 'kubectl --context "k3d-$CLUSTER_NAME" get events --watch'
+
+[tasks.logs]
+description = "Follow logs from all builder containers"
+run = 'kubectl --context "k3d-$CLUSTER_NAME" logs --prefix --timestamps --all-containers --max-log-requests=100 -l app=ns-builder -f'
+
+[tasks.up]
+description = "Create the cluster, deploy the external builder and watch events"
+run = [{ task = "k3d:up" }, { task = "import" }, { task = "apply" }, { task = "events" }]
+
+[tasks.down]
+description = "Delete the external builder cluster"
+alias = "k3d:down"
+run = 'k3d cluster delete "$CLUSTER_NAME"'

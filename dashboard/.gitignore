@@ -3,3 +3,7 @@ dist
 .pnpm-store
 
 !.vscode
+/playwright-report
+/test-results
+
+/e2e/.bin

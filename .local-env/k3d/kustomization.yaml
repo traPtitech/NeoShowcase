@@ -1,0 +1,21 @@
+resources:
+  - ../base
+  - coredns-patch
+  - host-storage.yaml
+
+# Enable the matching component here when enabling Loki or Gitea in the shared manifests.
+# components:
+#   - loki
+#   - gitea
+
+patches:
+  - path: host-claims.yaml
+  - target:
+      version: v1
+      kind: Service
+      name: registry
+      namespace: registry
+    patch: |-
+      - op: add
+        path: /spec/clusterIP
+        value: 10.43.11.193

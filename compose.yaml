@@ -1,3 +1,13 @@
+include:
+  - path: ./.local-env/compose/compose-db.yaml
+    project_directory: .
+    env_file: ./.local-env/base/db/images.env
+
+x-dev-volume: &dev-volume
+  type: bind
+  bind:
+    create_host_path: true
+
 services:
   ns-gateway:
     build:
@@ -6,9 +16,11 @@ services:
     command: --debug --loglevel=trace --config=/config.yaml
     restart: always
     volumes:
-      - ./.local-dev/config/ns.yaml:/config.yaml
-      - ./.local-dev/local-storage:/data
-      - ./.local-dev/keys:/keys
+      - ./.local-env/compose/ns.yaml:/config.yaml
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/local-storage
+        target: /data
+      - ./.local-env/base/ns-system/keys:/keys
       - ~/.ssh/known_hosts:/root/.ssh/known_hosts
     labels:
       - "traefik.enable=true"
@@ -64,14 +76,19 @@ services:
     restart: always
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./.local-dev/config/ns.yaml:/config.yaml
-      - ./.local-dev/local-storage:/data
-      - ./.local-dev/keys:/keys
-      - ./.local-dev/traefik:/opt/traefik/conf
+      - ./.local-env/compose/ns.yaml:/config.yaml
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/local-storage
+        target: /data
+      - ./.local-env/base/ns-system/keys:/keys
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/traefik
+        target: /opt/traefik/conf
       - ~/.ssh/known_hosts:/root/.ssh/known_hosts
     ports:
       # for debug
       - 10000:10000
+      - 10001:10001
     depends_on:
       mysql:
         condition: service_healthy
@@ -97,7 +114,7 @@ services:
   #    command: --config=/config.yaml
   #    restart: always
   #    volumes:
-  #      - ./.local-dev/config/ns.yaml:/config.yaml
+  #      - ./.local-env/compose/ns.yaml:/config.yaml
   #    depends_on:
   #      mysql:
   #        condition: service_healthy
@@ -107,12 +124,12 @@ services:
   #      - default
 
   ns-auth:
-    image: ghcr.io/traptitech/traefik-forward-auth:3.3.4@sha256:6f1e7c0cccf869e068f3f483f472401c05fa55c6d2f267de8015cdcd62eea956
+    image: ghcr.io/traptitech/traefik-forward-auth:4.0.1@sha256:820992ca191a1ff5792f5ba9f50c8e0ed0de498830225a096a11b6cc7830b46d
     restart: always
     command:
       - --config=/config.yaml
     volumes:
-      - ./.local-dev/config/ns-auth.yaml:/config.yaml
+      - ./.local-env/base/auth/ns-auth.yaml:/config.yaml
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.ns_auth.rule=Host(`auth.local.trapti.tech`)"
@@ -138,11 +155,20 @@ services:
       target: ns-builder
     command: --debug --loglevel=trace --config=/config.yaml
     restart: always
+    # Build containers are labeled with the hostname, and are reclaimed by a builder with the same hostname
+    # after the builder is recreated in the middle of a build.
+    hostname: ns-builder
     volumes:
-      - ./.local-dev/config/ns.yaml:/config.yaml
-      - ./.local-dev/keys:/keys
-      - ./.local-dev/local-storage:/data
-      - ./.local-dev/buildkitd-sock:/run/buildkit
+      # Buildpack builds run in containers created for each build.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./.local-env/compose/ns.yaml:/config.yaml
+      - ./.local-env/base/ns-system/keys:/keys
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/local-storage
+        target: /data
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/buildkitd-sock
+        target: /run/buildkit
       - ~/.ssh/known_hosts:/root/.ssh/known_hosts
     depends_on:
       mysql:
@@ -154,46 +180,16 @@ services:
     networks:
       - default
 
-  buildpack-install:
-    build:
-      context: .
-      target: ns
-    restart: "no"
-    entrypoint: cp /app/ns /ns-bin
-    volumes:
-      - binary:/ns-bin
-
-  buildpack:
-    image: paketobuildpacks/builder-jammy-full:latest
-    restart: always
-    entrypoint:
-      - /ns-bin/ns
-      - buildpack-helper
-    command: --debug --loglevel=trace --config=/config.yaml
-    expose:
-      - 1235
-    volumes:
-      - binary:/ns-bin
-      - ./.local-dev/config/ns.yaml:/config.yaml
-    depends_on:
-      buildpack-install:
-        condition: service_completed_successfully
-    networks:
-      - default
-    healthcheck:
-      test: curl -s -o /dev/null http://localhost:1235/
-      interval: 1s
-      timeout: 10s
-      retries: 60
-
   buildkitd:
     image: moby/buildkit:latest
     restart: always
     privileged: true
     command: --addr unix:///run/buildkit/buildkitd.sock
     volumes:
-      - ./.local-dev/buildkitd-sock:/run/buildkit
-      - ./.local-dev/buildkitd/buildkitd.toml:/etc/buildkit/buildkitd.toml
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/buildkitd-sock
+        target: /run/buildkit
+      - ./.local-env/base/ns-system/buildkitd.toml:/etc/buildkit/buildkitd.toml
     networks:
       - default
     deploy:
@@ -206,7 +202,7 @@ services:
       timeout: 10s
       retries: 60
 
-  # Runs the build tests against buildkitd, buildpack and registry above.
+  # Runs the build tests against buildkitd and registry above. Buildpack builds run in containers on the host Docker daemon.
   # Run with: docker compose run --rm builder-test
   builder-test:
     profiles:
@@ -214,6 +210,8 @@ services:
     build:
       context: .
       target: builder
+    # The token server for registry-token runs in the tests, at the address the hostname resolves to in this container.
+    hostname: builder-test.local
     working_dir: /work
     entrypoint:
       - go
@@ -226,27 +224,59 @@ services:
       ENABLE_BUILD_TESTS: "true"
     volumes:
       - .:/work
-      - ./.local-dev/buildkitd-sock:/run/buildkit
+      - /var/run/docker.sock:/var/run/docker.sock
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/buildkitd-sock
+        target: /run/buildkit
       - go-mod-cache:/go/pkg/mod
       - go-build-cache:/root/.cache/go-build
     depends_on:
       buildkitd:
         condition: service_healthy
-      buildpack:
-        condition: service_healthy
       registry:
+        condition: service_healthy
+      registry-token:
         condition: service_healthy
     networks:
       - default
 
+  # A registry with token authentication like the one in production, for the build tests of builder-test.
+  # The token server runs in the tests on builder-test, and signs tokens with the key of the certificate below.
+  # Only builder-test can reach the token server, as buildkitd fetches tokens for this registry through the builder.
+  registry-token:
+    profiles:
+      - test
+    image: registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    environment:
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+      REGISTRY_HTTP_ADDR: :80
+      REGISTRY_HTTP_DEBUG_ADDR: :5002
+      REGISTRY_AUTH_TOKEN_REALM: http://builder-test.local:5001/token
+      REGISTRY_AUTH_TOKEN_SERVICE: registry-token.local
+      REGISTRY_AUTH_TOKEN_ISSUER: ns-build-test
+      REGISTRY_AUTH_TOKEN_ROOTCERTBUNDLE: /etc/registry/token.crt
+    volumes:
+      - ./pkg/usecase/builder/testdata/registry-token/token.crt:/etc/registry/token.crt:ro
+    networks:
+      default:
+        aliases:
+          - "registry-token.local"
+    healthcheck:
+      test: wget -q --spider http://localhost:5002/debug/health
+      interval: 1s
+      timeout: 10s
+      retries: 60
+
   static-server:
-    image: caddy:2-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: always
     environment:
       # Do not bind to all addresses in production!
       CADDY_ADMIN: ":2019"
     volumes:
-      - ./.local-dev/staticsite/artifacts:/artifacts
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/staticsite/artifacts
+        target: /artifacts
     networks:
       - default
 
@@ -257,9 +287,13 @@ services:
     command: --debug --loglevel=trace --config=/config.yaml
     restart: always
     volumes:
-      - ./.local-dev/config/ns.yaml:/config.yaml
-      - ./.local-dev/staticsite/artifacts:/artifacts
-      - ./.local-dev/local-storage:/data
+      - ./.local-env/compose/ns.yaml:/config.yaml
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/staticsite/artifacts
+        target: /artifacts
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/local-storage
+        target: /data
     depends_on:
       mysql:
         condition: service_healthy
@@ -286,7 +320,7 @@ services:
       - default
 
   registry:
-    image: registry:3@sha256:d4032d4cc323c1731c707931ecada07a53076eac38e3b61ae57533f170f2c6c3
+    image: registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
     restart: always
     environment:
       REGISTRY_STORAGE_DELETE_ENABLED: "true"
@@ -298,9 +332,11 @@ services:
       - "traefik.http.routers.registry.rule=Host(`registry.local`)"
       - "traefik.http.services.registry.loadbalancer.server.port=80"
     volumes:
-      - ./.local-dev/registry/entrypoint.sh:/entrypoint.sh
-      - ./.local-dev/registry/gc.sh:/gc.sh
-      - ./.local-dev/registry-data:/var/lib/registry
+      - ./.local-env/base/registry/entrypoint.sh:/entrypoint.sh
+      - ./.local-env/base/registry/gc.sh:/gc.sh
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/registry-data
+        target: /var/lib/registry
     networks:
       default:
         aliases:
@@ -327,42 +363,8 @@ services:
     networks:
       - default
 
-  mysql:
-    image: mariadb:11.8@sha256:c4124d1afa875e47f2892edf26b482fa54f796e2f342d3717a04ca091a22a9bd
-    restart: always
-    environment:
-      MYSQL_ROOT_PASSWORD: password
-      MYSQL_DATABASE: neoshowcase
-    command: mariadbd --character-set-server=utf8 --collation-server=utf8_general_ci
-    healthcheck:
-      test: mariadb --user=root --password=password --execute "SHOW DATABASES;"
-      interval: 1s
-      timeout: 10s
-      retries: 60
-    volumes:
-      - ./.local-dev/mysql:/var/lib/mysql
-    ports:
-      - "5004:3306"
-    networks:
-      - default
-      - apps
-
-  mongo:
-    image: mongo:7@sha256:8bb4442761a63a8dda452744082cdac9644b429807eb977b42324a63cef59ca4
-    restart: always
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: root
-      MONGO_INITDB_ROOT_PASSWORD: password
-    volumes:
-      - ./.local-dev/mongo:/data/db
-    ports:
-      - "5010:27017"
-    networks:
-      - default
-      - apps
-
   adminer:
-    image: adminer:6.2.0@sha256:400af848ac3f57938abde4867677df1b195674d232c8896a27d111d04b9c088c
+    image: adminer:6.3.1@sha256:7fee0b5a0992f5641b47d4dc788468dbf044fd0487a57500b349f135dbd65886
     restart: always
     environment:
       ADMINER_DEFAULT_SERVER: mysql
@@ -375,20 +377,23 @@ services:
       - default
 
   grafana:
-    image: grafana/grafana:13.3.0
+    image: grafana/grafana:13.3.2
     restart: always
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.grafana.rule=Host(`grafana.local.trapti.tech`)"
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
     volumes:
-      - ./.local-dev/grafana:/var/lib/grafana
-      - ./.local-dev/config/grafana.ini:/etc/grafana/grafana.ini:ro
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/grafana
+        target: /var/lib/grafana
+      - ./.local-env/base/monitor/grafana/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ./.local-env/compose/grafana-datasources.yaml:/var/lib/grafana/provisioning/datasources/loki.yaml:ro
     networks:
       - default
 
   loki:
-    image: grafana/loki:3.7.9
+    image: grafana/loki:3.7.11
     command: "-config.file /etc/loki/loki.yaml"
     restart: always
     labels:
@@ -397,8 +402,10 @@ services:
       - "traefik.http.routers.loki.rule=Host(`loki.local.trapti.tech`)"
       - "traefik.http.services.loki.loadbalancer.server.port=3100"
     volumes:
-      - ./.local-dev/loki:/var/lib/loki
-      - ./.local-dev/config/loki.yaml:/etc/loki/loki.yaml:ro
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/loki
+        target: /var/lib/loki
+      - ./.local-env/base/monitor/loki/loki.yaml:/etc/loki/loki.yaml:ro
     networks:
       - default
 
@@ -407,28 +414,39 @@ services:
     command: "-config.file /etc/promtail/promtail.yaml"
     restart: always
     volumes:
-      - ./.local-dev/config/promtail.yaml:/etc/promtail/promtail.yaml
-      - ./.local-dev/promtail:/var/run/promtail
+      - ./.local-env/compose/promtail.yaml:/etc/promtail/promtail.yaml
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/promtail
+        target: /var/run/promtail
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - default
 
+  alloy-metrics:
+    image: grafana/alloy:v1.22.0
+    restart: always
+    command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/metrics"]
+    environment:
+      VICTORIA_METRICS_URL: http://victoria-metrics:8428
+    volumes:
+      - ./.local-env/compose/metrics.alloy:/etc/alloy/metrics/metrics.alloy:ro
+      - ./.local-env/base/alloy/victoria-metrics.alloy:/etc/alloy/metrics/victoria-metrics.alloy:ro
+
   victoria-metrics:
-    image: victoriametrics/victoria-metrics:v1.155.0
+    image: victoriametrics/victoria-metrics:v1.157.0
     command:
-      - --promscrape.config=/etc/config/prometheus.yml
-      - --promscrape.maxScrapeSize=256MB
       - --maxLabelsPerTimeseries=128
       - --storageDataPath=/data
       - --retentionPeriod=7d
     expose:
       - 8428
     volumes:
-      - ./.local-dev/config/prometheus.yml:/etc/config/prometheus.yml:ro
-      - ./.local-dev/victoria-metrics:/data
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/victoria-metrics
+        target: /data
 
   cadvisor:
-    image: ghcr.io/google/cadvisor:0.60
+    image: ghcr.io/google/cadvisor:0.61
     privileged: true
     devices:
       - /dev/kmsg
@@ -450,10 +468,10 @@ services:
       - --provider.name=docker
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./.local-dev/config/sablier.yaml:/etc/sablier/sablier.yaml
+      - ./.local-env/compose/sablier.yaml:/etc/sablier/sablier.yaml
 
   traefik:
-    image: traefik:v3.7.17@sha256:30ff62491aacdb862ceb8c9edcf2627da638d7deafdd4b6dab32fe34f8aa3e90
+    image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
     restart: always
     command:
       - --api.insecure=true
@@ -473,7 +491,7 @@ services:
       - --metrics.prometheus=true
       - --metrics.prometheus.entrypoint=metrics
       - --experimental.plugins.sablier.modulename=github.com/sablierapp/sablier-traefik-plugin
-      - --experimental.plugins.sablier.version=v1.4.0
+      - --experimental.plugins.sablier.version=v1.5.1
     ports:
       - "80:80"
       - "443:443"
@@ -482,7 +500,10 @@ services:
       - "9100:9100"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./.local-dev/traefik:/opt/neoshowcase/conf
+      - <<: *dev-volume
+        source: ${NS_DEV_COMPOSE_VOLUMES_DIR:-./.local-env/volumes/compose}/traefik
+        target: /opt/neoshowcase/conf
+      - ./.local-env/compose/traefik-middlewares.yaml:/opt/neoshowcase/conf/middlewares.yaml:ro
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.traefik_dashboard.rule=Host(`traefik.local.trapti.tech`)"
@@ -496,11 +517,12 @@ services:
       - apps
 
 networks:
-  default: {}
+  default:
+    # Named so that buildpack build containers can be connected to it (components.builder.buildpack.docker.network).
+    name: neoshowcase_default
   apps:
     name: neoshowcase_apps
 
 volumes:
-  binary:
   go-mod-cache:
   go-build-cache:

@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: gitea-data
+spec:
+  accessModes: [ReadWriteOnce]
+  capacity:
+    storage: 5Gi
+  claimRef:
+    name: gitea-data
+    namespace: gitea
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  local:
+    path: /work/.local-dev/gitea
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists

@@ -1,29 +1,19 @@
-import { type Component, createSignal, For } from 'solid-js'
+import { type Component, For } from 'solid-js'
 
-import type { Application, Build, Repository } from '/@/api/neoshowcase/protobuf/gateway_pb'
+import type { Application, Build } from '/@/api/neoshowcase/protobuf/gateway_pb'
 import { Button } from '/@/components/UI/Button'
 
-import { useApplicationData } from '/@/routes'
+import { useApplicationData } from '/@/features/application/data'
 import { BuildRow } from '../build/BuildRow'
 import { List } from '../List'
 
 const AppLatestBuilds: Component<{
   app: Application
-  refetch: () => Promise<void>
-  repo: Repository
-  startApp: () => Promise<void>
+  startApp: () => void
+  busy: boolean
   sortedBuilds: Build[]
-  hasPermission: boolean
 }> = (props) => {
   const { commits } = useApplicationData()
-
-  const [disabled, setDisabled] = createSignal(false)
-
-  const startApp = async () => {
-    setDisabled(true)
-    await props.startApp()
-    setDisabled(false)
-  }
 
   // 最新5件のビルド
   const latestBuilds = () => props.sortedBuilds.slice(0, 4)
@@ -32,23 +22,24 @@ const AppLatestBuilds: Component<{
     <List.Container>
       <For
         each={latestBuilds()}
+        keyed={(build) => build.id}
         fallback={
           <List.PlaceHolder>
-            <div class="i-material-symbols:deployed-code-outline shrink-0 text-20/20" />
+            <div class="i-material-symbols:deployed-code-outline text-20/20 shrink-0" />
             No Builds
             <Button
               variants="primary"
               size="medium"
-              onClick={startApp}
+              onClick={props.startApp}
               leftIcon={<div class="i-material-symbols:add shrink-0 text-2xl/6" />}
-              loading={disabled()}
+              loading={props.busy}
             >
               Start App to Trigger Builds
             </Button>
           </List.PlaceHolder>
         }
       >
-        {(build) => <BuildRow build={build} commits={commits()} isCurrent={build.id === props.app.currentBuild} />}
+        {(build) => <BuildRow build={build()} commits={commits()} isCurrent={build().id === props.app.currentBuild} />}
       </For>
     </List.Container>
   )
