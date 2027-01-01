@@ -269,32 +269,25 @@ const bulkUpdateStateChunkSize = 500
 // bulkUpdateStateQuery builds one UPDATE that sets container and container_message of each given app.
 // IDs without a row are ignored; no row is inserted.
 func bulkUpdateStateQuery(states []*domain.Container) (string, []any) {
-	var containerCase, messageCase, inList strings.Builder
+	// The args follow the order of the placeholders in the query: container, container_message, then the IN list.
 	args := make([]any, 0, len(states)*5)
-	containerArgs := make([]any, 0, len(states)*2)
-	messageArgs := make([]any, 0, len(states)*2)
-	idArgs := make([]any, 0, len(states))
-	for i, state := range states {
-		containerCase.WriteString(" WHEN ? THEN ?")
-		containerArgs = append(containerArgs, state.ApplicationID, repoconvert.ContainerStateMapper.FromMust(state.State))
-		messageCase.WriteString(" WHEN ? THEN ?")
-		messageArgs = append(messageArgs, state.ApplicationID, state.Message)
-		if i > 0 {
-			inList.WriteString(", ")
-		}
-		inList.WriteString("?")
-		idArgs = append(idArgs, state.ApplicationID)
+	for _, state := range states {
+		args = append(args, state.ApplicationID, repoconvert.ContainerStateMapper.FromMust(state.State))
 	}
-	args = append(args, containerArgs...)
-	args = append(args, messageArgs...)
-	args = append(args, idArgs...)
+	for _, state := range states {
+		args = append(args, state.ApplicationID, state.Message)
+	}
+	for _, state := range states {
+		args = append(args, state.ApplicationID)
+	}
 
+	whens := strings.Repeat(" WHEN ? THEN ?", len(states))
 	query := fmt.Sprintf(
 		"UPDATE `%s` SET `%s` = CASE `%s`%s END, `%s` = CASE `%s`%s END WHERE `%s` IN (%s)",
 		models.TableNames.Applications,
-		models.ApplicationColumns.Container, models.ApplicationColumns.ID, containerCase.String(),
-		models.ApplicationColumns.ContainerMessage, models.ApplicationColumns.ID, messageCase.String(),
-		models.ApplicationColumns.ID, inList.String(),
+		models.ApplicationColumns.Container, models.ApplicationColumns.ID, whens,
+		models.ApplicationColumns.ContainerMessage, models.ApplicationColumns.ID, whens,
+		models.ApplicationColumns.ID, strings.TrimPrefix(strings.Repeat(", ?", len(states)), ", "),
 	)
 	return query, args
 }
