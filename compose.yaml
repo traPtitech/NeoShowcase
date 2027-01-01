@@ -423,7 +423,7 @@ services:
       - default
 
   alloy-metrics:
-    image: grafana/alloy:v1.22.0
+    image: grafana/alloy:v1.23.0
     restart: always
     command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/metrics"]
     environment:
