@@ -47,9 +47,10 @@ const mount = async (url: string, setup?: (backend: Ctx['backend']) => void): Pr
 const kobalteReadOnConstruct =
   /^\[STRICT_READ_UNTRACKED\].*(in <(K[A-Z][\w.]*|Tooltip|TextFieldInputBase|ComboboxBase)>|at node_modules\/.*@kobalte)/s
 
-// Polled data is mostly what it was, and Kobalte's toaster copies a toast that it dismisses.
+// Polled data is mostly what it was, and Kobalte's toaster copies a toast that it dismisses. @solidjs/router creates
+// the memo of a search param under <Router> on its first read (https://github.com/solidjs/solid-router/issues/760).
 const notOurs =
-  /^\[UNSTABLE_MEMO_OUTPUT\].*"createDeferredFetch\.read"|^\[IMMUTABLE_UPDATE_IN_STORE\].*"store\.toasts\.\d+"/
+  /^\[UNSTABLE_MEMO_OUTPUT\].*"createDeferredFetch\.read"|^\[IMMUTABLE_UPDATE_IN_STORE\].*"store\.toasts\.\d+"|^\[RUN_WITH_ANCESTOR_OWNER\].*\n {2}in .*<Router>\n/
 
 // Attribution also gives advice: on timing, which says nothing here (the backend answers at once, modules are compiled
 // on demand), on effects that write what they read (Formisch, Kobalte, the trailing empty row of the environment
