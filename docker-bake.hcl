@@ -41,6 +41,15 @@ target "base" {
     "linux/amd64",
     "linux/arm64",
   ]
+  attest = [
+    {
+      type = "provenance"
+      mode = "max"
+    },
+    {
+      type = "sbom"
+    },
+  ]
 }
 
 target "ns-dashboard" {
