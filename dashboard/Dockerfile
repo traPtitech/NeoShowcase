@@ -1,5 +1,5 @@
 # The pnpm version is decided by packageManager in package.json; this image only bootstraps pnpm.
-FROM --platform=$BUILDPLATFORM ghcr.io/pnpm/pnpm:12@sha256:a786cedd8eb12b4952d107fc1fd803b1f5dbd09bbe6b3ff324bdbabcb582e842 AS pnpm
+FROM --platform=$BUILDPLATFORM ghcr.io/pnpm/pnpm:12@sha256:e995993dd0438c025b50b4aa23206755956c391793a3ee3ad84afe34e843a881 AS pnpm
 
 FROM --platform=$BUILDPLATFORM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS base
 
