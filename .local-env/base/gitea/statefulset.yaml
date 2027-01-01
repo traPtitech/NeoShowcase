@@ -21,7 +21,7 @@ spec:
             claimName: gitea-data
       containers:
       - name: gitea
-        image: docker.gitea.com/gitea:1.27.3
+        image: docker.gitea.com/gitea:29.0.0
         ports:
         - containerPort: 3000
           name: http
