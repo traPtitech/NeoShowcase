@@ -3,7 +3,7 @@ APPLE_CONTAINER_CLUSTER_NAME = "{{ env.APPLE_CONTAINER_CLUSTER_NAME | default(va
 
 [tasks."apple-container:cluster-up"]
 description = "Create an Apple Container cluster with a shared image store"
-tools = { kubectl = "1.36.1" }
+tools = { kubectl = "1.38.0" }
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
@@ -92,7 +92,7 @@ run = { task = "apple-container:build" }
 
 [tasks."apple-container:apply"]
 description = "Apply manifests to the Apple Container cluster"
-tools = { kubectl = "1.36.1" }
+tools = { kubectl = "1.38.0" }
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
@@ -118,7 +118,7 @@ bash apply-kubernetes.sh "$kubectl_bin" "$APPLE_CONTAINER_CLUSTER_NAME" apple-co
 
 [tasks."apple-container:forward"]
 description = "Forward Apple Container cluster HTTP and HTTPS to the Mac"
-tools = { kubectl = "1.36.1" }
+tools = { kubectl = "1.38.0" }
 run = '''
 # Explicit loopback binds on these ports require privileges on macOS.
 exec kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" \
@@ -127,7 +127,7 @@ exec kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" \
 
 [tasks."apple-container:forward:ssh"]
 description = "Forward the Apple Container cluster SSH service to localhost"
-tools = { kubectl = "1.36.1" }
+tools = { kubectl = "1.38.0" }
 run = '''
 exec kubectl --context "$APPLE_CONTAINER_CLUSTER_NAME" \
   -n ns-system port-forward service/ns-ssh 2201:2201
