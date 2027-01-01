@@ -491,7 +491,7 @@ services:
       - --metrics.prometheus=true
       - --metrics.prometheus.entrypoint=metrics
       - --experimental.plugins.sablier.modulename=github.com/sablierapp/sablier-traefik-plugin
-      - --experimental.plugins.sablier.version=v1.5.1
+      - --experimental.plugins.sablier.version=v1.6.0
     ports:
       - "80:80"
       - "443:443"
