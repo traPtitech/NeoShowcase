@@ -446,7 +446,7 @@ services:
         target: /data
 
   cadvisor:
-    image: ghcr.io/google/cadvisor:0.61
+    image: ghcr.io/google/cadvisor:0.62
     privileged: true
     devices:
       - /dev/kmsg
