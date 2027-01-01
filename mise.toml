@@ -4,16 +4,16 @@ node = "26"
 pnpm = "12" # bootstrap only; the exact version is packageManager in dashboard/package.json
 
 k3d = "5.9.0"
-kubectl = "1.37.3"
+kubectl = "1.38.0"
 kustomize = "5.8.3"
-helm = "4.3.2"
+helm = "4.3.3"
 
-golangci-lint = "2.15.0"
-tbls = "1.97.0"
-buf = "1.75.0"
+golangci-lint = "2.16.0"
+tbls = "1.98.0"
+buf = "1.76.0"
 "go:github.com/aarondl/sqlboiler/v4" = "4.19.7"
 "go:github.com/aarondl/sqlboiler/v4/drivers/sqlboiler-mysql" = "4.19.7"
-"go:github.com/sqldef/sqldef/v3/cmd/mysqldef" = "3.11.31"
+"go:github.com/sqldef/sqldef/v3/cmd/mysqldef" = "3.12.0"
 
 [env]
 _.file = ".env"
