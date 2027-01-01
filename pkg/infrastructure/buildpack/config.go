@@ -4,7 +4,7 @@ import "github.com/traPtitech/neoshowcase/pkg/domain/builder"
 
 // DefaultImage is the builder image of Cloud Native Buildpacks used when none is configured.
 // Its tag is pinned so that every step of a build, and every builder, runs the same image.
-const DefaultImage = "paketobuildpacks/builder-jammy-full:0.3.724"
+const DefaultImage = "paketobuildpacks/builder-jammy-full:0.3.745"
 
 // DefaultRunAs is the build user of DefaultImage, used when none is configured.
 var DefaultRunAs = builder.UIDGID{UID: 1001, GID: 1000}
