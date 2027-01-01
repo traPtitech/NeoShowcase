@@ -24,7 +24,7 @@ spec:
 
       containers:
         - name: victoria-metrics
-          image: victoriametrics/victoria-metrics:v1.102.1
+          image: victoriametrics/victoria-metrics:v1.159.0
           imagePullPolicy: IfNotPresent
           args:
             - --maxLabelsPerTimeseries=128

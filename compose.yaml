@@ -433,7 +433,7 @@ services:
       - ./.local-env/base/alloy/victoria-metrics.alloy:/etc/alloy/metrics/victoria-metrics.alloy:ro
 
   victoria-metrics:
-    image: victoriametrics/victoria-metrics:v1.157.0
+    image: victoriametrics/victoria-metrics:v1.159.0
     command:
       - --maxLabelsPerTimeseries=128
       - --storageDataPath=/data
