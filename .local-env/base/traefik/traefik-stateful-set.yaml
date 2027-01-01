@@ -21,7 +21,7 @@ spec:
 
       containers:
         - name: traefik
-          image: traefik:v3.6.4
+          image: traefik:v3.8.3
           args:
             - --api.insecure
             - --providers.kubernetescrd
@@ -34,7 +34,7 @@ spec:
             - --entrypoints.traefik.address=:8080/tcp
             - --entrypoints.metrics.address=:9100/tcp
             - --experimental.plugins.sablier.modulename=github.com/sablierapp/sablier-traefik-plugin
-            - --experimental.plugins.sablier.version=v1.5.1
+            - --experimental.plugins.sablier.version=v1.6.0
             - --api.dashboard=true
             - --ping=true
             - --metrics.prometheus=true

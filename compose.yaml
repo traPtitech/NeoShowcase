@@ -124,7 +124,7 @@ services:
   #      - default
 
   ns-auth:
-    image: ghcr.io/traptitech/traefik-forward-auth:4.0.1@sha256:820992ca191a1ff5792f5ba9f50c8e0ed0de498830225a096a11b6cc7830b46d
+    image: ghcr.io/traptitech/traefik-forward-auth:4.0.2@sha256:eed9e56f574e2cd60ce95c61a3a6fccdc1ad72971ec0e6b433beb8e11adb65ce
     restart: always
     command:
       - --config=/config.yaml
@@ -246,7 +246,7 @@ services:
   registry-token:
     profiles:
       - test
-    image: registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    image: registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
     environment:
       REGISTRY_STORAGE_DELETE_ENABLED: "true"
       REGISTRY_HTTP_ADDR: :80
@@ -320,7 +320,7 @@ services:
       - default
 
   registry:
-    image: registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    image: registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
     restart: always
     environment:
       REGISTRY_STORAGE_DELETE_ENABLED: "true"
@@ -377,7 +377,7 @@ services:
       - default
 
   grafana:
-    image: grafana/grafana:13.3.2
+    image: grafana/grafana:13.4.1
     restart: always
     labels:
       - "traefik.enable=true"
@@ -423,7 +423,7 @@ services:
       - default
 
   alloy-metrics:
-    image: grafana/alloy:v1.22.0
+    image: grafana/alloy:v1.23.0
     restart: always
     command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/metrics"]
     environment:
@@ -433,7 +433,7 @@ services:
       - ./.local-env/base/alloy/victoria-metrics.alloy:/etc/alloy/metrics/victoria-metrics.alloy:ro
 
   victoria-metrics:
-    image: victoriametrics/victoria-metrics:v1.157.0
+    image: victoriametrics/victoria-metrics:v1.159.0
     command:
       - --maxLabelsPerTimeseries=128
       - --storageDataPath=/data
@@ -446,7 +446,7 @@ services:
         target: /data
 
   cadvisor:
-    image: ghcr.io/google/cadvisor:0.61
+    image: ghcr.io/google/cadvisor:0.62
     privileged: true
     devices:
       - /dev/kmsg
@@ -471,7 +471,7 @@ services:
       - ./.local-env/compose/sablier.yaml:/etc/sablier/sablier.yaml
 
   traefik:
-    image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+    image: traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
     restart: always
     command:
       - --api.insecure=true
@@ -491,7 +491,7 @@ services:
       - --metrics.prometheus=true
       - --metrics.prometheus.entrypoint=metrics
       - --experimental.plugins.sablier.modulename=github.com/sablierapp/sablier-traefik-plugin
-      - --experimental.plugins.sablier.version=v1.5.1
+      - --experimental.plugins.sablier.version=v1.6.0
     ports:
       - "80:80"
       - "443:443"
