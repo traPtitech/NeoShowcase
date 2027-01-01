@@ -85,6 +85,7 @@ jobs:
           APP_VERSION: ${{ env.APP_VERSION }}
           APP_REVISION: ${{ env.APP_REVISION }}
           TAGS: ${{ steps.meta.outputs.tags }}
+          BUILDX_METADATA_PROVENANCE: "disabled"
         with:
           push: true
           files: |
