@@ -7,17 +7,29 @@
     "managerFilePatterns": ["/^\\.local-env\\/(?:apple-container|base|crd|k3d)\\/.+\\.ya?ml$/"]
   },
   "packageRules": [
+    // Later rules override groupName. Keep this above the mise groups, which also match .local-env/mise*.toml.
+    {
+      "matchFileNames": ["compose.yaml", ".local-env/**"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "local development environment"
+    },
+    // These images end up in production, so they are kept apart from the local development environment.
+    {
+      "matchFileNames": ["Dockerfile", "dashboard/Dockerfile", "sablier/Dockerfile"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "runtime images"
+    },
     {
       "matchManagers": ["npm"],
       "minimumReleaseAge": "7d"
     },
     {
       "matchManagers": ["gomod"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "Go minor & patch dependencies"
     },
+    // traefik still depends on the pre-v1 otel/log API, which otel v1.47+ removes.
     {
-      "description": "traefik still depends on the pre-v1 otel/log API, which otel v1.47+ removes.",
       "matchManagers": ["gomod"],
       "matchPackageNames": ["go.opentelemetry.io/otel", "go.opentelemetry.io/otel/**"],
       "allowedVersions": "<1.47.0"
@@ -41,21 +53,23 @@
       "matchManagers": ["mise"],
       "groupName": "mise tools"
     },
+    // Review Apple Container kubectl updates separately against the cluster version.
     {
-      "description": "Review Apple Container kubectl updates separately against the cluster version.",
       "matchManagers": ["mise"],
       "matchFileNames": ["**/mise.macos.toml"],
       "matchDepNames": ["kubectl"],
       "groupName": "Apple Container kubectl"
     },
+    // pnpm's major version is written in package.json, mise.toml and dashboard/Dockerfile.
+    // Keep this below the mise group to take precedence.
     {
-      "description": "pnpm's major version is written in package.json, mise.toml and dashboard/Dockerfile. Placed after the mise group to take precedence.",
       "matchPackageNames": ["pnpm", "ghcr.io/pnpm/pnpm"],
       "matchUpdateTypes": ["major"],
       "groupName": "pnpm major"
     },
+    // Update each builder test fixture as a group.
+    // Keep these last to take precedence over the manager-wide groups above.
     {
-      "description": "Update each builder test fixture as a group. Placed last to take precedence over the manager-wide groups above.",
       "matchFileNames": ["pkg/usecase/builder/testdata/go/**"],
       "groupName": "builder test fixture (go)",
       "groupSlug": "builder-test-fixture-go"
@@ -72,18 +86,18 @@
     }
   ],
   "customManagers": [
+    // The DB images shared by the local Compose and Kubernetes environments.
     {
       "customType": "regex",
-      "description": "Update the DB images shared by the local Compose and Kubernetes environments.",
       "managerFilePatterns": [".local-env/base/db/images.env"],
       "matchStrings": [
         "(?:^|\\r?\\n)NS_DEV_[A-Z_]+_IMAGE=(?<depName>[^@\\s]+):(?<currentValue>[^@:\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
       ],
       "datasourceTemplate": "docker"
     },
+    // The traefik sablier plugin is pinned in a CLI argument, which no built-in manager detects.
     {
       "customType": "regex",
-      "description": "The traefik sablier plugin is pinned in a CLI argument, which no built-in manager detects.",
       "managerFilePatterns": [
         "compose.yaml",
         ".local-env/base/traefik/traefik-stateful-set.yaml"
@@ -93,9 +107,9 @@
       ],
       "datasourceTemplate": "go"
     },
+    // The default buildpack builder image is pinned in a Go constant, which no built-in manager detects.
     {
       "customType": "regex",
-      "description": "The default buildpack builder image is pinned in a Go constant, which no built-in manager detects.",
       "managerFilePatterns": [
         "pkg/infrastructure/buildpack/config.go"
       ],
