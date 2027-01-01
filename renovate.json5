@@ -34,6 +34,13 @@
       "matchPackageNames": ["go.opentelemetry.io/otel", "go.opentelemetry.io/otel/**"],
       "allowedVersions": "<1.47.0"
     },
+    // cert-manager v1.22 and traefik v3.8 are built against k8s.io v0.37. cert-manager's client does not compile
+    // with v0.38+, which moves to structured-merge-diff v7.
+    {
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["k8s.io/api", "k8s.io/apiextensions-apiserver", "k8s.io/apimachinery", "k8s.io/client-go"],
+      "allowedVersions": "<0.38.0"
+    },
     {
       "matchManagers": ["npm"],
       "matchUpdateTypes": ["minor", "patch"],
