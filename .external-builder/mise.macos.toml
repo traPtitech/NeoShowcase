@@ -9,7 +9,7 @@ yq = "4.53.3"
 
 [tasks."apple-container:validate"]
 description = "Check cluster names and external builder ownership"
-tools = { kubectl = "1.36.1" }
+tools = { kubectl = "1.38.0" }
 hide = true
 run = '''
 #!/usr/bin/env bash
@@ -37,7 +37,7 @@ fi
 
 [tasks."apple-container:cluster-up"]
 description = "Create the external builder cluster"
-tools = { kubectl = "1.36.1" }
+tools = { kubectl = "1.38.0" }
 depends = ["apple-container:validate"]
 run = '''
 #!/usr/bin/env bash
@@ -75,7 +75,7 @@ fi
 
 [tasks."apple-container:expose"]
 description = "Expose the controller and registry to the external builder"
-tools = { kubectl = "1.36.1" }
+tools = { kubectl = "1.38.0" }
 depends = ["apple-container:validate"]
 run = '''
 #!/usr/bin/env bash
@@ -104,7 +104,7 @@ expose registry registry registry 80 http
 [tasks."apple-container:apply-manifests"]
 description = "Apply manifests to the external builder cluster"
 hide = true
-tools = { kubectl = "1.36.1" }
+tools = { kubectl = "1.38.0" }
 depends = ["apple-container:validate"]
 run = '''
 #!/usr/bin/env bash
@@ -143,7 +143,7 @@ kustomize build "$tmp" | yq -o=json |
 
 [tasks."apple-container:check"]
 description = "Check the external builder and CoreDNS rollouts"
-tools = { kubectl = "1.36.1" }
+tools = { kubectl = "1.38.0" }
 depends = ["apple-container:validate"]
 run = '''
 #!/usr/bin/env bash
@@ -162,7 +162,7 @@ run = [{ task = "apple-container:cluster-up" }, { task = "apple-container:expose
 
 [tasks."apple-container:down"]
 description = "Remove the external builder cluster and its local service endpoints"
-tools = { kubectl = "1.36.1" }
+tools = { kubectl = "1.38.0" }
 depends = ["apple-container:validate"]
 depends_post = ["apple-container:remove-registry-service"]
 run = '''
@@ -175,7 +175,7 @@ fi
 
 [tasks."apple-container:remove-registry-service"]
 hide = true
-tools = { kubectl = "1.36.1" }
+tools = { kubectl = "1.38.0" }
 depends_post = ["apple-container:remove-cluster"]
 run = '''
 #!/usr/bin/env bash
