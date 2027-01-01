@@ -7,13 +7,25 @@
     "managerFilePatterns": ["/^\\.local-env\\/(?:apple-container|base|crd|k3d)\\/.+\\.ya?ml$/"]
   },
   "packageRules": [
+    // Later rules override groupName. Keep this above the mise groups, which also match .local-env/mise*.toml.
+    {
+      "matchFileNames": ["compose.yaml", ".local-env/**"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "local development environment"
+    },
+    // These images end up in production, so they are kept apart from the local development environment.
+    {
+      "matchFileNames": ["Dockerfile", "dashboard/Dockerfile", "sablier/Dockerfile"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "runtime images"
+    },
     {
       "matchManagers": ["npm"],
       "minimumReleaseAge": "7d"
     },
     {
       "matchManagers": ["gomod"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "Go minor & patch dependencies"
     },
     // traefik still depends on the pre-v1 otel/log API, which otel v1.47+ removes.
