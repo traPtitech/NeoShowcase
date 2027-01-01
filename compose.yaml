@@ -124,7 +124,7 @@ services:
   #      - default
 
   ns-auth:
-    image: ghcr.io/traptitech/traefik-forward-auth:4.0.1@sha256:820992ca191a1ff5792f5ba9f50c8e0ed0de498830225a096a11b6cc7830b46d
+    image: ghcr.io/traptitech/traefik-forward-auth:4.0.2@sha256:eed9e56f574e2cd60ce95c61a3a6fccdc1ad72971ec0e6b433beb8e11adb65ce
     restart: always
     command:
       - --config=/config.yaml
