@@ -21,7 +21,7 @@ spec:
             claimName: gitea-data
       containers:
       - name: gitea
-        image: docker.gitea.com/gitea:1.27.3
+        image: docker.gitea.com/gitea:29.0.0
         ports:
         - containerPort: 3000
           name: http
@@ -31,5 +31,10 @@ spec:
         - name: data
           mountPath: /data
         env:
+          # Gitea blocks webhooks to private addresses, such as Services in the cluster, unless a rule allows them.
+          - name: GITEA__egress_0X2E_scopes_0X2E_webhook_0X2E_allow_0X2E_cluster__CIDRS
+            value: private
+          # Gitea saves these variables to app.ini on the data volume, and does not start when this legacy key has
+          # a value there next to the rule above.
           - name: GITEA__webhook__ALLOWED_HOST_LIST
-            value: "*"
+            value: ""
