@@ -279,9 +279,36 @@ func (run *jobRun) runContainer(ctx context.Context, spec containerSpec, logWrit
 func (run *jobRun) removeContainer(ctx context.Context, id string) {
 	ctx, cancel := context.WithTimeout(ctx, cleanupTimeout)
 	defer cancel()
-	_, err := run.r.c.ContainerRemove(ctx, id, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
-	if err != nil && !cerrdefs.IsNotFound(err) {
+	if err := removeContainer(ctx, run.r.c, id); err != nil {
 		slog.ErrorContext(ctx, "failed to remove build container", "container", id, "error", err)
+	}
+}
+
+// removeContainer force-removes a container and waits until the daemon finishes removing it
+// so that subsequent volume removals and leftover checks do not race with async teardown.
+func removeContainer(ctx context.Context, c *client.Client, id string) error {
+	wait := c.ContainerWait(ctx, id, client.ContainerWaitOptions{Condition: container.WaitConditionRemoved})
+	_, err := c.ContainerRemove(ctx, id, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
+	if err != nil {
+		if cerrdefs.IsNotFound(err) {
+			return nil
+		}
+		if !cerrdefs.IsConflict(err) {
+			return err
+		}
+	}
+
+	select {
+	case res := <-wait.Result:
+		if res.Error != nil {
+			return oops.Errorf("%s", res.Error.Message)
+		}
+		return nil
+	case err := <-wait.Error:
+		if cerrdefs.IsNotFound(err) {
+			return nil
+		}
+		return err
 	}
 }
 
@@ -305,7 +332,7 @@ func (r *Runner) ReclaimOrphans(ctx context.Context) error {
 		return oops.Wrapf(err, "listing orphaned build containers")
 	}
 	for _, ctr := range containers.Items {
-		if _, err := r.c.ContainerRemove(ctx, ctr.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true}); err != nil && !cerrdefs.IsNotFound(err) {
+		if err := removeContainer(ctx, r.c, ctr.ID); err != nil {
 			return oops.Wrapf(err, "removing orphaned build container %s", ctr.ID)
 		}
 	}
