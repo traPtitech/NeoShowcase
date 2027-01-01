@@ -21,7 +21,7 @@ spec:
 
       containers:
         - name: traefik
-          image: traefik:v3.6.4
+          image: traefik:v3.8.3
           args:
             - --api.insecure
             - --providers.kubernetescrd
