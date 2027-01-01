@@ -38,6 +38,8 @@ import {
   GetUserKeysResponseSchema,
   GetUsersResponseSchema,
   GitRefSchema,
+  type MCPToken,
+  MCPTokenSchema,
   PortPublicationProtocol,
   PortPublicationSchema,
   type Repository,
@@ -301,6 +303,7 @@ const createFixtures = () => {
   const envVars = new Map<string, Map<string, string>>([[ids.appRuntime, new Map([['FOO', 'bar']])]])
 
   const systemInfo = create(SystemInfoSchema, {
+    mcpEnabled: true,
     publicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIsystem',
     ssh: create(SSHInfoSchema, { host: 'ssh.trap.show', port: 2222 }),
     domains: [
@@ -397,11 +400,29 @@ const waitUntilAborted = (signal: AbortSignal) =>
   })
 
 const routes = (router: ConnectRouter) => {
+  let tokens: MCPToken[] = []
   const impl: ServiceImpl<typeof APIService> = {
     getSystemInfo: () => fixtures.systemInfo,
     generateKeyPair: () =>
       create(GenerateKeyPairResponseSchema, { keyId: 'generated', publicKey: 'ssh-ed25519 AAAAgenerated' }),
     getMe: () => fixtures.users[0],
+    getMCPTokens: () => ({ tokens }),
+    createMCPToken: (req) => {
+      tokens.push(
+        create(MCPTokenSchema, {
+          id: 'token1',
+          name: req.name,
+          applicationIds: req.applicationIds,
+          readBuilds: req.readBuilds,
+          controlApplications: req.controlApplications,
+        }),
+      )
+      return { token: 'nsmcp_fake' }
+    },
+    revokeMCPToken: (req) => {
+      tokens = tokens.filter((t) => t.id !== req.id)
+      return {}
+    },
     getUsers: () => create(GetUsersResponseSchema, { users: fixtures.users }),
     createUserKey: (req) => {
       const key = create(UserKeySchema, {

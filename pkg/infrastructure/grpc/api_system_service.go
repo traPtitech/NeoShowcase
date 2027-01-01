@@ -14,7 +14,10 @@ func (s *APIService) GetSystemInfo(ctx context.Context, _ *emptypb.Empty) (*pb.S
 	if err != nil {
 		return nil, handleUseCaseError(err)
 	}
-	return pbconvert.ToPBSystemInfo(i), nil
+	info := pbconvert.ToPBSystemInfo(i)
+	// The dashboard uses this flag to show PAT management independently of /mcp.
+	info.McpEnabled = s.personalTokens != nil
+	return info, nil
 }
 
 func (s *APIService) GenerateKeyPair(ctx context.Context, _ *emptypb.Empty) (*pb.GenerateKeyPairResponse, error) {

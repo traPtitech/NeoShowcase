@@ -129,3 +129,29 @@ components:
 		require.Equal(t, isolatedrunner.PullIfNotPresent, opts.PullPolicy)
 	})
 }
+
+func TestMCPConfiguration(t *testing.T) {
+	c := loadConfig(t, "{}")
+	auth, err := provideMCPAuth(c.Components.Gateway, nil, nil)
+	require.NoError(t, err)
+	require.Nil(t, auth.Authenticator)
+	require.Nil(t, auth.PersonalTokens)
+	c = loadConfig(t, `
+components:
+  gateway:
+    mcp:
+      enabled: true
+      traQOrigin: https://directory.example.org
+      traQTokenFile: missing-token
+`)
+	require.Equal(t, "https://directory.example.org", c.Components.Gateway.MCP.TraQOrigin)
+	_, err = provideMCPAuth(c.Components.Gateway, nil, nil)
+	require.Error(t, err)
+	file := filepath.Join(t.TempDir(), "token")
+	require.NoError(t, os.WriteFile(file, []byte("test-credential"), 0600))
+	c.Components.Gateway.MCP.TraQTokenFile = file
+	auth, err = provideMCPAuth(c.Components.Gateway, nil, nil)
+	require.NoError(t, err)
+	require.NotNil(t, auth.PersonalTokens)
+	require.Same(t, auth.PersonalTokens, auth.Authenticator)
+}

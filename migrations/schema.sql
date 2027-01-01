@@ -239,3 +239,20 @@ CREATE TABLE `environments`
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_general_ci COMMENT ='環境変数テーブル';
+
+CREATE TABLE `mcp_tokens`
+(
+    `id`              CHAR(22)     NOT NULL COMMENT 'トークンID',
+    `user_id`         CHAR(22)     NOT NULL COMMENT '発行ユーザーID',
+    `traq_id`         CHAR(36)     NOT NULL COMMENT '発行時のtraQユーザーUUID',
+    `name`            VARCHAR(100) NOT NULL COMMENT 'トークン名',
+    `digest`          BINARY(32)   NOT NULL COMMENT 'トークンのSHA-256ダイジェスト',
+    `application_ids` TEXT         NOT NULL COMMENT '許可したアプリケーションIDのJSON配列',
+    `scopes`          TEXT         NOT NULL COMMENT '許可したスコープのJSON配列',
+    `expires_at`      DATETIME(6)  NOT NULL COMMENT '有効期限',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_mcp_tokens_digest` (`digest`),
+    CONSTRAINT `fk_mcp_tokens_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_general_ci COMMENT = 'MCPアクセストークン';

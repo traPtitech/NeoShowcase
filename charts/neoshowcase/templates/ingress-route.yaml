@@ -16,6 +16,15 @@ spec:
   {{- end }}
 
   routes:
+    {{- if $.Values.gateway.mcp.enabled }}
+    - kind: Rule
+      match: Host(`{{ .host }}`) && Path(`/mcp`)
+      services:
+        - kind: Service
+          name: {{ $.Release.Name }}-gateway
+          port: http
+          scheme: h2c
+    {{- end }}
     - kind: Rule
       match: Host(`{{ .host }}`)
       {{- if .middlewares }}

@@ -162,7 +162,7 @@ export const SshKeysSkeleton = () => (
       <Bone class="h-11 w-46 rounded-lg" />
     </div>
     <List.Container>
-      <InfoRow class="h-27" />
+      <InfoRow class="h-100" />
     </List.Container>
   </DataTable.Container>
 )
@@ -525,3 +525,18 @@ export const PageSkeleton: Component<{ path: string }> = (props) => {
     </WithNav.Container>
   )
 }
+
+export const TokensSkeleton = () => (
+  <DataTable.Container>
+    <div class="flex w-full flex-wrap items-end justify-between gap-2">
+      <DataTable.Titles>
+        <DataTable.Title>MCP Tokens</DataTable.Title>
+        <DataTable.SubTitle>MCPクライアントに、選択したアプリの読み取り権限を付与します。</DataTable.SubTitle>
+      </DataTable.Titles>
+      <Bone class="h-11 w-42 rounded-lg" />
+    </div>
+    <List.Container>
+      <InfoRow class="h-14" />
+    </List.Container>
+  </DataTable.Container>
+)

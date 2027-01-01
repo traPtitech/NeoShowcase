@@ -30,13 +30,16 @@ import (
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/isolatedrunner/k8srunner"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/log/loki"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/log/victorialogs"
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/mcp"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/metrics/prometheus"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/staticserver/builtin"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/staticserver/caddy"
 	"github.com/traPtitech/neoshowcase/pkg/infrastructure/storage"
+	"github.com/traPtitech/neoshowcase/pkg/infrastructure/traq"
 	ubuilder "github.com/traPtitech/neoshowcase/pkg/usecase/builder"
 	giteaintegration "github.com/traPtitech/neoshowcase/pkg/usecase/gitea-integration"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/healthcheck"
+	umcp "github.com/traPtitech/neoshowcase/pkg/usecase/mcp"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/ssgen"
 	"github.com/traPtitech/neoshowcase/pkg/usecase/systeminfo"
 	"github.com/traPtitech/neoshowcase/pkg/util/discovery"
@@ -247,6 +250,8 @@ func provideMetricsService(c Config) (domain.MetricsService, error) {
 func provideGatewayServer(
 	c Config,
 	appService pbconnect.APIServiceHandler,
+	access *umcp.Service,
+	mcpAuth mcpAuth,
 	authInterceptor *grpc.AuthInterceptor,
 	logInterceptor *grpc.LogInterceptor,
 	cacheInterceptor *grpc.CacheInterceptor,
@@ -265,6 +270,7 @@ func provideGatewayServer(
 				cacheInterceptor.Server(),
 			)
 			pbconnect.RegisterAPIServiceHandler(server, appService)
+			mcpAuth.mount(mux, access)
 			connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(0))
 		},
 	}
@@ -322,4 +328,34 @@ func provideStaticServer(c Config) (domain.StaticServer, error) {
 func provideStaticServerDocumentRootPath(c Config) domain.StaticServerDocumentRootPath {
 	cc := c.Components.SSGen
 	return domain.StaticServerDocumentRootPath(cc.ArtifactsRoot)
+}
+
+type mcpAuth struct {
+	Authenticator  umcp.Authenticator
+	PersonalTokens *umcp.PATService
+}
+
+func (a mcpAuth) mount(mux *http.ServeMux, access *umcp.Service) {
+	if a.Authenticator != nil {
+		mux.Handle("/mcp", mcp.NewHandler(access, a.Authenticator))
+	}
+}
+
+// TODO: For OAuth 2.1, inject an Authenticator that checks issuer, audience,
+// validity and scopes, maps (issuer, subject) to a local user and resolves the
+// permitted application IDs. Leave PersonalTokens nil when retiring PATs.
+func provideMCPAuth(c GatewayConfig, tokens domain.MCPTokenRepository, access *umcp.Service) (mcpAuth, error) {
+	if !c.MCP.Enabled {
+		return mcpAuth{}, nil
+	}
+	credential, err := os.ReadFile(c.MCP.TraQTokenFile)
+	if err != nil {
+		return mcpAuth{}, oops.Wrapf(err, "reading MCP traQ token file")
+	}
+	directory, err := traq.NewDirectory(c.MCP.TraQOrigin, string(credential))
+	if err != nil {
+		return mcpAuth{}, err
+	}
+	pat := umcp.NewPATService(tokens, access, directory.ActiveUserID)
+	return mcpAuth{Authenticator: pat, PersonalTokens: pat}, nil
 }

@@ -273,6 +273,11 @@ dashboard:
 
 # ns-gateway component
 gateway:
+  mcp:
+    enabled: false
+    traQOrigin: https://q.trap.jp
+    # Secret containing the traQ directory credential under the key "token".
+    existingSecret: ""
   replicas: 1
   nodeSelector: {}
   tolerations: []

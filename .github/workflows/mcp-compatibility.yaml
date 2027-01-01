@@ -1,0 +1,42 @@
+name: MCP Compatibility
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'main'
+    paths: &paths
+      - 'pkg/infrastructure/mcp/**'
+      - 'pkg/usecase/mcp/**'
+      - 'pkg/domain/mcp.go'
+      - 'go.mod'
+      - 'go.sum'
+      - 'mise.toml'
+      - '.github/workflows/mcp-compatibility.yaml'
+  pull_request:
+    paths: *paths
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  inspector:
+    name: MCP Inspector
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MISE_ENABLE_TOOLS: node,npm:@modelcontextprotocol/inspector
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ./go.mod
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: node
+          cache_save_post: true
+      - run: mise run test:mcp:compat

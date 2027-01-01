@@ -15,6 +15,7 @@
 | [application_owners](application_owners.md) | 2 | アプリケーション所有者テーブル | BASE TABLE |
 | [port_publications](port_publications.md) | 4 | 公開ポートテーブル | BASE TABLE |
 | [users](users.md) | 3 | ユーザーテーブル | BASE TABLE |
+| [mcp_tokens](mcp_tokens.md) | 8 | MCPアクセストークン | BASE TABLE |
 | [user_keys](user_keys.md) | 5 | ユーザーSSHキーテーブル | BASE TABLE |
 | [runtime_images](runtime_images.md) | 3 | ランタイムイメージテーブル | BASE TABLE |
 | [applications](applications.md) | 12 | アプリケーションテーブル | BASE TABLE |
@@ -35,6 +36,7 @@ erDiagram
 "application_owners" }o--|| "applications" : "FOREIGN KEY (application_id) REFERENCES applications (id)"
 "application_owners" }o--|| "users" : "FOREIGN KEY (user_id) REFERENCES users (id)"
 "port_publications" }o--|| "applications" : "FOREIGN KEY (application_id) REFERENCES applications (id)"
+"mcp_tokens" }o--|| "users" : "FOREIGN KEY (user_id) REFERENCES users (id)"
 "user_keys" }o--|| "users" : "FOREIGN KEY (user_id) REFERENCES users (id)"
 "runtime_images" |o--|| "builds" : "FOREIGN KEY (build_id) REFERENCES builds (id)"
 "applications" }o--|| "repositories" : "FOREIGN KEY (repository_id) REFERENCES repositories (id)"
@@ -122,6 +124,16 @@ erDiagram
   char_22_ id PK
   varchar_255_ name
   tinyint_1_ admin
+}
+"mcp_tokens" {
+  char_22_ id PK
+  char_22_ user_id FK
+  char_36_ traq_id
+  varchar_100_ name
+  binary_32_ digest
+  text application_ids
+  text scopes
+  datetime_6_ expires_at
 }
 "user_keys" {
   char_22_ id PK

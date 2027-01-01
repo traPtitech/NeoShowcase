@@ -10,6 +10,7 @@ var TableNames = struct {
 	Artifacts         string
 	Builds            string
 	Environments      string
+	MCPTokens         string
 	PortPublications  string
 	Repositories      string
 	RepositoryAuth    string
@@ -26,6 +27,7 @@ var TableNames = struct {
 	Artifacts:         "artifacts",
 	Builds:            "builds",
 	Environments:      "environments",
+	MCPTokens:         "mcp_tokens",
 	PortPublications:  "port_publications",
 	Repositories:      "repositories",
 	RepositoryAuth:    "repository_auth",

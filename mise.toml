@@ -91,6 +91,16 @@ depends = ["ensure:db"]
 dir = "dashboard"
 run = "pnpm test:e2e"
 
+[tasks."test:mcp"]
+description = "Serve sample MCP data locally for manual testing with a client"
+interactive = true
+run = "go test -tags=mcpmanual -run '^TestManualMCP$' -count=1 -timeout=0 -v ./pkg/infrastructure/mcp"
+
+[tasks."test:mcp:compat"]
+description = "Check MCP tool discovery and calls with the Inspector CLI"
+tools = { "npm:@modelcontextprotocol/inspector" = "2.21.0" }
+run = "go test -tags=mcpcompat -run '^TestMCPInspector$' -count=1 -timeout=2m -v ./pkg/infrastructure/mcp"
+
 [tasks."test:external-builder"]
 description = "Run the external builder E2E test"
 run = "go test -v -count=1 -timeout 30m ./.external-builder/e2e"
