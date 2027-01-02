@@ -18,7 +18,7 @@ import (
 )
 
 func (b *Backend) syncAppContainer(ctx context.Context, app *domain.RuntimeDesiredState, oldContainer *container.Summary) error {
-	newImageName := app.ImageName + ":" + app.ImageTag
+	newImageName := app.ImageReference().String()
 	oldRestartedAt := getRestartedAt(oldContainer)
 	doDeploy := oldContainer == nil || oldContainer.Image != newImageName || !oldRestartedAt.Equal(app.App.UpdatedAt)
 	if !doDeploy {
@@ -39,7 +39,7 @@ func (b *Backend) syncAppContainer(ctx context.Context, app *domain.RuntimeDesir
 	if err != nil {
 		return oops.Wrapf(err, "getting auth config")
 	}
-	res, err := b.c.ImagePull(ctx, app.ImageName+":"+app.ImageTag, client.ImagePullOptions{
+	res, err := b.c.ImagePull(ctx, newImageName, client.ImagePullOptions{
 		RegistryAuth: registryAuth,
 	})
 	if err != nil {

@@ -5,7 +5,6 @@ import (
 	"context"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"sync/atomic"
 	"time"
 
@@ -168,7 +167,7 @@ func (s *generatorService) syncArtifacts(sites []*domain.StaticSite) error {
 		if _, ok := wantArtifacts[artifactID]; ok {
 			continue
 		}
-		artifactDir := filepath.Join(s.docsRoot, artifactID)
+		artifactDir := domain.StaticServerDocumentRootPath(s.docsRoot).ArtifactDir(artifactID)
 		err = os.RemoveAll(artifactDir)
 		if err != nil {
 			return oops.With("artifact_id", artifactID).Wrapf(err, "deleting unused artifact directory")
@@ -179,7 +178,7 @@ func (s *generatorService) syncArtifacts(sites []*domain.StaticSite) error {
 }
 
 func (s *generatorService) extractArtifact(artifactID string) error {
-	destDir := filepath.Join(s.docsRoot, artifactID)
+	destDir := domain.StaticServerDocumentRootPath(s.docsRoot).ArtifactDir(artifactID)
 	r, err := domain.GetArtifact(s.storage, artifactID)
 	if err != nil {
 		return oops.Wrapf(err, "getting artifact")

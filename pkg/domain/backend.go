@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"strings"
+
+	"github.com/traPtitech/neoshowcase/pkg/domain/image"
 )
 
 type DesiredState struct {
@@ -20,6 +22,10 @@ type RuntimeDesiredState struct {
 	ImageName string
 	ImageTag  string
 	Envs      map[string]string
+}
+
+func (s *RuntimeDesiredState) ImageReference() image.TaggedName {
+	return image.TaggedName{Name: s.ImageName, Tag: s.ImageTag}
 }
 
 type ContainerEvent struct {

@@ -12,6 +12,7 @@ import (
 	"github.com/samber/lo"
 	"github.com/samber/oops"
 	"github.com/traPtitech/neoshowcase/pkg/domain/builder"
+	imageid "github.com/traPtitech/neoshowcase/pkg/domain/image"
 )
 
 var _ builder.RegistryClient = &client{}
@@ -42,7 +43,7 @@ func NewClient(conf builder.ImageConfig) builder.RegistryClient {
 }
 
 func (c *client) DeleteImage(ctx context.Context, image, tag string) error {
-	ref, err := ref.New(image + ":" + tag)
+	ref, err := ref.New((imageid.TaggedName{Name: image, Tag: tag}).String())
 	if err != nil {
 		return oops.Wrapf(err, "parsing image reference")
 	}
@@ -81,7 +82,7 @@ func (c *client) GetTags(ctx context.Context, image string) ([]string, error) {
 }
 
 func (c *client) GetImageSize(ctx context.Context, image, tag string) (int64, error) {
-	ref, err := ref.New(image + ":" + tag)
+	ref, err := ref.New((imageid.TaggedName{Name: image, Tag: tag}).String())
 	if err != nil {
 		return 0, oops.Wrapf(err, "parsing image reference")
 	}

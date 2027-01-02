@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"path/filepath"
 
 	"github.com/samber/lo"
 
@@ -10,6 +11,10 @@ import (
 )
 
 type StaticServerDocumentRootPath string
+
+func (root StaticServerDocumentRootPath) ArtifactDir(artifactID string) string {
+	return filepath.Join(string(root), artifactID)
+}
 
 type StaticServer interface {
 	Start(ctx context.Context) error

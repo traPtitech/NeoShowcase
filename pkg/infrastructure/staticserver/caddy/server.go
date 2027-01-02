@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"path/filepath"
 
 	"github.com/samber/lo"
 	"github.com/samber/oops"
@@ -87,13 +86,13 @@ func (s *server) Reconcile(sites []*domain.StaticSite) error {
 				matcherName,
 				web.HeaderNameSSGenAppID, site.Application.ID,
 				matcherName,
-				filepath.Join(s.c.DocsRoot, site.ArtifactID))
+				domain.StaticServerDocumentRootPath(s.c.DocsRoot).ArtifactDir(site.ArtifactID))
 		} else {
 			fmt.Fprintf(&b, siteTemplate,
 				matcherName,
 				web.HeaderNameSSGenAppID, site.Application.ID,
 				matcherName,
-				filepath.Join(s.c.DocsRoot, site.ArtifactID),
+				domain.StaticServerDocumentRootPath(s.c.DocsRoot).ArtifactDir(site.ArtifactID),
 			)
 		}
 	}

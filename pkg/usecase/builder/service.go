@@ -95,11 +95,11 @@ func newService(
 }
 
 func (s *ServiceImpl) destImage(app *domain.Application, build *domain.Build) string {
-	return s.imageConfig.ImageName(app.ID) + ":" + build.ID
+	return s.imageConfig.ImageRepository(app.ID).WithTag(build.ID).String()
 }
 
 func (s *ServiceImpl) tmpDestImage(app *domain.Application, build *domain.Build) string {
-	return s.imageConfig.TmpImageName(app.ID) + ":" + build.ID
+	return s.imageConfig.TmpImageRepository(app.ID).WithTag(build.ID).String()
 }
 
 func (s *ServiceImpl) imageTag(build *domain.Build) string {
