@@ -7,15 +7,15 @@ run = 'k3d cluster create "$CLUSTER_NAME" --image rancher/k3s:latest --no-lb --k
 
 [tasks.import]
 description = "Build and import the builder image"
-depends = ["build"]
-run = 'k3d image import --cluster "$CLUSTER_NAME" ghcr.io/traptitech/ns-builder:main'
+depends = ["build:local"]
+run = 'k3d image import --cluster "$CLUSTER_NAME" ns-builder:local'
 
 [tasks.apply]
 description = "Deploy the external builder and reload CoreDNS"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-kustomize build ./manifest | kubectl --context "k3d-$CLUSTER_NAME" apply -f -
+kustomize build ./k3d | kubectl --context "k3d-$CLUSTER_NAME" apply -f -
 kubectl --context "k3d-$CLUSTER_NAME" rollout restart deployment/coredns -n kube-system
 '''
 

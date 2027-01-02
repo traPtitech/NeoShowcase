@@ -86,7 +86,9 @@ in [CI](../.github/workflows/test-builder-e2e.yaml). It starts the controller
 and external builder in separate Compose projects and networks. It checks that the
 builder cannot reach the unpublished MySQL port, builds the Go Dockerfile fixture
 through the published controller and registry endpoints, and checks the resulting
-image. It removes the test containers and volumes afterward.
+image. It removes the test containers and volumes afterward, while retaining the
+images shared with the local Compose development environment. The test builds
+these images from the current checkout before starting the services.
 It requires Docker and free host ports 10000, 10001, 15000, 18080, and 19418.
 
 Run the test only on a Docker daemon without other NeoShowcase instances or

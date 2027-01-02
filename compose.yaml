@@ -8,11 +8,18 @@ x-dev-volume: &dev-volume
   bind:
     create_host_path: true
 
+x-ns-build-args: &ns-build-args
+  APP_VERSION: ${APP_VERSION:-dev}
+  APP_REVISION: ${APP_REVISION:-local}
+
 services:
   ns-gateway:
+    image: ns-gateway:local
+    pull_policy: never
     build:
       context: .
       target: ns-gateway
+      args: *ns-build-args
     command: --debug --loglevel=trace --config=/config.yaml
     restart: always
     volumes:
@@ -69,9 +76,12 @@ services:
       - default
 
   ns-controller:
+    image: ns-controller:local
+    pull_policy: never
     build:
       context: .
       target: ns-controller
+      args: *ns-build-args
     command: --debug --loglevel=trace --config=/config.yaml
     restart: always
     volumes:
@@ -108,9 +118,12 @@ services:
 
   # Uncomment if testing gitea integration
   #  ns-gitea-integration:
+  #    image: ns-gitea-integration:local
+  #    pull_policy: never
   #    build:
   #      context: .
   #      target: ns-gitea-integration
+  #      args: *ns-build-args
   #    command: --config=/config.yaml
   #    restart: always
   #    volumes:
@@ -139,9 +152,12 @@ services:
       - default
 
   ns-auth-dev:
+    image: ns-auth-dev:local
+    pull_policy: never
     build:
       context: .
       target: ns-auth-dev
+      args: *ns-build-args
     restart: always
     environment:
       HEADER: X-Showcase-User
@@ -150,9 +166,12 @@ services:
       - default
 
   ns-builder:
+    image: ns-builder:local
+    pull_policy: never
     build:
       context: .
       target: ns-builder
+      args: *ns-build-args
     command: --debug --loglevel=trace --config=/config.yaml
     restart: always
     # Build containers are labeled with the hostname, and are reclaimed by a builder with the same hostname
@@ -281,9 +300,12 @@ services:
       - default
 
   ns-ssgen:
+    image: ns-ssgen:local
+    pull_policy: never
     build:
       context: .
       target: ns-ssgen
+      args: *ns-build-args
     command: --debug --loglevel=trace --config=/config.yaml
     restart: always
     volumes:
@@ -303,9 +325,12 @@ services:
       - default
 
   ns-migrate:
+    image: ns-migrate:local
+    pull_policy: never
     build:
       context: .
       target: ns-migrate
+      args: *ns-build-args
     restart: "no"
     environment:
       DB_HOST: "mysql"

@@ -1,8 +1,13 @@
 services:
   builder:
+    image: ns-builder:local
+    pull_policy: never
     build:
       context: ../..
       target: ns-builder
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+        APP_REVISION: ${APP_REVISION:-local}
     command: --debug --config=/config.yaml
     environment:
       NS_COMPONENTS_BUILDER_CONTROLLER_URL: http://host.k3d.internal:10001
